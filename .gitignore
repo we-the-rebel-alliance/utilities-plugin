@@ -1,6 +1,9 @@
 node_modules/
 *.tgz
 .DS_Store
+# The documentation site's build and virtualenv (README.md's Development section).
+site/
+.venv/
 # Native build outputs (npm run native:build): binaries, speech engine and models, notices, provenance and manifests.
 build/
 manifest/native.json

@@ -1,9 +1,12 @@
-# The one check, on Node 24: `npm ci --ignore-scripts`, then `npm run check`. The check builds the native files it needs
-# (scripts/native-ensure.mjs) and runs the typecheck, the unit tests (including the real 2.4.1 host skill test), the
-# build, the pack test and `plugin-kit check` (T0, T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns, no
-# bundled kit).
+# Two jobs. `docs` builds the site with `mkdocs build --strict`, so a page the nav does not name or a link that resolves
+# nowhere fails the check. `ci` is the one required check: it needs `docs`, and it runs the whole gate: `npm ci
+# --ignore-scripts`, the bundle diff, the strict native build, then `npm run check`, which typechecks, runs the unit,
+# conformance, real-host and pack suites, and `plugin-kit check` (T0, T1 on OpenCode 2.4.1, the generated docs, the
+# forbidden patterns, no bundled kit).
 #
-# The job asks for the org's public self-hosted runner, `boxd-public`, by name. The native prerequisites step keeps
+# It runs locally too: npm ci --ignore-scripts && npm run check
+#
+# The jobs ask for the org's public self-hosted runner, `boxd-public`, by name. The native prerequisites step keeps
 # the no-root fallback, because that runner grants no passwordless sudo.
 name: ci
 on:
@@ -18,11 +21,28 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the documentation dependencies
+        run: python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
+      - name: Build the site
+        run: .venv/bin/mkdocs build --strict
   ci:
     name: ci
+    needs: docs
+    # This job is the one required check, so it runs even when docs failed: the verdict is red, not absent.
+    if: ${{ !cancelled() }}
     runs-on: boxd-public
     timeout-minutes: 120
     steps:
+      - name: The docs job passed
+        run: test "${{ needs.docs.result }}" = "success"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

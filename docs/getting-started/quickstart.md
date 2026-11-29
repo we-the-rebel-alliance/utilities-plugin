@@ -1,0 +1,105 @@
+# Quick start
+
+After [installation](installation.md), ask OpenCode for something only these tools know. The agent loads the
+`utilities-time`, `utilities-weather`, `utilities-speech` or `utilities-sessions` skill for the call shapes.
+
+In Code Mode every method is `tools.utilities.<method>`, for example `await tools.utilities.time_now({})`; the agent also
+sees each as a tool named `utilities_<method>`.
+
+## Time, dates, holidays and working days
+
+```text
+What time is it in Tokyo and here?
+```
+
+```js
+await tools.utilities.time_now({ timezones: ["Asia/Tokyo"] })
+```
+
+`time_now` reports each zone named and the machine's own zone, `machine_timezone`, with today's date. For a local time
+somewhere else, `time_convert` takes both zones and the local date-time; at a daylight-saving change it answers
+`TIME_AMBIGUOUS` with both offsets instead of guessing.
+
+```js
+await tools.utilities.time_business_days({
+  mode: "between",
+  from: "2026-04-01",
+  to: "2026-04-30",
+  country: "GB",
+  region: "England",
+})
+```
+
+`time_holidays` checks one date or lists a year. The data covers 2000 to 2030, and a country with regional holidays, such
+as `GB`, needs its `region` so the count skips the right days.
+
+## A timer
+
+```js
+await tools.utilities.timer_set({
+  name: "review the release",
+  deadline: "2026-12-01T09:00:00Z",
+  tags: ["release"],
+})
+```
+
+A timer belongs to the current project and never alerts on its own. An OpenCode automation calls `timer_check` on a
+cadence and does the notifying:
+
+```js
+await tools.utilities.timer_check({ limit: 20 })
+```
+
+`timer_get`, `timer_list` and `timer_delete` read and remove one. [Automations](../automations.md) has the whole recipe.
+
+## Weather
+
+```js
+await tools.utilities.weather_current({ location: "Lisbon", country: "PT" })
+await tools.utilities.weather_daily({ location: "38.72,-9.14", days: 5 })
+```
+
+A place name several places share needs `weather_geocode` first, so the person chooses the match. Every answer that uses
+the data credits Open-Meteo, as its licence asks: "Weather data by Open-Meteo.com (CC BY 4.0)". Without a key the free
+tier is for non-commercial use only.
+
+## Speech
+
+```js
+await tools.utilities.speech_transcribe({ path: "notes.wav" })
+await tools.utilities.speech_synthesize({ text: "The build is green.", voice: "Luna", path: "build.wav" })
+```
+
+Transcription takes a 16-bit PCM WAV of up to 20 MiB and ten minutes and answers `text`, `language`, `duration_secs` and
+timed segments. Synthesis writes a WAV in one of eight voices, Luna by default. Both run on this machine, with the engine
+and models that `speech_install` put there.
+
+## Past sessions
+
+```js
+await tools.utilities.sessions({ window: { days: 7 } })
+await tools.utilities.sessions_grep({ text: "npm ERR!", from: "2026-11-01" })
+```
+
+`sessions` reports each session's outcome, cost and tokens, and `sessions_grep` matches text literally in tool calls,
+outputs and file touches, read-only. Both are stopgaps: to find or read a session, use `opencode.session.search` first.
+
+## Access levels
+
+Reads always run. A change runs under `all`, asks under `ask-changes`, and is off under `read-only`; a later rule may
+narrow that, and a `deny` is final. `timer_set`, `timer_delete`, `speech_synthesize`, `native_install` and `speech_install`
+are the changes.
+
+| `access` | Reads | `timer_set`, `timer_delete`, `speech_synthesize` | `native_install`, `speech_install` |
+|---|---|---|---|
+| `all` (default) | run | run | run |
+| `ask-changes` | run | ask | ask |
+| `read-only` | run | denied | denied |
+
+[Configuration](../configuration.md) has every option and an example.
+
+## Next
+
+- [Capabilities](../capabilities.md): every method, its class and its operations.
+- [Troubleshooting](../guides/troubleshooting.md): the refusal and its next step.
+- [Security](../security.md): what leaves the machine.
