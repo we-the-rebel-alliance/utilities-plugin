@@ -55,4 +55,4 @@ bytes.
 
 ## Reporting
 
-See [SECURITY.md](../SECURITY.md).
+See [SECURITY.md](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/SECURITY.md).

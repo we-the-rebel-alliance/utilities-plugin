@@ -1,55 +1,110 @@
-# Utilities
+# Utilities plugin for OpenCode
 
-Local, offline-first tools for OpenCode: exact times and time zones, dates, holidays and working days, project timers,
-Open-Meteo weather, on-device speech, and two read-only stopgaps over past sessions. Every call runs on this machine
-except the weather request, and each tool says what it does and what it refuses.
+[![ci](https://github.com/we-the-rebel-alliance/utilities-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/utilities-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/utilities-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/utilities-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/utilities-plugin/releases/latest)
+[![licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Utilities is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0: no
-accounts, no sources, no actions. Its methods are reached as agent tools, in Code Mode and over RPC, and the two session
-stopgaps carry the OpenCode feature each is deleted by.
+Utilities gives an OpenCode agent the small, exact answers it otherwise guesses: the time in a named zone, a date's
+weekday and ISO week, holidays and working days, project timers, Open-Meteo weather, and on-device speech. Every answer
+runs on the machine that runs the agent, except a weather request, and every tool says what it does and what it refuses.
+It is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, for a person
+who wants those answers to be right without a web search or a second service.
 
-## Install
+## What it does
+
+- **Tells the time and reads dates exactly.** `time_now` gives the time in the zones you name and in the machine's own,
+  `time_convert` moves a local time between zones and names an ambiguous or skipped hour instead of guessing, and
+  `time_calendar`, `time_add`, `time_between`, `time_zone_info`, `time_zones` and `time_format` cover the rest.
+- **Checks holidays and counts working days.** `time_holidays` checks or lists a country's nationwide holidays, and
+  `time_business_days` counts the working days between two dates or finds the next one, from 2000 to 2030.
+- **Keeps project timers.** `timer_set` records a deadline for the current project, and `timer_get`, `timer_list`,
+  `timer_check` and `timer_delete` read and manage it. A timer never alerts on its own: an OpenCode automation checks it
+  on a cadence.
+- **Answers weather questions.** `weather_current`, `weather_daily`, `weather_hourly`, `weather_summary` and
+  `weather_demand_signal` answer from Open-Meteo with the attribution its licence asks for, and `weather_geocode` settles
+  a place name before the forecast.
+- **Transcribes and speaks on this machine.** `speech_transcribe` turns a 16-bit PCM WAV into text with timed segments,
+  and `speech_synthesize` writes text to a spoken WAV, with a local engine and models and no service in the loop.
+- **Reads past sessions.** `sessions` reports a window's outcome, cost and tokens, and `sessions_grep` searches tool
+  calls, outputs and file touches for exact text, read-only. Both are stopgaps, and each names the OpenCode feature that
+  deletes it.
+
+## Highlights
+
+- **Offline by default.** Time, dates, holidays, timers and speech run on this machine; only a weather call leaves it.
+- **No accounts.** There is nothing to sign in to. The one optional credential is an Open-Meteo commercial key, held by
+  OpenCode's `open-meteo` integration, and the free tier works without it for non-commercial use.
+- **A read never downloads.** With the programs or speech files missing, a read refuses `NATIVE_FILES_MISSING` or
+  `SPEECH_ASSETS_MISSING` and names the install method. `native_install` and `speech_install` are the only downloads, and
+  every file is pinned by size and SHA-256.
+- **Three access levels.** `all`, `ask-changes` and `read-only` decide what a change may do, and a later rule or a `deny`
+  still wins.
+- **One manifest, three doors.** Every method is an agent tool, a Code Mode call and an RPC method, and five skills carry
+  the call shapes instead of a pinned signature on every turn.
+- **A tested host range.** `>=2.4.1 <2.5.0`, checked before anything registers, with `HOST_UNTESTED` outside it.
+- **Generated tables.** The capability and error tables below come from `package.json` `capabilities`, so the docs cannot
+  drift from the manifest.
+
+## 30-second start
 
 ```sh
 opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0
+opencode
 ```
 
-Then restart OpenCode. The time and weather programs and the speech engine are downloaded from the plugin's own GitHub
-release, verified against the hashes in `manifest/`, by `native_install` and `speech_install`; nothing downloads until
-one of them runs.
+Then ask the agent for `tools.utilities.native_install` once, which fetches the time and weather programs for this
+platform from the plugin's GitHub release, and for `tools.utilities.time_now` with `timezones: ["Europe/London"]`.
+[Quick start](docs/getting-started/quickstart.md) adds weather, speech and a timer.
 
-## Sign in
+## Documentation
 
-Nothing to sign in to: Utilities has no accounts. The one optional credential is an Open-Meteo commercial API key, which
-is an OpenCode integration (`open-meteo`), not an account:
+The pages below build with `mkdocs build --strict` in CI and publish to GitHub Pages from `master`.
+
+- **Getting started:** [installation](docs/getting-started/installation.md), [quick start](docs/getting-started/quickstart.md)
+  and [configuration](docs/configuration.md).
+- **Guides:** [accounts](docs/accounts.md), [automations](docs/automations.md) and
+  [troubleshooting](docs/guides/troubleshooting.md).
+- **Reference:** [capabilities](docs/capabilities.md) and [security](docs/security.md).
+- **Development:** [architecture](docs/architecture.md), [testing](docs/development/testing.md),
+  [CI](docs/development/ci.md) and [release](docs/development/release.md).
+
+## Development
+
+Node 24 builds the plugin, and Bun 1.4 runs the pack test. The full native gate also needs Rust 1.96.0, a C toolchain,
+`libclang-dev`, `cmake` and `pkg-config`; without them the check prints a `NATIVE_FILES_MISSING` notice and the tests
+that need the real programs skip, while CI and the release build them.
 
 ```sh
-opencode auth login open-meteo
+npm ci --ignore-scripts
+npm run check
 ```
 
-The free tier works without it and is for non-commercial use. `diagnose` shows the tier and whether the key was
-accepted; every weather answer carries the attribution the licence asks for.
+`npm run check` is the gate CI runs: `native:ensure:optional`, the typecheck, the bundle, the unit tests, the pack test,
+`plugin-kit record --check` and `plugin-kit check`. `dist/index.js` is committed, because a tag installs with no build,
+so run `npm run bundle` after a source change and commit it with the change. Build the site the way CI does:
 
-## Access
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r docs/requirements.txt
+.venv/bin/mkdocs build --strict
+```
 
-`access` is `all` (the default), `ask-changes` or `read-only`. Reads always run. A change — a timer write, a speech
-file, an install — runs under `all`, asks under `ask-changes`, and is off under `read-only`. A later rule for one tool
-wins, and a `deny` is final.
+[CONTRIBUTING.md](CONTRIBUTING.md) has each step and the pull request rules, and [AGENTS.md](AGENTS.md) is the working
+guide.
 
-## Options
+## Release
 
-Every option is optional; the defaults are the narrowest that work.
+A release is the tag `v<version>` on a `master` commit whose CI passed. The version and the `CHANGELOG.md` section are
+prepared in a `chore(release): prepare vX.Y.Z` pull request. The owner then runs `npx plugin-kit release <version>` on
+that `master` commit, which checks the gate and cuts the tag locally, and pushes it; only the 0.0.x line releases. The
+release workflow checks the tag again, runs the gate, packs the tarball with the conformance report and `SHA256SUMS`, and
+attaches the native programs and `native.json` from the tagged commit's native run when that run exists. Nothing is
+published to npm: a consumer pins the tag, and the committed `dist/index.js` is what the tag installs.
 
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `access` | `all` \| `ask-changes` \| `read-only` | `all` | How much the methods may do. |
-| `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the tested range. |
-| `modules` | `{ time, weather, speech }` booleans | all `true` | Turn a module off; its methods refuse with `DISABLED`. |
-| `stateRoot` | string | `$XDG_DATA_HOME/utilities` | Where timers and default speech files are kept; must be private (700). |
-| `speech.assetsDir` | string | — | Pre-seeded speech files, verified by SHA-256; nothing is downloaded. |
-| `sessionsDatabasePath` | string | `$XDG_DATA_HOME/opencode/opencode.db` | OpenCode's database, opened read-only by `sessions_grep`. |
+## Licence
 
-The full schema, with descriptions, is in [Configuration](docs/configuration.md).
+MIT. See [LICENSE](LICENSE).
 
 ## Capabilities
 
@@ -132,31 +187,3 @@ sentence, so a tool can say `INPUT_INVALID: TIME_AMBIGUOUS: …` while the envel
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
-
-## Troubleshooting
-
-| What you see | What to do |
-|---|---|
-| `NATIVE_FILES_MISSING` on a time or weather call | Run `tools.utilities.native_install` once, or set `modules` to turn that module off. |
-| `SPEECH_ASSETS_MISSING` on a speech call | Run `tools.utilities.speech_install` once, or pre-seed `speech.assetsDir`. |
-| `HOST_UNTESTED` at startup | Use OpenCode `>=2.4.1 <2.5.0`, or set `allowUntestedHost` if you accept an untested release. |
-| `WEATHER_KEY_REJECTED` | Run `/connect` and choose Open-Meteo with a valid key, or `opencode auth logout open-meteo` for the free tier. |
-| `PERMISSION_DENIED` | The `access` level or the session's rules refuse the call; lower `access` is final, a later rule may narrow. |
-| `STATE_NOT_PRIVATE` | `chmod 700` the `stateRoot` directory, or remove it so the plugin recreates it privately. |
-| Any other failure | `tools.utilities.diagnose` names the module, the weather tier, the speech files and the next step. |
-
-## Docs
-
-- [Capabilities](docs/capabilities.md)
-- [Configuration](docs/configuration.md)
-- [Accounts](docs/accounts.md): why there are none
-- [Automations](docs/automations.md)
-- [Architecture](docs/architecture.md)
-- [Security](docs/security.md)
-- [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract): the manifest, doors, access and bus this plugin follows
-
-## Stopgaps
-
-`utilities_sessions` and `utilities_sessions_grep` are stopgaps for what OpenCode's session tools do not yet give an
-agent. Each names the feature that deletes it: a session list or stats tool with outcome, cost and token fields;
-exact-text search. To find or read a session, use `opencode.session.search` first.

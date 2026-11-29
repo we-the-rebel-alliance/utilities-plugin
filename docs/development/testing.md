@@ -1,0 +1,58 @@
+# Testing
+
+You need Node 24, and Bun 1.4 for the pack test. The full native gate also needs Rust 1.96.0, a C toolchain,
+`libclang-dev`, `cmake` and `pkg-config`.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+```
+
+`npm run check` is the whole gate, in the order CI runs it:
+
+| Stage | What it proves |
+|---|---|
+| `native:ensure:optional` | The time and weather programs are built for this platform, or the check says `NATIVE_FILES_MISSING` and continues. |
+| `typecheck` | `tsc --noEmit` over `src/` and the tests. |
+| `bundle` | `dist/index.js` is built from `src/index.ts` with esbuild, one self-contained ESM file. |
+| `unit` | Vitest over `test/unit/`: the provider runtime, backends and caches, the options and schemas, the session stopgaps, the speech manifest, the status answer, the glibc floors and the skills. |
+| `pack` | The tarball `npm pack` builds installs with scripts disabled, and its server entry loads. |
+| `record:check` | `plugin-kit record --check`: the redacted conformance fixture is current. |
+| `kit:check` | `plugin-kit check`: conformance T0 and T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns and no bundled kit. |
+
+CI also proves that the committed bundle is current (`npm run bundle && git diff --exit-code dist/`) and builds the
+native programs strictly before the gate, so nothing skips there.
+
+## The suites
+
+| Suite | Proves |
+|---|---|
+| `test/unit` | each module's schema and refusal, the provider's records and previews, the speech manifest, the timer store, the session SQL and masking, the release asset list, and the real 2.4.1 host's registration and skills. |
+| `test/conformance` | The recorded answers replay through the handlers. |
+| `test/pack` | The tarball's files and that its `./server` entry loads. |
+
+The host tests start an embedded OpenCode 2.4.1 on an empty temporary project, so an answer comes from the plugin's
+registration alone and nothing is discovered from this repository. `test/unit/parity-host.test.ts` reads the `v0.0.7`
+tag and pins every tool that release declared, so a rebuild cannot silently drop one.
+
+## Skips
+
+A checkout without the native toolchain skips the tests that need the real programs, with the reason
+`NATIVE_FILES_MISSING`. CI and the release install the prerequisites and run the strict `npm run native:ensure` first, so
+nothing skips there. Do not skip, weaken or delete a test to get green.
+
+## The committed speech manifest
+
+`manifest/speech-assets.json` is written only by `npm run speech:manifest -- --from <folder of the release files>`; no
+build or check step writes it.
+
+## The contract pin
+
+`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.0.0`, and `package-lock.json`
+resolves it over `git+ssh`. CI rewrites that URL to HTTPS because a runner has no SSH key. Move the pin to the
+contract's next release tag; never follow a branch, and never copy a contract module into this repository.
+
+## Contributing
+
+[CONTRIBUTING.md](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/CONTRIBUTING.md) has the pull
+request rules, the manifest-first order for a new capability and the release steps.
