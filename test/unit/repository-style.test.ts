@@ -14,7 +14,10 @@ const root = fileURLToPath(new URL("../../", import.meta.url))
 const read = (path: string) => readFileSync(join(root, path), "utf8")
 
 /** The README's sections, in the standard's order. */
-const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"] as const
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"] as const
+
+/** The five lines every README's contract has. */
+const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"] as const
 
 /** The standard's legacy words, and what each one is. */
 const LEGACY: readonly (readonly [RegExp, string])[] = [
@@ -83,6 +86,31 @@ describe("the repository style", () => {
       return at
     })
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+
+  test("the README's contract has its five lines, each with something to say", () => {
+    const lines = prose(read("README.md")).split("\n")
+    const start = lines.findIndex((line) => /^##\s+Contract\s*$/u.test(line))
+    expect(start, "the README has no `## Contract` section").toBeGreaterThanOrEqual(0)
+    const end = lines.findIndex((line, index) => index > start && /^##\s/u.test(line))
+    const section = lines.slice(start + 1, end < 0 ? undefined : end).join("\n")
+    for (const label of CONTRACT) {
+      const line = new RegExp(`^\\s*[-*]\\s+\\*\\*${label}:\\*\\*(.*)$`, "mu").exec(section)
+      expect(line, `the contract has no **${label}:** line`).not.toBeNull()
+      expect(line?.[1]?.trim(), `the contract's **${label}:** line says nothing`).not.toBe("")
+    }
+  })
+
+  test("the docs site states the contract in full under Reference", () => {
+    const page = read("docs/reference/contract.md")
+    for (const heading of CONTRACT) {
+      expect(page, `docs/reference/contract.md has no \`## ${heading}\` section`).toMatch(
+        new RegExp(`^## ${heading}\\s*$`, "mu"),
+      )
+    }
+    const config = read("mkdocs.yml")
+    const reference = config.slice(config.indexOf("\n  - Reference:"), config.indexOf("\n  - Development:"))
+    expect(reference).toContain("- Contract: reference/contract.md")
   })
 
   test("the README says nothing that happened", () => {
