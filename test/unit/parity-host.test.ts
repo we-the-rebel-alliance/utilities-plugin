@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, test } from "vitest"
-import { cleanup, packageCopy, skillsOf, root } from "../support/skills-host.js"
+import { cleanup, hostOf, packageCopy, root } from "../support/host.js"
 
 afterAll(cleanup)
 
@@ -55,7 +55,7 @@ describe("parity with v0.0.7 on the real OpenCode 2.4.1 host", () => {
   test("the old skills still register, the old commands are gone, and the Open-Meteo sign-in is wired", () => {
     const packageRoot = packageCopy("parity-probe")
     const directory = join(root, "parity-project"); mkdirSync(directory, { recursive: true }); writeFileSync(join(directory, "opencode.json"), "{}")
-    const { skills, commands, integrations, status } = skillsOf(join(packageRoot, "dist/index.js"), directory)
+    const { skills, commands, integrations, status } = hostOf(join(packageRoot, "dist/index.js"), directory)
     const skillIDs = skills.map(skill => skill.id)
     for (const name of OLD_SKILLS) expect(skillIDs, `skill ${name}`).toContain(name)
     const commandNames = commands.map(command => command.name)
