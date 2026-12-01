@@ -13,10 +13,10 @@
 ## Install
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.2
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.3
 ```
 
-`v0.0.2` is the latest release. Restart OpenCode so the plugin's setup runs. Nothing is built at install time: the
+`v0.0.3` is the latest release. Restart OpenCode so the plugin's setup runs. Nothing is built at install time: the
 committed `dist/index.js` is the whole plugin.
 
 ## Install the programs
@@ -65,7 +65,7 @@ weather tier, the speech files and the due timers.
 
 ## Uninstall
 
-1. Run `opencode plugin remove github:we-the-rebel-alliance/utilities-plugin#v0.0.2`, or remove the entry from
+1. Run `opencode plugin remove github:we-the-rebel-alliance/utilities-plugin#v0.0.3`, or remove the entry from
    `opencode.json`, and restart OpenCode.
 2. The plugin keeps no data of its own beyond what it caches: the verified programs and speech files under
    `$XDG_CACHE_HOME/utilities`, and the project's timers and default WAVs under `$XDG_DATA_HOME/utilities`. Delete those
