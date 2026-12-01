@@ -8,6 +8,8 @@ No method, option or behaviour changes.
   exactly, and 2.4.2 and 2.4.3 still do, so no update of the dependency carries the fix.
 - The Release's `SHA256SUMS` names each file by its bare name, so `sha256sum -c SHA256SUMS` passes in the download
   folder, and the release job checks the sums before it creates the Release.
+- The release builds `time-keep` and `weather-signal` from the public repositories that hold their pinned commits
+  (`0dfc889`, `ae1dc3b`); the commits, and so the binaries, are unchanged (#56).
 
 ## 0.0.2 (2026-12-01)
 
