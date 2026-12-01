@@ -26,7 +26,8 @@ attests the files and uploads them. It publishes nothing: the release job reads 
 
 Runs on a `v*` tag. It checks that the tag names `package.json`'s version, runs the gate again with the strict native
 build, finds the successful `native.yml` run on the tagged commit, and takes that run's `native.json` and pinned programs.
-It then packs the tarball, records the conformance report, writes `SHA256SUMS`, and creates the GitHub Release. A tag
+It then packs the tarball, records the conformance report, writes `SHA256SUMS`, checks the files against it, and creates
+the GitHub Release. Each sum names its file by bare name, so the check also passes in a folder a person downloads. A tag
 whose commit has no successful native run attaches the tarball, the conformance report and `SHA256SUMS` only.
 [Release](release.md) has the steps a person runs.
 
