@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.2 (2026-12-01)
+
+No method, option or behaviour changes.
+
+- The release job installs its native tools as CI does: with no passwordless sudo on our runner, `cmake` and `libclang`
+  come from the pinned PyPI wheels, checksums included, and a runner that grants sudo still uses `apt-get`.
+- `v0.0.1` has no Release: its run failed at "Native prerequisites", and a rerun at that tag would use the broken
+  workflow.
+
 ## 0.0.1 (2026-12-01)
 
 No method, option or behaviour changes.

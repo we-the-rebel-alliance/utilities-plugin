@@ -27,12 +27,14 @@ native programs strictly before the gate, so nothing skips there.
 
 | Suite | Proves |
 |---|---|
-| `test/unit` | each module's schema and refusal, the provider's records and previews, the speech manifest, the timer store, the session SQL and masking, the release asset list, and the real 2.4.1 host's registration and skills. |
+| `test/unit` | each module's schema and refusal, the provider's records and previews, the speech manifest, the timer store, the session SQL and masking, the release asset list, and the real 2.4.1 host's registration, skills and event log. |
 | `test/conformance` | The recorded answers replay through the handlers. |
 | `test/pack` | The tarball's files and that its `./server` entry loads. |
 
 The host tests start an embedded OpenCode 2.4.1 on an empty temporary project, so an answer comes from the plugin's
-registration alone and nothing is discovered from this repository. `test/unit/parity-host.test.ts` reads the `v0.0.7`
+registration alone and nothing is discovered from this repository. `test/unit/telemetry.test.ts` reads the event log
+that run appended: every line is in the contract's catalogue, a refused RPC call leaves `plugin.refused`, and no raw
+session id or call input is captured. `test/unit/parity-host.test.ts` reads the `v0.0.7`
 tag and pins every tool that release declared, so a rebuild cannot silently drop one.
 
 ## Skips
@@ -48,7 +50,7 @@ build or check step writes it.
 
 ## The contract pin
 
-`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.0.0`, and `package-lock.json`
+`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.1.1`, and `package-lock.json`
 resolves it over `git+ssh`. CI rewrites that URL to HTTPS because a runner has no SSH key. Move the pin to the
 contract's next release tag; never follow a branch, and never copy a contract module into this repository.
 

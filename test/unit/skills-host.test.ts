@@ -1,10 +1,10 @@
 // Every `skills/` directory registers on the real embedded OpenCode 2.4.1 host, with the description a real YAML
 // parser reads from its front matter (never a block marker), its name, path and body. The host runs on an empty
-// temporary project, so nothing is discovered from the package or repository; see test/support/skills-host.ts.
+// temporary project, so nothing is discovered from the package or repository; see test/support/host.ts.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, test } from "vitest"
-import { cleanup, description, packageCopy, skillsOf, SKILLS, root } from "../support/skills-host.js"
+import { cleanup, description, hostOf, packageCopy, SKILLS, root } from "../support/host.js"
 
 afterAll(cleanup)
 
@@ -13,7 +13,7 @@ describe("the skills on the real host", () => {
     expect(SKILLS.length).toBeGreaterThan(0)
     const packageRoot = packageCopy("package")
     const directory = join(root, "project"); mkdirSync(directory, { recursive: true }); writeFileSync(join(directory, "opencode.json"), "{}")
-    const { skills } = skillsOf(join(packageRoot, "dist/index.js"), directory)
+    const { skills } = hostOf(join(packageRoot, "dist/index.js"), directory)
     for (const id of SKILLS) {
       const skill = skills.find(candidate => candidate.id === id)
       expect(skill, `the host registered ${id}`).toBeDefined()

@@ -50,7 +50,7 @@ scripts/                 only this plugin's native and speech build and its one 
 skills/                  utilities (main), utilities-time, utilities-weather, utilities-speech, utilities-sessions
 docs/                    the MkDocs site: index, getting-started/, guides/, development/, and the standard's
                          capabilities, configuration, accounts, automations, architecture and security pages
-test/unit                handlers, provider mapping, the mask, the stopgaps, and the real 2.4.1 skill host test
+test/unit                handlers, provider mapping, the mask, the stopgaps, and the real 2.4.1 host tests
 test/pack                the packed tarball installs and its entry loads
 fixtures/                conformance evidence
 ```

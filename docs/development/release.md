@@ -18,14 +18,14 @@ Only the 0.0.x line releases while the package is 0.x.
 On a clean `master`, level with `origin/master` and green in CI, the owner runs:
 
 ```sh
-npx plugin-kit release 0.0.1
+npx plugin-kit release 0.0.2
 ```
 
 The command checks the tree, the version, the changelog section and the gate, and creates one annotated tag locally. It
 never writes a release file, never pushes and never publishes. The owner pushes the tag:
 
 ```sh
-git push origin v0.0.1
+git push origin v0.0.2
 ```
 
 ## What the tag publishes
@@ -47,7 +47,7 @@ verified against `manifest/speech-assets.json`.
 ## What a consumer installs
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.1
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.2
 ```
 
 A tag's tree has no `manifest/native.json`, so `native_install` reads `native.json` from the release, checks it with the
