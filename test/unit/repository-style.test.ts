@@ -4,7 +4,19 @@
 //
 // Code is skipped, as the standard says: a published package or a cloud resource may keep an old name as an
 // identifier, in code formatting.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
@@ -71,6 +83,24 @@ type WorkflowJob = {
 type Workflow = { readonly jobs?: Readonly<Record<string, WorkflowJob>> }
 
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
+
+/** The `run` scripts of a workflow's steps, in order across its jobs. */
+function stepScripts(path: string): string[] {
+  return Object.values(workflow(path).jobs ?? {}).flatMap((job) =>
+    (job.steps ?? []).map((step) => (typeof step.run === "string" ? step.run : "")),
+  )
+}
+
+/** The first step script and trimmed line that match the pattern, with the script's place in the workflow. */
+function findLine(path: string, pattern: RegExp): { readonly at: number; readonly line: string } | undefined {
+  const scripts = stepScripts(path)
+  for (const [at, script] of scripts.entries()) {
+    for (const line of script.split("\n")) {
+      if (pattern.test(line.trim())) return { at, line: line.trim() }
+    }
+  }
+  return undefined
+}
 
 describe("the repository style", () => {
   test("the README is titled with the product's name, not a package", () => {
@@ -201,5 +231,39 @@ describe("the repository style", () => {
     expect(deploy?.["runs-on"]).toBe("boxd-public")
     expect(deploy?.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
     expect(deploy?.steps?.some((step) => step.uses?.startsWith("actions/deploy-pages@"))).toBe(true)
+  })
+
+  test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
+    const write = findLine(".github/workflows/release.yml", /sha256sum\b.*> .*SHA256SUMS\)?$/u)
+    expect(write, "release.yml writes no SHA256SUMS").toBeDefined()
+    expect(write?.line, "release.yml writes SHA256SUMS with a folder in each name").toBe(
+      "(cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)",
+    )
+    const check = findLine(".github/workflows/release.yml", /sha256sum -c SHA256SUMS\)?$/u)
+    expect(check, "release.yml does not check SHA256SUMS").toBeDefined()
+    expect(check?.line, "release.yml checks SHA256SUMS somewhere else").toBe("(cd release && sha256sum -c SHA256SUMS)")
+    expect(check?.at, "release.yml checks SHA256SUMS before it writes them").toBeGreaterThan(write?.at ?? -1)
+
+    const directory = mkdtempSync(join(tmpdir(), "release-sums-"))
+    const download = mkdtempSync(join(tmpdir(), "release-download-"))
+    try {
+      mkdirSync(join(directory, "release"))
+      writeFileSync(join(directory, "release", "utilities-plugin-0.0.1.tgz"), "the tarball")
+      writeFileSync(join(directory, "release", "conformance.json"), "{}\n")
+      execFileSync("bash", ["-c", `set -euo pipefail\n${write?.line}\n${check?.line}`], { cwd: directory, stdio: "pipe" })
+      const sums = readFileSync(join(directory, "release", "SHA256SUMS"), "utf8").trim().split("\n")
+      expect(sums.length, "SHA256SUMS does not name both release files").toBe(2)
+      for (const line of sums) {
+        const name = line.split(/\s+/u).slice(1).join(" ")
+        expect(name, `SHA256SUMS names ${name}, not a file beside it`).toMatch(/^\.\/[^/]+$/u)
+      }
+      for (const file of ["utilities-plugin-0.0.1.tgz", "conformance.json", "SHA256SUMS"]) {
+        copyFileSync(join(directory, "release", file), join(download, file))
+      }
+      execFileSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: download, stdio: "pipe" })
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+      rmSync(download, { recursive: true, force: true })
+    }
   })
 })

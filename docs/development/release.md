@@ -36,7 +36,8 @@ native programs those pins name, and it attaches:
 
 - the tarball `npm pack` builds;
 - `conformance.json`, the redacted `plugin-kit check` report;
-- `SHA256SUMS` over the tarball and the report;
+- `SHA256SUMS`, the tarball's and the report's digests, each named by its bare file name so `sha256sum -c SHA256SUMS`
+  passes in the download folder;
 - when the tagged commit has a successful native run, `native.json` and every native program it pins, by its exact name.
 
 A tag whose commit has no successful native run attaches only the tarball, the report and `SHA256SUMS`. Speech files are

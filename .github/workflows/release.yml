@@ -9,6 +9,9 @@
 # `manifest/speech-assets.json`. A tag with no native run on its commit attaches the three core assets only.
 #
 # The tag is the owner's approval: there is no `release` environment, so the release bot can publish once the tag exists.
+#
+# SHA256SUMS names each file by its bare name, so a person who downloads the Release can run
+# `sha256sum -c SHA256SUMS` in the download folder.
 name: release
 on:
   push:
@@ -140,7 +143,9 @@ jobs:
           fi
           npx plugin-kit check --json > release/conformance.json
           npm pack --pack-destination release
-          sha256sum release/*.tgz release/conformance.json > release/SHA256SUMS
+          (cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)
+      - name: Check the files against SHA256SUMS
+        run: (cd release && sha256sum -c SHA256SUMS)
       # The native programs `manifest/native.json` pins, verified against it and attested by the native run. Speech is
       # not staged here: the release owner's bot carries the pinned speech bytes across a re-cut. A tag whose commit has
       # no native run has nothing to attach; `native_install` then reports the file missing with the install step.
