@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, test } from "vitest"
-import { cleanup, packageCopy, skillsOf, root } from "../support/skills-host.js"
+import { cleanup, hostOf, packageCopy, root } from "../support/host.js"
 
 afterAll(cleanup)
 
@@ -22,7 +22,7 @@ describe("a block-scalar description on the real host", () => {
       writeFileSync(join(packageRoot, "skills", id, "SKILL.md"), `---\nname: ${id}\ndescription: ${marker}\n  first line\n  second line\n---\n\n# Body\n`)
     }
     const directory = join(root, "folded-project"); mkdirSync(directory, { recursive: true }); writeFileSync(join(directory, "opencode.json"), "{}")
-    const { skills } = skillsOf(join(packageRoot, "dist/index.js"), directory)
+    const { skills } = hostOf(join(packageRoot, "dist/index.js"), directory)
     for (const [id, marker, expected] of cases) {
       const skill = skills.find(candidate => candidate.id === id)
       expect(skill, `the host registered ${id}`).toBeDefined()
