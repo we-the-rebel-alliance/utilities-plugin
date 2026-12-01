@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.3 (2026-12-01)
+
+No method, option or behaviour changes.
+
+- `cross-spawn` resolves to 7.1.2 through an override, past GHSA-ghv9-86vm-4v8m: `@opencode/util` 2.4.1 pins 7.0.6
+  exactly, and 2.4.2 and 2.4.3 still do, so no update of the dependency carries the fix.
+- The Release's `SHA256SUMS` names each file by its bare name, so `sha256sum -c SHA256SUMS` passes in the download
+  folder, and the release job checks the sums before it creates the Release.
+
 ## 0.0.2 (2026-12-01)
 
 No method, option or behaviour changes.
