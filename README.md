@@ -74,7 +74,7 @@ who wants those answers to be right without a web search or a second service.
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.1
 opencode
 ```
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.1 (2026-12-01)
+
+No method, option or behaviour changes.
+
+- `README.md`: states the repository's contract and the standard sections, and pins `v0.0.1` in the install line.
+
 ## 0.0.0 (2026-11-25)
 
 - Utilities for an OpenCode agent, on plugin-contract v0: 29 methods with no accounts, no sources and no actions.

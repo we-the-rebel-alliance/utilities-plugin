@@ -74,7 +74,7 @@ describe("the candidate release manifest", () => {
     expect(releaseManifestProblems(built, { tag: native.tag, commit, repository: native.repository })).toEqual([])
   })
   test("refuses another tag, another commit, a zero run and an empty module set", () => {
-    expect(releaseManifestProblems(built, { tag: "v9.9.9", commit, repository: native.repository })).toContain("tag is v0.0.0; the release tag is v9.9.9")
+    expect(releaseManifestProblems(built, { tag: "v9.9.9", commit, repository: native.repository })).toContain(`tag is ${native.tag}; the release tag is v9.9.9`)
     expect(releaseManifestProblems(built, { tag: native.tag, commit: "1".repeat(40), repository: native.repository }).some(problem => problem.includes("built.commit"))).toBe(true)
     const zero = JSON.parse(JSON.stringify(built)); zero.built.run = 0
     expect(releaseManifestProblems(zero, { tag: native.tag, commit, repository: native.repository })).toContain("built.run must be a positive run id")
