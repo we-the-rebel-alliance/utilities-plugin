@@ -23,7 +23,7 @@ OpenCode holds the automation, credential and session surfaces: an automation ca
 [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) holds the plugin protocol, the conformance
 suite and the fence. [OpenCode](https://github.com/sst/opencode) hosts and loads the plugin.
 [Open-Meteo](https://open-meteo.com/) holds the forecast, and
-[weather-signal](https://github.com/we-the-rebel-alliance/weather-signal) is the program Utilities runs to reach it.
+[weather-signal](https://github.com/joe-broadhead/weather-signal) is the program Utilities runs to reach it.
 [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin) holds web search. The `sessions` and
 `sessions_grep` methods are read-only stopgaps, and each names the OpenCode feature that deletes it.
 
@@ -52,8 +52,8 @@ release artefact.
 |---|---|
 | [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0 | the tag `#v0.0.0` in `package.json`, and commit `f7f0e011f6c036766e721ead9d4d902587e04c44` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
 | OpenCode's plugin API and SDK 2.4.1 | the exact version and `sha512` integrity in `package-lock.json`; the runtime host range is `>=2.4.1 <2.5.0`, tested on 2.4.1 |
-| [time-keep](https://github.com/we-the-rebel-alliance/time-keep) | commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` in `native/sources.json`; `native.yml` builds it, and each released program is pinned by SHA-256 in `native.json` |
-| [weather-signal](https://github.com/we-the-rebel-alliance/weather-signal) | commit `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5` in `native/sources.json`; `native.yml` builds it, and each released program is pinned by SHA-256 in `native.json` |
+| [time-keep](https://github.com/joe-broadhead/time-keep) | commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` in `native/sources.json`; `native.yml` builds it, and each released program is pinned by SHA-256 in `native.json` |
+| [weather-signal](https://github.com/joe-broadhead/weather-signal) | commit `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5` in `native/sources.json`; `native.yml` builds it, and each released program is pinned by SHA-256 in `native.json` |
 | [aurum-core](https://github.com/joe-broadhead/aurum) | revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70` in `native/speech-bridge/Cargo.toml` and `Cargo.lock`; the released speech engine is pinned by SHA-256 in `manifest/speech-assets.json` |
 | [Open-Meteo](https://open-meteo.com/) API v1 | the vendor's live API, on the free or customer hosts named in `src/provider/modules/weather/argv.ts`; it carries no version pin. The optional commercial key is an OpenCode integration |
 
