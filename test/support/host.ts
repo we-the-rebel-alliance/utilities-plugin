@@ -1,9 +1,9 @@
-// Shared setup for the real-host skill tests. Each test file runs in its own vitest worker, so importing this module
-// sets an isolated HOME, the XDG variables and TMPDIR before anything under `@opencode/*` is loaded; the SDK itself is
-// imported dynamically inside `skillsOf`. The expected skills come from the `skills/` directories on disk, never a
-// hardcoded list, so a new skill directory is never missed.
+// Shared setup for the real-host tests. Each test file runs in its own vitest worker, so importing this module sets an
+// isolated HOME, the XDG variables and TMPDIR before anything under `@opencode/*` is loaded; the SDK itself is imported
+// dynamically inside `hostOf`. The expected skills come from the `skills/` directories on disk, never a hardcoded list,
+// so a new skill directory is never missed.
 import { execFileSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parse as parseYaml } from "yaml"
@@ -12,7 +12,7 @@ export const repo = fileURLToPath(new URL("../../", import.meta.url))
 const bundle = join(repo, "dist", "index.js")
 if (!existsSync(bundle)) throw new Error("dist/ is missing: run npm run bundle first")
 
-export const root = realpathSync(mkdtempSync(join(repo, "test", ".skills-host-")))
+export const root = realpathSync(mkdtempSync(join(repo, "test", ".host-")))
 const home = join(root, "home")
 for (const directory of [home, join(home, ".config"), join(home, ".local/share"), join(home, ".cache"), join(home, ".local/state"), join(root, "tmp")]) mkdirSync(directory, { recursive: true })
 for (const name of ["OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_CONTENT"]) delete process.env[name]
@@ -62,17 +62,26 @@ export function packageCopy(name: string): string {
 }
 
 /**
- * One SDK host in a fresh process, with the plugin at `entry`, on the inherited isolated home: its skills and status.
- * A separate process is what keeps a skill registered by another test's host out of this answer.
+ * One SDK host in a fresh process, with the plugin at `entry`, on the inherited isolated home: what it registered, what
+ * it answered, and the event log its calls appended. A separate process is what keeps a skill registered by another
+ * test's host, and an event another test's host wrote, out of this answer.
  */
-export interface HostSkills {
+export interface HostRecord {
   readonly skills: readonly { id: string; name: string; description?: string; path: string; content: string }[]
   readonly commands: readonly { id?: string; name?: string }[]
   readonly integrations: readonly { id?: string; name?: string }[]
   readonly status: unknown
+  /** The session the probe created, so a test can prove a raw id never reaches the log. */
+  readonly sessionID: string
+  /** The timer the probe asked for, so a test can prove a call's input never reaches the log. It was never created. */
+  readonly timer: string
+  /** The code the RPC door refused the non-read call with. */
+  readonly refusal: string
+  /** The plugin's own event log after the probe's calls, one JSON line per event. */
+  readonly log: string
 }
 
-export function skillsOf(entry: string, directory: string): HostSkills {
-  const output = execFileSync(process.execPath, [join(repo, "test/support/skills-host-probe.mjs"), entry, directory], { env: process.env, encoding: "utf8", timeout: 120_000 })
-  return JSON.parse(output) as HostSkills
+export function hostOf(entry: string, directory: string): HostRecord {
+  const output = execFileSync(process.execPath, [join(repo, "test/support/host-probe.mjs"), entry, directory], { env: process.env, encoding: "utf8", timeout: 120_000 })
+  return JSON.parse(output) as HostRecord
 }
