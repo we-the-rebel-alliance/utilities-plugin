@@ -65,7 +65,7 @@ type WorkflowJob = {
   readonly "runs-on"?: string
   readonly needs?: string | readonly string[]
   readonly if?: string
-  readonly steps?: readonly { readonly run?: string; readonly uses?: string }[]
+  readonly steps?: readonly { readonly name?: string; readonly run?: string; readonly uses?: string }[]
 }
 
 type Workflow = { readonly jobs?: Readonly<Record<string, WorkflowJob>> }
@@ -193,6 +193,16 @@ describe("the repository style", () => {
     expect([ci?.needs ?? []].flat()).toContain("docs")
     expect(ci?.if ?? "").toMatch(/!cancelled\(\)/u)
     expect(ci?.steps?.some((step) => step.run?.includes("needs.docs.result"))).toBe(true)
+  })
+
+  test("the release job installs the native prerequisites as ci does, so it runs on a runner with no sudo", () => {
+    const step = (path: string, job: string) =>
+      workflow(path).jobs?.[job]?.steps?.find((candidate) => candidate.name === "Native prerequisites")?.run
+    const release = step(".github/workflows/release.yml", "release")
+    expect(workflow(".github/workflows/release.yml").jobs?.["release"]?.["runs-on"]).toBe("boxd-public")
+    expect(release).toBeDefined()
+    expect(release).toBe(step(".github/workflows/ci.yml", "ci"))
+    expect(release).toMatch(/sudo -n true/u)
   })
 
   test("the Pages deploy is held to a push to master", () => {
