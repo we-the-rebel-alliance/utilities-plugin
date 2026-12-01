@@ -39,7 +39,7 @@ who wants those answers to be right without a web search or a second service.
   holds the automation, credential and session surfaces: an automation calls `timer_check` on a cadence,
   `opencode.session.search` finds and reads a session, and OpenCode keeps the optional Open-Meteo key. The plugin
   protocol is [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract)'s; the forecast is Open-Meteo's
-  and [weather-signal](https://github.com/we-the-rebel-alliance/weather-signal) is the program this plugin runs to reach
+  and [weather-signal](https://github.com/joe-broadhead/weather-signal) is the program this plugin runs to reach
   it; web search is [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin)'s. `sessions` and
   `sessions_grep` are read-only stopgaps, and each names the OpenCode feature that deletes it.
 - **Publishes:** the tag `v<version>` on the 0.0.x line and its GitHub Release, carrying the packed npm tarball of
