@@ -73,9 +73,12 @@ describe("the tarball", () => {
       exports: { "./server": "./dist/index.js" },
       capabilities: { version: 1, plugin: { name: "utilities", host: { opencode: ">=2.4.1 <2.5.0", tested: ["2.4.1"] } } },
     })
-    for (const field of ["workspaces", "dependencies", "peerDependencies", "peerDependenciesMeta", "bundleDependencies", "bundledDependencies", "optionalDependencies", "overrides", "main", "types"]) {
+    for (const field of ["workspaces", "dependencies", "peerDependencies", "peerDependenciesMeta", "bundleDependencies", "bundledDependencies", "optionalDependencies", "main", "types"]) {
       expect(manifest[field], field).toBeUndefined()
     }
+    // `overrides` is the one dependency-resolution field a consumer meets: npm reads it only from the root project's
+    // manifest, so an installed package never applies it. The lockfile holds cross-spawn at its advisory floor with it.
+    expect(manifest["overrides"]).toEqual({ "cross-spawn": "7.1.2" })
     const capabilities = manifest.capabilities as { accounts?: unknown; sources: unknown[]; actions: unknown[]; events: Record<string, unknown>; methods: Record<string, { class: string; accounts: string }> }
     // No accounts: status is the only method with no account, and none declares one.
     expect(capabilities.accounts).toBeUndefined()
