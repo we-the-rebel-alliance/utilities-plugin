@@ -23,7 +23,7 @@ const repo = fileURLToPath(new URL("../../", import.meta.url))
 // The real program is what these tests pin. A clean clone without Rust has no build: skip the file, and say why.
 const realBuild = existsSync(join(repo, "manifest", "native.json")) && existsSync(join(repo, "build/native", detectTarget(), "time-keep"))
 if (!realBuild && process.env["CI"]) throw new Error(`the real time-keep suite must run in CI: no build/native/${detectTarget()}/time-keep. Run npm run native:ensure with Rust 1.96.0 first.`)
-if (!realBuild) console.warn(`SKIP the real time-keep tests: no build/native/${detectTarget()}/time-keep. Run npm run native:ensure with Rust 1.96.0; CI and the release always run these tests.`)
+if (!realBuild) console.warn(`SKIP the real time-keep tests: no build/native/${detectTarget()}/time-keep. Run npm run native:ensure with Rust 1.96.0; CI's native job always runs these tests.`)
 describe.skipIf(!realBuild)("the real time-keep program", () => {
 /** The release copy this platform's build made, where the first-use path looks for it under a cache root. */
 async function seedCache(cache: string) {

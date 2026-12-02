@@ -1,7 +1,7 @@
-// The release job installs its native tools exactly as CI does. `ci.yml` already carries the fallback for the public
-// runner, which grants no passwordless sudo: without it, `cmake` and `libclang` come from pinned PyPI wheels, unpacked
-// without pip. `release.yml` had a plain `sudo apt-get` and failed the `v0.0.1` Release at that step, so this test holds
-// the two steps equal and runs the release's own script on both kinds of runner.
+// The `native` job in ci.yml installs its native tools with a fallback for the public runner, which grants no
+// passwordless sudo: without it, `cmake` and `libclang` come from pinned PyPI wheels, unpacked without pip. The release
+// no longer builds the programs: it attaches the ones the native run built. This test holds the CI step to the pins and
+// runs its script on both kinds of runner.
 import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -59,15 +59,14 @@ function sandbox(withSudo: boolean) {
 }
 
 describe("the native prerequisites", () => {
-  test("the release installs them with the same step as CI", () => {
-    const ci = step(".github/workflows/ci.yml", STEP), release = step(".github/workflows/release.yml", STEP)
-    expect(release.name).toBe(ci.name)
+  test("the native job installs them with the pinned wheels", () => {
+    const ci = step(".github/workflows/ci.yml", STEP)
+    expect(ci.name).toBe(STEP)
     expect(ci.run, "the step runs a script").toBeTruthy()
-    expect(release.run).toBe(ci.run)
-    expect(release.run).toContain(CMAKE_WHEEL)
-    expect(release.run).toContain(CMAKE_SHA256)
-    expect(release.run).toContain(CLANG_WHEEL)
-    expect(release.run).toContain(CLANG_SHA256)
+    expect(ci.run).toContain(CMAKE_WHEEL)
+    expect(ci.run).toContain(CMAKE_SHA256)
+    expect(ci.run).toContain(CLANG_WHEEL)
+    expect(ci.run).toContain(CLANG_SHA256)
   })
 
   /** Run the step's script the way GitHub does: `bash -e` on a script file, with only the sandbox's stubs on PATH. */
@@ -79,7 +78,7 @@ describe("the native prerequisites", () => {
 
   test("on a runner with no passwordless sudo, it unpacks the pinned wheels and touches no apt", () => {
     const runner = sandbox(false)
-    const result = run(step(".github/workflows/release.yml", STEP).run, runner)
+    const result = run(step(".github/workflows/ci.yml", STEP).run, runner)
     expect(result.status, result.stderr).toBe(0)
     const fetched = runner.recorded("curl")
     expect(fetched[0]).toContain(CMAKE_WHEEL)
@@ -99,7 +98,7 @@ describe("the native prerequisites", () => {
 
   test("on a runner that grants sudo, it installs the packages with apt-get", () => {
     const runner = sandbox(true)
-    const result = run(step(".github/workflows/release.yml", STEP).run, runner)
+    const result = run(step(".github/workflows/ci.yml", STEP).run, runner)
     expect(result.status, result.stderr).toBe(0)
     expect(runner.recorded("apt-get")).toEqual(["update", "install -y --no-install-recommends cmake libclang-dev"])
     expect(readdirSync(runner.log).sort()).toEqual(["apt-get", "ls", "sudo"])

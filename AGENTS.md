@@ -1,8 +1,8 @@
 # AGENTS.md: Utilities plugin (`utilities`)
 
 For agents working in this repository. Read it fully before changing anything. The plugin follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md) and
-[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md); where this file is
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md) and
+[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where this file is
 silent, they decide.
 
 ## What this plugin is
@@ -28,10 +28,10 @@ event is `changed`. The programs are downloaded from this repository's GitHub re
 | Command | Does |
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | everything: native files, typecheck, build, unit, pack, `plugin-kit check` |
+| `npm run check` | everything: native files, lint, typecheck, build, unit, pack, `plugin-kit check` |
 | `npm run kit:check` | T0, T1 on 2.4.1, the docs sections, forbidden patterns, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
-| `npm run typecheck`, `npm test`, `npm run bundle`, `npm run test:pack` | the smaller loops |
+| `npm run typecheck`, `npm run lint`, `npm test`, `npm run bundle`, `npm run test:pack` | the smaller loops |
 | `npm run native:build`, `npm run native:ensure`, `npm run speech:manifest` | the native and speech build (specific to this plugin) |
 
 ## Layout

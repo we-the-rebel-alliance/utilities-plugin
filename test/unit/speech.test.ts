@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test, vi } from "vitest"
-import { lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { afterEach, describe, expect, test } from "vitest"
+import { lstat, mkdir, readFile, symlink, writeFile } from "node:fs/promises"
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { createRuntime } from "../../src/provider/runtime.js"

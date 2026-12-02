@@ -63,7 +63,7 @@ jobs:
             artifact: build-darwin-arm64
           - platform: darwin-x64
             part: all
-            runner: macos-26-intel
+            runner: macos-15-intel
             flags: ""
             artifact: build-darwin-x64
     runs-on: ${{ matrix.runner }}

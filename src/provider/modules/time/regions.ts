@@ -18,7 +18,7 @@ export function mark(holiday: NativeHoliday): Holiday {
   const regions = new Set<Region>()
   for (const part of holiday.name.split(", ")) {
     const names = /\[([^\]]+)\]/.exec(part)?.[1]?.split("/").map(name => name.trim())
-    if (!names || !names.every((name): name is Region => (GB_REGIONS as readonly string[]).includes(name))) return { ...holiday, nationwide: true, regions: [] }
+    if (!names?.every((name): name is Region => (GB_REGIONS as readonly string[]).includes(name))) return { ...holiday, nationwide: true, regions: [] }
     for (const name of names) regions.add(name)
   }
   return { ...holiday, nationwide: false, regions: GB_REGIONS.filter(name => regions.has(name)) }

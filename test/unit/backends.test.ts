@@ -18,7 +18,7 @@ const target = detectTarget()
 // The tests below that read the repository's real native build skip a clean clone without Rust; the fetch tests use a
 // synthetic release and always run.
 const realBuild = existsSync(join(repo, "manifest", "native.json")) && existsSync(join(repo, "build/native", target, "time-keep"))
-if (!realBuild) console.warn(`SKIP the real native-build tests in backends.test.ts: no manifest/native.json or build/native/${target}/time-keep. Run npm run native:ensure with Rust 1.96.0; CI and the release always run them.`)
+if (!realBuild) console.warn(`SKIP the real native-build tests in backends.test.ts: no manifest/native.json or build/native/${target}/time-keep. Run npm run native:ensure with Rust 1.96.0; CI's native job always runs them.`)
 // A platform other than this one. A manifest for it names nothing here, whatever platform the runner is on (CI runs linux-x64-gnu).
 const other = Object.keys(PLATFORMS).find(platform => platform !== target)
 if (other === undefined) throw new Error("PLATFORMS names only this platform")

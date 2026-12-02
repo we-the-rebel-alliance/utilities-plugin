@@ -18,36 +18,37 @@ Only the 0.0.x line releases while the package is 0.x.
 On a clean `master`, level with `origin/master` and green in CI, the owner runs:
 
 ```sh
-npx plugin-kit release 0.0.3
+npx plugin-kit release 0.0.8
 ```
 
 The command checks the tree, the version, the changelog section and the gate, and creates one annotated tag locally. It
 never writes a release file, never pushes and never publishes. The owner pushes the tag:
 
 ```sh
-git push origin v0.0.3
+git push origin v0.0.8
 ```
 
 ## What the tag publishes
 
-`release.yml` runs on the tag. It checks that the tag names `package.json`'s version, runs the gate again with the strict
-native build, and finds the successful `native.yml` run on the tagged commit. From that run it takes `native.json` and the
-native programs those pins name, and it attaches:
+`release.yml` calls the org's reusable plugin release workflow, pinned to the commit the repository reviewed. It checks
+that the tag is on `master` and names `package.json`'s version, runs `plugin-kit check` against the committed `dist/`,
+and attaches:
 
 - the tarball `npm pack` builds;
 - `conformance.json`, the redacted `plugin-kit check` report;
 - `SHA256SUMS`, the tarball's and the report's digests, each named by its bare file name so `sha256sum -c SHA256SUMS`
-  passes in the download folder;
-- when the tagged commit has a successful native run, `native.json` and every native program it pins, by its exact name.
+  passes in the download folder.
 
-A tag whose commit has no successful native run attaches only the tarball, the report and `SHA256SUMS`. Speech files are
-not attached by this workflow: the release owner's bot carries the pinned speech engine and model bytes across a re-cut,
-verified against `manifest/speech-assets.json`.
+A second job, `native`, then finds the successful `native.yml` run on the tagged commit, checks that its `native.json`
+names this tag, repository and commit, and attaches `native.json` and every native program it pins, by its exact name,
+each verified against the manifest and attested by that run. A tag whose commit has no successful native run attaches
+only the tarball, the report and `SHA256SUMS`. Speech files are not attached by this workflow: the release owner's bot
+carries the pinned speech engine and model bytes across a re-cut, verified against `manifest/speech-assets.json`.
 
 ## What a consumer installs
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.3
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.8
 ```
 
 A tag's tree has no `manifest/native.json`, so `native_install` reads `native.json` from the release, checks it with the

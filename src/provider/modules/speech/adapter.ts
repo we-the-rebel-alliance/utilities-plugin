@@ -44,7 +44,7 @@ export async function invoke<K extends EngineOperation>(op: K, input: EngineInpu
   }
   fence(ctx.signal)
   const requestId = randomUUID()
-  const result = parse(response, await ctx.run([], { stdin: JSON.stringify({ protocolVersion: 1, requestId, operation: op, cacheRoot: join(ctx.stage, "speech-cache"), payload }) + "\n" }))
+  const result = parse(response, await ctx.run([], { stdin: `${JSON.stringify({ protocolVersion: 1, requestId, operation: op, cacheRoot: join(ctx.stage, "speech-cache"), payload })}\n` }))
   if (result.requestId !== requestId) fail("BRIDGE_CORRELATION")
   if (!result.ok) {
     const code = BRIDGE[result.error.code]

@@ -48,8 +48,8 @@ who wants those answers to be right without a web search or a second service.
   successful native run. The release owner's bot adds the `utilities-speech` engines and the four speech files, each
   pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed `dist/index.js`, whose manifest is
   at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.0.0`, pinned in `package.json` by tag and in `package-lock.json` by commit
-  `f7f0e011f6c036766e721ead9d4d902587e04c44`; OpenCode's plugin API and SDK 2.4.1, pinned by version and `sha512`
+- **Consumes:** plugin-contract at `v0.1.1`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
+  by commit `a6d5e94509995a05c24724564a5beebfc176fad0`; OpenCode's plugin API and SDK 2.4.1, pinned by version and `sha512`
   integrity; `time-keep` at commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` and `weather-signal` at commit
   `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5`, pinned in `native/sources.json`; the speech bridge's `aurum-core` at
   revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
@@ -74,7 +74,7 @@ who wants those answers to be right without a web search or a second service.
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.3
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.8
 opencode
 ```
 
@@ -99,7 +99,7 @@ The pages below build with `mkdocs build --strict` in CI and publish to GitHub P
 
 Node 24 builds the plugin, and Bun 1.4 runs the pack test. The full native gate also needs Rust 1.96.0, a C toolchain,
 `libclang-dev`, `cmake` and `pkg-config`; without them the check prints a `NATIVE_FILES_MISSING` notice and the tests
-that need the real programs skip, while CI and the release build them.
+that need the real programs skip, while CI's `native` job builds them.
 
 ```sh
 npm ci --ignore-scripts

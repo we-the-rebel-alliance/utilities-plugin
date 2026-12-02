@@ -13,6 +13,7 @@ npm run check
 | Stage | What it proves |
 |---|---|
 | `native:ensure:optional` | The time and weather programs are built for this platform, or the check says `NATIVE_FILES_MISSING` and continues. |
+| `lint` | Biome 2.6.9 checks the repository, with the scoped rules in `biome.json`. |
 | `typecheck` | `tsc --noEmit` over `src/` and the tests. |
 | `bundle` | `dist/index.js` is built from `src/index.ts` with esbuild, one self-contained ESM file. |
 | `unit` | Vitest over `test/unit/`: the provider runtime, backends and caches, the options and schemas, the session stopgaps, the speech manifest, the status answer, the glibc floors and the skills. |
@@ -20,8 +21,9 @@ npm run check
 | `record:check` | `plugin-kit record --check`: the redacted conformance fixture is current. |
 | `kit:check` | `plugin-kit check`: conformance T0 and T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns and no bundled kit. |
 
-CI also proves that the committed bundle is current (`npm run bundle && git diff --exit-code dist/`) and builds the
-native programs strictly before the gate, so nothing skips there.
+CI splits the gate across two jobs. The reusable `plugin` job proves that the committed bundle is current
+(`npm run bundle && git diff --exit-code dist/`) and runs the gate without the native toolchain. The `native` job builds
+the native programs strictly and then runs `npm run check` again, so the real-program tests run there and nothing skips.
 
 ## The suites
 
@@ -40,7 +42,7 @@ tag and pins every tool that release declared, so a rebuild cannot silently drop
 ## Skips
 
 A checkout without the native toolchain skips the tests that need the real programs, with the reason
-`NATIVE_FILES_MISSING`. CI and the release install the prerequisites and run the strict `npm run native:ensure` first, so
+`NATIVE_FILES_MISSING`. CI's `native` job installs the prerequisites and runs the strict `npm run native:ensure` first, so
 nothing skips there. Do not skip, weaken or delete a test to get green.
 
 ## The committed speech manifest
@@ -50,8 +52,8 @@ build or check step writes it.
 
 ## The contract pin
 
-`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.1.1`, and `package-lock.json`
-resolves it over `git+ssh`. CI rewrites that URL to HTTPS because a runner has no SSH key. Move the pin to the
+`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1`, and
+`package-lock.json` resolves it over the same `git+https`, so a runner with no SSH key installs it. Move the pin to the
 contract's next release tag; never follow a branch, and never copy a contract module into this repository.
 
 ## Contributing

@@ -18,7 +18,7 @@ import { PLATFORMS } from '../src/domain/contract.ts';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const REPOSITORY='we-the-rebel-alliance/utilities-plugin';
 const json=async path=>JSON.parse(await readFile(resolve(root,path),'utf8'));
-const text=value=>JSON.stringify(value,null,2)+'\n';
+const text=value=>`${JSON.stringify(value,null,2)}\n`;
 const nativeDir=platform=>`build/native/${platform}`;
 const engineName=platform=>`utilities-speech-${platform}`;
 const sources=await json('native/sources.json');
@@ -37,14 +37,14 @@ async function file(path,executable) {
   const bytes=await readFile(resolve(root,path));
   return {bytes:bytes.length,sha256:sha(bytes),data:bytes};
 }
-const binaries=Object.entries(sources.binaries).map(([name,{module}])=>({name,module}));
+const binaries=Object.keys(sources.binaries);
 
 /** The release manifest for the native programs, from build/native/<platform>/<name>. */
 // The gzips the manifest names, written by --release-files: the same bytes whose sha256 the manifest pins.
 const RELEASE_FILES=[];
 async function native(built) {
   const modules={};
-  for(const {name,module} of binaries) {
+  for(const name of binaries) {
     const platforms={};
     for(const platform of Object.keys(PLATFORMS)) {
       const found=await file(`${nativeDir(platform)}/${name}`,true);

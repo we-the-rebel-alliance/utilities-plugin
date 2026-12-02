@@ -1,8 +1,8 @@
 {
   "name": "@we-the-rebel-alliance/utilities-plugin",
-  "version": "0.0.3",
+  "version": "0.0.8",
   "private": true,
-  "description": "Local time, date, holiday, timer, weather and on-device speech tools for an OpenCode agent.",
+  "description": "Local time, date, holiday, timer, weather and on-device speech tools for an OpenCode agent",
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -337,6 +337,7 @@
     }
   },
   "scripts": {
+    "lint": "biome check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=2",
     "bundle": "node scripts/build.mjs",
@@ -347,14 +348,15 @@
     "speech:manifest": "node scripts/speech-manifest.mjs",
     "kit:check": "plugin-kit check",
     "record:check": "plugin-kit record --check",
-    "check": "npm run native:ensure:optional && npm run typecheck && npm run bundle && npm test && npm run test:pack && npm run record:check && npm run kit:check"
+    "check": "npm run native:ensure:optional && npm run lint && npm run typecheck && npm run bundle && npm test && npm run test:pack && npm run record:check && npm run kit:check"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@opencode/client": "2.4.1",
     "@opencode/plugin": "2.4.1",
     "@opencode/sdk": "2.4.1",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "github:we-the-rebel-alliance/plugin-contract#v0.1.1",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.0.5",

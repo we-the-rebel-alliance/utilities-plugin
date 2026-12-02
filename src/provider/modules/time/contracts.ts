@@ -16,6 +16,7 @@ const COVERAGE = "must be from 2000 to 2030, the years the offline holiday data 
 const covered = (s: string) => s >= "2000-01-01" && s <= "2030-12-31"
 const holidayDate = date.refine(covered, COVERAGE)
 // Match Rust str::trim, including NEL, without JS-only BOM trimming.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the ones Rust's str::trim strips.
 const timerName = text(128).min(1).refine(s => s === s.replace(/^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g, ""))
 const name = timerName.describe("Timer name, unique within this project. 1-128 characters, no leading or trailing spaces.")
 const tag = text(64).trim().min(1)

@@ -119,5 +119,5 @@ if(flag==='--speech') {
   await writeFile(resolve(root,'build/speech-assets/utilities-speech-NOTICE.txt'),speech);
 }
 extra.sort((a,b)=>a.path.localeCompare(b.path));
-await writeFile(resolve(root,extraPath),JSON.stringify(extra,null,2)+'\n');
+await writeFile(resolve(root,extraPath),`${JSON.stringify(extra,null,2)}\n`);
 console.log(`Wrote the ${platform} NOTICE${flag ? ' and the speech engine notice' : ''}.`);

@@ -1,34 +1,45 @@
-# Publishes the GitHub Release for a tag the owner cut with `npx plugin-kit release <version>` on master.
+name: Release
+
+# A tag `v<package.json version>` on a `master` commit makes a non-draft GitHub Release through the org's reusable
+# release workflow: the tarball `npm pack` builds, `conformance.json`, and bare-filename `SHA256SUMS`, from the committed
+# `dist/` as it is. Nothing is published to npm; the Release is the publication.
 #
-# `plugin-kit release` checks the repository, writes the local tag, and refuses anything but the 0.0.x line; pushing the
-# tag is the owner's step. This workflow then checks the tagged commit again, packs it, records the conformance report,
-# and creates the Release with the tarball, the report, SHA256SUMS and, when the tagged commit has a successful native
-# run, that run's vetted `native.json` and the native programs `manifest/native.json` pins. The release never passes the
-# native directory or a wildcard, so a directory cannot be uploaded as an asset. Speech files are not attached here: the
-# release owner's bot carries the pinned speech engine/model bytes across a re-cut, verified against
-# `manifest/speech-assets.json`. A tag with no native run on its commit attaches the three core assets only.
+# The reusable release carries the package files only. This plugin also ships the native programs its `native_install`
+# method downloads, so `native` attaches those after the Release exists: the manifest from the successful `native.yml`
+# run on the tagged commit, and every program it pins, each checked against the manifest and attested by that run.
+# Speech files are not attached: the release owner's bot carries them across a re-cut.
 #
-# The tag is the owner's approval: there is no `release` environment, so the release bot can publish once the tag exists.
-#
-# SHA256SUMS names each file by its bare name, so a person who downloads the Release can run
-# `sha256sum -c SHA256SUMS` in the download folder.
-name: release
+# Only the owner decides a release; an agent never pushes a tag on its own.
+
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*"
+
 permissions:
   contents: read
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
   release:
     name: release
-    runs-on: boxd-public
-    timeout-minutes: 120
     permissions:
-      contents: write # the GitHub Release
-      actions: read # the native run's manifest and pinned files
+      contents: write
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public
+
+  native:
+    name: attach the native files
+    needs: release
+    runs-on: boxd-public
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,84 +48,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
-      - name: Rust toolchain
-        run: |
-          export PATH="$HOME/.cargo/bin:$PATH"
-          if command -v rustup >/dev/null 2>&1; then
-            rustup toolchain install 1.96.0 --profile minimal
-          else
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.96.0
-            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          fi
-      - name: Native prerequisites
-        run: |
-          missing=()
-          command -v cmake >/dev/null || missing+=(cmake)
-          command -v pkg-config >/dev/null || missing+=(pkg-config)
-          ls /usr/lib/llvm-*/lib/libclang.so* >/dev/null 2>&1 || missing+=(libclang-dev)
-          if [ ${#missing[@]} -eq 0 ]; then
-            echo "The native prerequisites are already installed."
-            exit 0
-          fi
-          echo "Missing native prerequisites: ${missing[*]}"
-          if sudo -n true 2>/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends "${missing[@]}"
-            exit 0
-          fi
-          # A self-hosted runner may grant no sudo. cmake and libclang come from PyPI wheels, unpacked without pip.
-          unsupported=()
-          for package in "${missing[@]}"; do
-            case "$package" in
-              cmake|libclang-dev) ;;
-              *) unsupported+=("$package") ;;
-            esac
-          done
-          if [ ${#unsupported[@]} -ne 0 ]; then
-            echo "No passwordless sudo, and there is no user-space fallback for: ${unsupported[*]}" >&2
-            exit 1
-          fi
-          tools="$RUNNER_TEMP/native-tools"
-          mkdir -p "$tools"
-          for package in "${missing[@]}"; do
-            case "$package" in
-              cmake)
-                wheel="$RUNNER_TEMP/cmake-3.31.10.whl"
-                curl -sSfL "https://files.pythonhosted.org/packages/f4/2e/cefc60143950ca1a8dda26d4c8484e6fc406db16e7ca098ebae549de35f9/cmake-3.31.10-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl" -o "$wheel"
-                printf '%s  %s\n' "2f766bb46367e5e0559fa33184653754bce044583a06014dcaebf8e6dff8a1f1" "$wheel" | sha256sum -c -
-                unzip -q -o "$wheel" -d "$tools/cmake"
-                echo "$tools/cmake/cmake/data/bin" >> "$GITHUB_PATH"
-                ;;
-              libclang-dev)
-                wheel="$RUNNER_TEMP/libclang-18.1.1.whl"
-                curl -sSfL "https://files.pythonhosted.org/packages/1d/fc/716c1e62e512ef1c160e7984a73a5fc7df45166f2ff3f254e71c58076f7c/libclang-18.1.1-py2.py3-none-manylinux2010_x86_64.whl" -o "$wheel"
-                printf '%s  %s\n' "c533091d8a3bbf7460a00cb6c1a71da93bffe148f172c7d03b1c31fbf8aa2a0b" "$wheel" | sha256sum -c -
-                unzip -q -o "$wheel" -d "$tools/libclang"
-                echo "LIBCLANG_PATH=$tools/libclang/libclang-18.1.1.data/platlib/clang/native" >> "$GITHUB_ENV"
-                ;;
-            esac
-          done
-      - name: Fetch the contract over HTTPS
-        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
-      - run: npm ci --ignore-scripts
-      # Strict: the release job has Rust 1.96.0 and the native prerequisites, so the full native gate runs and nothing skips.
-      - name: Build the native files (strict)
-        run: npm run native:ensure
-      - name: Check the tagged commit again
-        run: npm run check
-      - name: The tag names this package's version
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          test "v${version}" = "$TAG"
       # The native workflow uploads the manifest it built for every platform, with the run id the files are pinned to.
       # It must be the run on the tagged commit: the release uses that manifest and those artifacts, never a locally
-      # generated placeholder (native:ensure writes one with run 0). No successful run means no native extras.
+      # generated placeholder. No successful run means no native extras.
       - name: Fetch the pinned native manifest from the tagged commit's native run
         id: native
         env:
@@ -131,43 +67,20 @@ jobs:
           node scripts/release-manifest.mjs "$RUNNER_TEMP/native-manifest/native.json" "$TAG" "$GITHUB_SHA"
           cp "$RUNNER_TEMP/native-manifest/native.json" manifest/native.json
           echo "present=true" >> "$GITHUB_OUTPUT"
-      - name: Pack, and write SHA256SUMS
-        run: |
-          set -euo pipefail
-          mkdir -p release
-          if [ "${{ steps.native.outputs.present }}" = "true" ]; then
-            cp manifest/native.json release/native.json
-          else
-            # native:ensure wrote a placeholder with run 0; it is not a release manifest, so the tarball does not carry it.
-            rm -f manifest/native.json
-          fi
-          npx plugin-kit check --json > release/conformance.json
-          npm pack --pack-destination release
-          (cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)
-      - name: Check the files against SHA256SUMS
-        run: (cd release && sha256sum -c SHA256SUMS)
       # The native programs `manifest/native.json` pins, verified against it and attested by the native run. Speech is
       # not staged here: the release owner's bot carries the pinned speech bytes across a re-cut. A tag whose commit has
       # no native run has nothing to attach; `native_install` then reports the file missing with the install step.
-      - name: Attach the pinned native files
+      - name: Attach the pinned native files to the Release
         if: steps.native.outputs.present == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/attach-native.mjs --out release/native
-      - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          assets=(release/*.tgz release/conformance.json release/SHA256SUMS)
-          if [ "${{ steps.native.outputs.present }}" = "true" ]; then
-            assets+=(release/native.json)
-            # Written to a file first, so a failed name check stops the release instead of uploading a partial list.
-            node scripts/release-assets.mjs release/native > "$RUNNER_TEMP/native-files.txt"
-            mapfile -t extras < "$RUNNER_TEMP/native-files.txt"
-            assets+=("${extras[@]}")
-          fi
-          gh release create "$TAG" "${assets[@]}" \
-            --repo "$REPO" --verify-tag --title "$TAG" --generate-notes
+          node scripts/attach-native.mjs --out release/native
+          cp manifest/native.json release/native.json
+          # Written to a file first, so a failed name check stops the upload instead of sending a partial list.
+          node scripts/release-assets.mjs release/native > "$RUNNER_TEMP/native-files.txt"
+          mapfile -t files < "$RUNNER_TEMP/native-files.txt"
+          gh release upload "$TAG" release/native.json "${files[@]}" --repo "$REPO"

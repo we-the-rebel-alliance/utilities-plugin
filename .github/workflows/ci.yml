@@ -1,54 +1,53 @@
-# Two jobs. `docs` builds the site with `mkdocs build --strict`, so a page the nav does not name or a link that resolves
-# nowhere fails the check. `ci` is the one required check: it needs `docs`, and it runs the whole gate: `npm ci
-# --ignore-scripts`, the bundle diff, the strict native build, then `npm run check`, which typechecks, runs the unit,
-# conformance, real-host and pack suites, and `plugin-kit check` (T0, T1 on OpenCode 2.4.1, the generated docs, the
-# forbidden patterns, no bundled kit).
+name: CI
+
+# The plugin's CI calls the org's reusable workflows, pinned to the commit this repository reviewed.
+#
+# `plugin` is the canonical plugin gate: lint, typecheck, the committed `dist/` the sources produce, the tests,
+# `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint and the OpenCode
+# install smoke test. A called workflow's checks report as `<caller> / <callee>`, so this job cannot be the required
+# check.
+#
+# `native` is this repository's own job: the strict native build, the real `time-keep` and `weather-signal` tests the
+# reusable gate skips without Rust, the pack test and the recorded conformance fixture.
+#
+# `ci` is the one required check (decision 0011): it passes only when every job above passed.
 #
 # It runs locally too: npm ci --ignore-scripts && npm run check
-#
-# The jobs ask for the org's public self-hosted runner, `boxd-public`, by name. The native prerequisites step keeps
-# the no-root fallback, because that runner grants no passwordless sudo.
-name: ci
+
 on:
   pull_request:
   push:
-    branches: [master]
-  workflow_dispatch:
+    branches:
+      - master
+  merge_group:
+
 permissions:
   contents: read
+
 concurrency:
-  # The event is part of the group, so a run by hand on master never cancels the push run a release stands on.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
-  docs:
-    name: docs
-    runs-on: boxd-public
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the documentation dependencies
-        run: python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
-      - name: Build the site
-        run: .venv/bin/mkdocs build --strict
-  ci:
-    name: ci
-    needs: docs
-    # This job is the one required check, so it runs even when docs failed: the verdict is red, not absent.
-    if: ${{ !cancelled() }}
+  plugin:
+    name: plugin
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public
+      install: true
+
+  native:
+    name: native
     runs-on: boxd-public
     timeout-minutes: 120
     steps:
-      - name: The docs job passed
-        run: test "${{ needs.docs.result }}" = "success"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
@@ -111,9 +110,27 @@ jobs:
             esac
           done
       - run: npm ci --ignore-scripts
-      - name: The committed dist/ is current
-        run: npm run bundle && git diff --exit-code dist/
       # Strict: CI has Rust 1.96.0 and the native prerequisites, so the full native gate runs and nothing skips.
       - name: Build the native files (strict)
         run: npm run native:ensure
       - run: npm run check
+
+  ci:
+    name: ci
+    if: always()
+    needs: [plugin, native]
+    runs-on: boxd-public
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "The jobs ended: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "A job did not pass: $result"
+              exit 1
+            fi
+          done
