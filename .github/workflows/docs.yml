@@ -3,6 +3,10 @@ name: docs
 # Builds the documentation site and publishes it to GitHub Pages through the org's reusable docs-publish workflow.
 # The deploy job inside it runs on a push to master only, so a manual run from another branch builds and stops.
 #
+# The reusable workflow carries the Pages concurrency group itself. A caller that declares the same group again
+# deadlocks the run: GitHub cancels it with "a deadlock was detected for concurrency group: 'pages' between a top level
+# workflow and 'pages'". So this file has no `concurrency:` block.
+#
 # Turning Pages on is a repository setting, so the master does it.
 
 on:
@@ -13,10 +17,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   pages:

@@ -76,7 +76,10 @@ type WorkflowJob = {
   }[]
 }
 
-type Workflow = { readonly jobs?: Readonly<Record<string, WorkflowJob>> }
+type Workflow = {
+  readonly jobs?: Readonly<Record<string, WorkflowJob>>
+  readonly concurrency?: string | { readonly group?: string }
+}
 
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
 
@@ -223,6 +226,14 @@ describe("the repository style", () => {
     expect(pages?.permissions).toEqual({ contents: "read", pages: "write", "id-token": "write" })
     expect(workflow(".github/workflows/docs.yml").jobs?.["pages"]?.["with"]).toMatchObject({ runner: "boxd-public" })
     expect(read(".github/workflows/docs.yml")).toMatch(/workflow_dispatch:/u)
+  })
+
+  test("no workflow that calls a reusable one repeats the concurrency group the callee holds", () => {
+    // `reusable-docs-publish.yml` declares `concurrency: group: pages`, and the Pages call deadlocks when its caller
+    // declares the same group: GitHub cancels the run at once. A calling workflow leaves concurrency to the callee.
+    const pages = workflow(".github/workflows/docs.yml")
+    expect(pages.jobs?.["pages"]?.uses).toBe(reusable("reusable-docs-publish.yml"))
+    expect(pages.concurrency, "docs.yml repeats the reusable workflow's `pages` concurrency group").toBeUndefined()
   })
 
   test("the Release calls the reusable release workflow, which writes bare-name SHA256SUMS", () => {

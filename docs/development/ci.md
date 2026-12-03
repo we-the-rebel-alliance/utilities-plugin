@@ -38,7 +38,8 @@ Builds the site on every push to `master` and on a manual run through `reusable-
 GitHub Pages. The deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so a pull
 request, or a manual run from another branch, builds and stops. The calling job grants `contents: read` beside
 `pages: write` and `id-token: write`: a calling job's permissions replace the workflow's, and the called workflow needs
-to read the repository.
+to read the repository. The reusable workflow carries the `pages` concurrency group and this file declares none, because
+a caller that repeats the group deadlocks the run.
 
 ## Locally
 
