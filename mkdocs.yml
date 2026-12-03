@@ -4,6 +4,7 @@ site_url: https://we-the-rebel-alliance.github.io/utilities-plugin/
 repo_url: https://github.com/we-the-rebel-alliance/utilities-plugin
 repo_name: utilities-plugin
 edit_uri: edit/master/docs/
+strict: true
 
 theme:
   name: material

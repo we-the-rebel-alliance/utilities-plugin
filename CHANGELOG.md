@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.8 (2026-12-02)
+
+No method, option or behaviour changes.
+
+- CI calls the org's reusable plugin CI, with the strict native build and the real-program tests in this repository's own
+  `native` job, and the required `ci` check needs both. Release and docs call the org's reusable workflows too, pinned to
+  the reviewed commit; the release keeps a second job that attaches the native programs `native_install` downloads.
+- `npm run lint` runs Biome 2.6.9 over the repository with `biome.json`; the findings are fixed, or the scoped rules are
+  named in `biome.json` and in the pull request that added them.
+- The org defaults copied into this repository (`.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` and
+  `SECURITY.md`) are deleted: they live once in `we-the-rebel-alliance/.github`.
+- `plugin-contract` resolves over `git+https` in `package-lock.json`, and the `insteadOf` workaround is gone.
+- `AGENTS.md` links the plugin standard and the contract at `docs/reference/`, and the docs site builds with
+  `strict: true`.
+- The `darwin-x64` native build runs on `macos-15-intel`: `macos-26-intel` is not a runner label.
+- The `description` is 90 characters and ends without a full stop, and the install line pins `v0.0.8`.
+
 ## 0.0.3 (2026-12-01)
 
 No method, option or behaviour changes.

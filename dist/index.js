@@ -26819,7 +26819,7 @@ function mark(holiday2) {
   const regions = /* @__PURE__ */ new Set();
   for (const part of holiday2.name.split(", ")) {
     const names = /\[([^\]]+)\]/.exec(part)?.[1]?.split("/").map((name2) => name2.trim());
-    if (!names || !names.every((name2) => GB_REGIONS.includes(name2))) return { ...holiday2, nationwide: true, regions: [] };
+    if (!names?.every((name2) => GB_REGIONS.includes(name2))) return { ...holiday2, nationwide: true, regions: [] };
     for (const name2 of names) regions.add(name2);
   }
   return { ...holiday2, nationwide: false, regions: GB_REGIONS.filter((name2) => regions.has(name2)) };
@@ -28493,7 +28493,7 @@ function capRows(rows, skeleton) {
 async function grep(raw, source2) {
   bounded(raw, LIMITS.input, "INPUT_LIMIT");
   const input = parse4(grepInput, raw, "INPUT_INVALID");
-  const now = source2.now?.() ?? Date.now();
+  const _now = source2.now?.() ?? Date.now();
   const from = input.from === void 0 ? null : epoch(input.from);
   const to = input.to === void 0 ? null : epoch(input.to);
   if (from !== null && to !== null && from > to) fail("INPUT_INVALID", { message: "The tool input is invalid. from is after to." });
@@ -28779,7 +28779,8 @@ async function invoke2(op, input, ctx, job) {
   }
   fence(ctx.signal);
   const requestId = randomUUID6();
-  const result2 = parse4(response, await ctx.run([], { stdin: JSON.stringify({ protocolVersion: 1, requestId, operation: op, cacheRoot: join8(ctx.stage, "speech-cache"), payload }) + "\n" }));
+  const result2 = parse4(response, await ctx.run([], { stdin: `${JSON.stringify({ protocolVersion: 1, requestId, operation: op, cacheRoot: join8(ctx.stage, "speech-cache"), payload })}
+` }));
   if (result2.requestId !== requestId) fail("BRIDGE_CORRELATION");
   if (!result2.ok) {
     const code = BRIDGE[result2.error.code];

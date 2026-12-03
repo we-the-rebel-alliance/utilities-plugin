@@ -20,7 +20,7 @@ const json=path=>JSON.parse(readFileSync(join(root,path),'utf8'));
 const stamp=platform=>join(root,'build',`native-${platform}.inputs`);
 
 /** Everything a build reads: pins, locks, the bridge source, the build scripts, license inputs and the versions. */
-function inputs(platform) {
+function inputs() {
   const files=[];
   const walk=dir=>{for(const e of readdirSync(join(root,dir),{withFileTypes:true})){const path=join(dir,e.name);if(e.isDirectory()){if(e.name!=='target')walk(path);}else files.push(path);}};
   walk('native'); walk('licenses/upstream');
@@ -37,14 +37,14 @@ const [mode,recorded]=args;
 if(mode==='--record') {
   if(!TARGETS[recorded])throw new Error(`unknown platform: ${recorded}`);
   mkdirSync(join(root,'build'),{recursive:true});
-  writeFileSync(stamp(recorded),inputs(recorded)+'\n');
+  writeFileSync(stamp(recorded),`${inputs()}\n`);
   process.exit(0);
 }
 if(mode!==undefined)throw new Error('usage: native-ensure.mjs [--record <platform>]');
 
 const platform=process.platform==='linux' ? `linux-${process.arch}-gnu` : `${process.platform}-${process.arch}`;
 if(!TARGETS[platform]) {
-  if(optional) { console.log(`NATIVE_FILES_MISSING: there is no native build for ${process.platform}-${process.arch}, so the real native tests are skipped. CI and the release build linux-x64-gnu.`); process.exit(0); }
+  if(optional) { console.log(`NATIVE_FILES_MISSING: there is no native build for ${process.platform}-${process.arch}, so the real native tests are skipped. CI builds linux-x64-gnu.`); process.exit(0); }
   console.error(`There is no native build for ${process.platform}-${process.arch}, so the native files cannot be built here.`); process.exit(1);
 }
 const pkg=`build/native/${platform}`;
@@ -55,7 +55,7 @@ const outputs=[`${pkg}/time-keep`,`${pkg}/weather-signal`,`${pkg}/NOTICE`,'manif
 const fresh=()=>{
   const missing=outputs.filter(file=>!existsSync(join(root,file)));
   if(missing.length)return `missing ${missing.join(', ')}`;
-  if((existsSync(stamp(platform)) ? readFileSync(stamp(platform),'utf8').trim() : '')!==inputs(platform))return 'built from other inputs';
+  if((existsSync(stamp(platform)) ? readFileSync(stamp(platform),'utf8').trim() : '')!==inputs())return 'built from other inputs';
   const check=spawnSync(process.execPath,[join(root,'scripts/native-files.mjs'),'--check'],{cwd:root,encoding:'utf8'});
   return check.status===0 ? undefined : check.stderr.trim();
 };
@@ -65,7 +65,7 @@ console.log(`The ${platform} native files need a build: ${stale}`);
 const rust=json('native/sources.json').rust;
 if(spawnSync('rustup',['run',rust,'cargo','--version'],{stdio:'ignore'}).status!==0) {
   if(optional) {
-    console.log(`NATIVE_FILES_MISSING: the native files for ${platform} are not built, so the real time-keep and weather-signal tests are skipped. Run npm run native:ensure with the Rust ${rust} toolchain and the native prerequisites; CI and the release always build them.`);
+    console.log(`NATIVE_FILES_MISSING: the native files for ${platform} are not built, so the real time-keep and weather-signal tests are skipped. Run npm run native:ensure with the Rust ${rust} toolchain and the native prerequisites; CI always builds them.`);
     process.exit(0);
   }
   console.error(`The native files cannot be built: the Rust ${rust} toolchain is not installed. Install rustup (https://rustup.rs), run rustup toolchain install ${rust}, then run npm run native:build.`);

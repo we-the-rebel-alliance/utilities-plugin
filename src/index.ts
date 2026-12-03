@@ -1,4 +1,3 @@
-import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Plugin } from "@opencode/plugin"
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"

@@ -4,7 +4,7 @@ import type { DiagnoseView, ModuleTool, NativeInstallOutput, Runtime, RuntimeSta
 import { grep, sessions, type GrepSource, type SessionSource } from "./modules/sessions/adapter.js"
 import type { GrepOutput, SessionsOutput } from "./modules/sessions/contracts.js"
 import { createRuntime } from "./runtime.js"
-import { createWeatherKey, registerWeatherIntegration, type WeatherKey } from "./weather.js"
+import { createWeatherKey, registerWeatherIntegration } from "./weather.js"
 
 /**
  * The provider client: every call that leaves the plugin's own code goes through here. It owns the local programs

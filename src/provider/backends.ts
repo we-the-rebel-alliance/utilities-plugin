@@ -1,4 +1,5 @@
 import * as z from "zod"
+import type { Stats } from "node:fs"
 import { lstat } from "node:fs/promises"
 import { hashRegular, identity, noSymlinks, readRegular, sameIdentity, type Identity } from "./process/files.js"
 import { cachePath, installNative, NativeError, readNativeManifest, type FetchLike, type NativeCode, type NativeManifest } from "./process/install.js"
@@ -61,7 +62,7 @@ class Verifier {
   private hashing = new Map<string, Promise<"verified" | "mismatch">>()
   digest(path: string) { return hashRegular(path) }
   async check(path: string, expected: string, executable: boolean): Promise<"verified" | "missing" | "mismatch" | "unsafe"> {
-    let info
+    let info: Stats
     try { await noSymlinks(path); info = await lstat(path) }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing"

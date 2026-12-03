@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { createHash } from "node:crypto"
-import { PLATFORMS, type RuntimeOptions, type SpeechAssetManifest, type SpeechAssetRole } from "../src/domain/contract.js"
+import type { RuntimeOptions, SpeechAssetManifest, SpeechAssetRole } from "../src/domain/contract.js"
 
 /** The package version, read from package.json. */
 export const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { chmod, copyFile, link, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, utimes, writeFile } from "node:fs/promises"
+import { chmod, copyFile, link, lstat, mkdir, readFile, readdir, rename, rm, symlink, utimes, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { createRuntime } from "../../src/provider/runtime.js"
 import { verifier } from "../../src/provider/backends.js"
@@ -104,7 +104,7 @@ describe("the release programs: platform, install and integrity", () => {
   test("a linked or changed program never runs", async () => {
     const f = await setup(), bin = f.binary("time-keep"), original = await readFile(bin, "utf8")
     // Not the pinned bytes: it is not the program, so the call asks for an install and nothing runs.
-    await writeFile(bin, original + "\n// tampered", { mode: 0o755 })
+    await writeFile(bin, `${original}\n// tampered`, { mode: 0o755 })
     await expect(f.runtime.invoke("time_calendar", { date: "2026-10-29" }, signal())).rejects.toMatchObject({ code: "NATIVE_FILES_MISSING" })
     // Linked: the link is never followed to a run.
     await rm(bin); await writeFile(join(f.root, "real"), original, { mode: 0o755 }); await symlink(join(f.root, "real"), bin)

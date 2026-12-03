@@ -11,7 +11,7 @@ import { releaseManifestProblems } from "../../scripts/release-manifest.mjs"
 // The native manifest is built, not committed. CI always has it; a clean clone without Rust uses this synthetic one for
 // the generic checks, and the shipped-name assertion is skipped with the reason below.
 const shipped = existsSync("manifest/native.json") ? JSON.parse(readFileSync("manifest/native.json", "utf8")) : undefined
-if (shipped === undefined) console.warn("SKIP the shipped native-name assertion: no manifest/native.json. Run npm run native:ensure with Rust 1.96.0; CI and the release always run it.")
+if (shipped === undefined) console.warn("SKIP the shipped native-name assertion: no manifest/native.json. Run npm run native:ensure with Rust 1.96.0; CI's native job always runs it.")
 const version = "0.0.0"
 const synthetic = {
   schema: 1, plugin: "utilities", repository: "we-the-rebel-alliance/utilities-plugin", tag: `v${version}`,

@@ -2,7 +2,7 @@
 // engine on 2.39 or later.
 // A Linux below a floor reports UNSUPPORTED_PLATFORM for that module, with the floor, before any prompt or download,
 // instead of failing when the binary starts. A Linux at or above it, and any other platform, behave as before.
-import { afterEach, describe, expect, test, vi } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { createRuntime } from "../../src/provider/runtime.js"
