@@ -26410,10 +26410,10 @@ var AVAILABILITY = [
 ];
 var STATES = ["ready", "failed", "disabled"];
 var PLATFORMS = {
-  "darwin-arm64": { os: "darwin", cpu: "arm64", triple: "aarch64-apple-darwin", arch: "arm64" },
-  "darwin-x64": { os: "darwin", cpu: "x64", triple: "x86_64-apple-darwin", arch: "x86_64" },
-  "linux-x64-gnu": { os: "linux", cpu: "x64", libc: "glibc", triple: "x86_64-unknown-linux-gnu", arch: "elf64-x86-64" },
-  "linux-arm64-gnu": { os: "linux", cpu: "arm64", libc: "glibc", triple: "aarch64-unknown-linux-gnu", arch: "elf64-littleaarch64" }
+  "darwin-arm64": { os: "darwin", cpu: "arm64", triple: "aarch64-apple-darwin", machine: "arm64" },
+  "darwin-x64": { os: "darwin", cpu: "x64", triple: "x86_64-apple-darwin", machine: "x86_64" },
+  "linux-x64-gnu": { os: "linux", cpu: "x64", libc: "glibc", triple: "x86_64-unknown-linux-gnu", machine: "Advanced Micro Devices X86-64" },
+  "linux-arm64-gnu": { os: "linux", cpu: "arm64", libc: "glibc", triple: "aarch64-unknown-linux-gnu", machine: "AArch64" }
 };
 var GLIBC_FLOORS = { "time-keep": "2.34", "weather-signal": "2.34", "utilities-speech": "2.39" };
 var NATIVE_OF = { time: "time-keep", weather: "weather-signal" };

@@ -14,9 +14,10 @@
 # programs too. --floors refuses a Linux binary that requires a newer glibc than its floor.
 # NATIVE_BUILD_ROOT holds the source checkouts and cargo's target directory, so later builds are incremental. It
 # defaults to a folder in the user cache and must be outside the repository.
-# <platform> defaults to this machine. Building for another platform needs its Rust target and a cross linker,
-# for example NATIVE_CARGO=zigbuild with cargo-zigbuild. darwin-x64 has no speech engine, because ONNX Runtime
-# has no prebuilt static library for it (native/onnx-provenance.json).
+# <platform> defaults to this machine. Building for another platform adds its Rust target and needs a cross linker: on
+# x86-64, linux-arm64-gnu builds with Ubuntu's aarch64-linux-gnu cross compiler (gcc-aarch64-linux-gnu,
+# g++-aarch64-linux-gnu and libc6-dev-arm64-cross). NATIVE_CARGO=zigbuild with cargo-zigbuild sets its own. darwin-x64
+# has no speech engine, because ONNX Runtime has no prebuilt static library for it (native/onnx-provenance.json).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 NATIVE_BUILD_ROOT="${NATIVE_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/utilities-native-build}"
@@ -56,6 +57,29 @@ if ! command -v rustup >/dev/null 2>&1 || ! rustup run "$RUST" cargo --version >
 fi
 CARGO="${NATIVE_CARGO:-build}"
 PKG="$ROOT/build/native/$PLATFORM"
+
+# A cross build: the target's standard library and, on Linux, the cross compiler that links for it. The pinned Ubuntu
+# containers install gcc-aarch64-linux-gnu, g++-aarch64-linux-gnu and libc6-dev-arm64-cross, whose compiler links
+# against that release's glibc, so the binary keeps the floor. cc-rs, and so CMake and whisper.cpp's build, finds that
+# compiler from the target triple itself; cargo needs its linker named.
+CPU="$(platforms "$PLATFORM" cpu)"
+case "$(uname -m)" in x86_64) HOST_CPU=x64 ;; aarch64) HOST_CPU=arm64 ;; *) HOST_CPU="$(uname -m)" ;; esac
+if [[ "$PLATFORM" == linux-* && "$CPU" != "$HOST_CPU" ]]; then
+  case "$PLATFORM" in
+    linux-arm64-gnu)
+      CROSS=aarch64-linux-gnu
+      if ! command -v "$CROSS-gcc" >/dev/null 2>&1 || ! command -v "$CROSS-g++" >/dev/null 2>&1; then
+        echo "Cross-building $PLATFORM from $HOST_CPU needs the $CROSS cross compiler: install gcc-$CROSS, g++-$CROSS and libc6-dev-arm64-cross." >&2
+        exit 1
+      fi
+      TARGET_KEY="$(tr '[:lower:]-' '[:upper:]_' <<<"$TARGET")"
+      export "CARGO_TARGET_${TARGET_KEY}_LINKER=$CROSS-gcc"
+      # rustup carries the standard library, which cargo will not build the target without.
+      rustup target add --toolchain "$RUST" "$TARGET"
+      ;;
+    *) echo "There is no cross compiler for $PLATFORM from $HOST_CPU: build it on its own machine." >&2; exit 1 ;;
+  esac
+fi
 
 unset ORT_LIB_PATH ORT_LIB_LOCATION ORT_PREFER_DYNAMIC_LINK ORT_LIB_PROFILE ORT_LIB_NAME ORT_SKIP_DOWNLOAD ORT_OFFLINE
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CFLAGS CXXFLAGS CPPFLAGS LDFLAGS

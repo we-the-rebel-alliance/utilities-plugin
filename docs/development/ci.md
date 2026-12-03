@@ -1,8 +1,9 @@
 # CI
 
 Four workflows, all in `.github/workflows`. A job that runs on the org's fleet asks for `boxd-public` by name, and every
-`uses:` of an org reusable workflow is pinned to the commit this repository reviewed. The two Linux arm64 builds and the
-two macOS builds stay on GitHub's hosted runners, because the org's fleet has no arm64 machine and no macOS host.
+`uses:` of an org reusable workflow is pinned to the commit this repository reviewed. That includes the two Linux arm64
+builds, which cross-build inside the same pinned containers as the x64 builds. Only the two macOS builds stay on
+GitHub's hosted runners, because the org's fleet has no macOS host.
 
 ## `ci.yml`
 
@@ -18,10 +19,12 @@ organisation's ruleset requires is named exactly `ci`, and that is the third job
 ## `native.yml`
 
 Builds the `time-keep` and `weather-signal` programs, the speech engine, and the release files, on every push to
-`master` and on a manual run. Each platform builds on its own runner: Linux x64 and arm64 in an Ubuntu 22.04 container
-for the programs and Ubuntu 24.04 for the speech engine, and macOS on `macos-26` and `macos-15-intel`. One merge job then
-checks every Linux binary against its glibc floor, gzips the programs, writes `manifest/native.json` from the same bytes,
-attests the files and uploads them. It publishes nothing: the release job reads this run's artifacts.
+`master` and on a manual run. Each row builds on `boxd-public`, except macOS: Linux x64 and arm64 in an Ubuntu 22.04
+container for the programs and Ubuntu 24.04 for the speech engine, and macOS on `macos-26` and `macos-15-intel`. The
+arm64 rows cross-build with the containers' aarch64 cross compiler, which links against that release's glibc, so each
+binary keeps its floor; the job needs no emulation on the runner. One merge job then checks every Linux binary's
+machine and glibc floor, gzips the programs, writes `manifest/native.json` from the same bytes, attests the files and
+uploads them. It publishes nothing: the release job reads this run's artifacts.
 
 ## `release.yml`
 

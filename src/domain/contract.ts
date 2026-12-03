@@ -179,14 +179,14 @@ export interface Runtime {
 
 /**
  * The platforms with a time and weather build. The one platform table: the native
- * scripts import it too. `triple` is the Rust target; `arch` is what `file` (macOS) or `objdump -f` (Linux) reports
- * for a binary built for it.
+ * scripts import it too. `triple` is the Rust target; `machine` is what `lipo -archs` (macOS) or `readelf -h` (Linux)
+ * names for a binary built for it, and readelf reads an ELF of any architecture.
  */
 export const PLATFORMS = {
-  "darwin-arm64": { os: "darwin", cpu: "arm64", triple: "aarch64-apple-darwin", arch: "arm64" },
-  "darwin-x64": { os: "darwin", cpu: "x64", triple: "x86_64-apple-darwin", arch: "x86_64" },
-  "linux-x64-gnu": { os: "linux", cpu: "x64", libc: "glibc", triple: "x86_64-unknown-linux-gnu", arch: "elf64-x86-64" },
-  "linux-arm64-gnu": { os: "linux", cpu: "arm64", libc: "glibc", triple: "aarch64-unknown-linux-gnu", arch: "elf64-littleaarch64" },
+  "darwin-arm64": { os: "darwin", cpu: "arm64", triple: "aarch64-apple-darwin", machine: "arm64" },
+  "darwin-x64": { os: "darwin", cpu: "x64", triple: "x86_64-apple-darwin", machine: "x86_64" },
+  "linux-x64-gnu": { os: "linux", cpu: "x64", libc: "glibc", triple: "x86_64-unknown-linux-gnu", machine: "Advanced Micro Devices X86-64" },
+  "linux-arm64-gnu": { os: "linux", cpu: "arm64", libc: "glibc", triple: "aarch64-unknown-linux-gnu", machine: "AArch64" },
 } as const
 export type Platform = keyof typeof PLATFORMS
 /**
