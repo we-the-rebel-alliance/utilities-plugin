@@ -40,6 +40,9 @@ jobs:
     name: native
     runs-on: boxd-public
     timeout-minutes: 120
+    env:
+      # The real-program tests skip on a clean clone without Rust; this job has built them, so a skip is a failure.
+      REQUIRE_NATIVE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

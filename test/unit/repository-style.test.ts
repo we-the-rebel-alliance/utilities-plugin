@@ -68,6 +68,7 @@ type WorkflowJob = {
   readonly uses?: string
   readonly "with"?: Readonly<Record<string, unknown>>
   readonly permissions?: Readonly<Record<string, string>>
+  readonly env?: Readonly<Record<string, string>>
   readonly steps?: readonly {
     readonly run?: string
     readonly uses?: string
@@ -209,6 +210,7 @@ describe("the repository style", () => {
   test("the native job builds the programs strictly before the gate, so nothing skips", () => {
     const native = workflow(".github/workflows/ci.yml").jobs?.["native"]
     expect(native?.["runs-on"]).toBe("boxd-public")
+    expect(native?.env?.["REQUIRE_NATIVE"]).toBe("1")
     const scripts = (native?.steps ?? []).map((step) => step.run ?? "").join("\n")
     expect(scripts).toContain("npm run native:ensure")
     expect(scripts).toContain("npm run check")
