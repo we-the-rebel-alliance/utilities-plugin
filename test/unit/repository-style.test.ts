@@ -220,7 +220,7 @@ describe("the repository style", () => {
     expect(read("mkdocs.yml")).toMatch(/^strict: true$/mu)
     const pages = workflow(".github/workflows/docs.yml").jobs?.["pages"]
     expect(pages?.uses).toBe(reusable("reusable-docs-publish.yml"))
-    expect(pages?.permissions).toMatchObject({ pages: "write", "id-token": "write" })
+    expect(pages?.permissions).toEqual({ contents: "read", pages: "write", "id-token": "write" })
     expect(workflow(".github/workflows/docs.yml").jobs?.["pages"]?.["with"]).toMatchObject({ runner: "boxd-public" })
     expect(read(".github/workflows/docs.yml")).toMatch(/workflow_dispatch:/u)
   })

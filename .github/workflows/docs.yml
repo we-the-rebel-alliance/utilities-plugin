@@ -22,6 +22,9 @@ jobs:
   pages:
     name: pages
     permissions:
+      # A calling job's permissions replace the workflow's, so `contents: read` must be here for the called workflow's
+      # checkout. Without it the run ends in startup_failure.
+      contents: read
       pages: write
       id-token: write
     uses: we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266

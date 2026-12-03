@@ -36,7 +36,9 @@ conformance report and `SHA256SUMS` only. [Release](release.md) has the steps a 
 
 Builds the site on every push to `master` and on a manual run through `reusable-docs-publish.yml`, and deploys it to
 GitHub Pages. The deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so a pull
-request, or a manual run from another branch, builds and stops.
+request, or a manual run from another branch, builds and stops. The calling job grants `contents: read` beside
+`pages: write` and `id-token: write`: a calling job's permissions replace the workflow's, and the called workflow needs
+to read the repository.
 
 ## Locally
 
