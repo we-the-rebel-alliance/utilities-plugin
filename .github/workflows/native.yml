@@ -1,12 +1,15 @@
 name: native
 
 # Builds the time-keep and weather-signal programs and the speech engine for each platform, then the release files and
-# the candidate manifest the release commit pins (NATIVE-DESIGN.md, section 4). Each platform builds on its own runner.
+# the candidate manifest the release commit pins (NATIVE-DESIGN.md, section 4). Every job runs on our runners, except
+# the two macOS builds, which use GitHub's hosted images.
 # On Linux the programs build on Ubuntu 22.04, so they run on glibc 2.34 or later, and the speech engine on Ubuntu
 # 24.04, because the ONNX Runtime library it links needs glibc 2.38 and GCC 13's libstdc++ (GLIBC_FLOORS in
-# src/domain/contract.ts). One job then merges every build, checks each Linux binary against its floor, gzips the
-# programs, writes manifest/native.json from the same bytes, checks every platform, attests the gzips and uploads them.
-# It publishes nothing: the release job reads this run's artifacts and checks them against the pins.
+# src/domain/contract.ts). The arm64 rows cross-build inside the same pinned container as the x64 ones: its aarch64
+# cross compiler links against that release's glibc, so the floor holds, and the build needs no emulation on the host.
+# One job then merges every build, checks each Linux binary against its floor, gzips the programs, writes
+# manifest/native.json from the same bytes, checks every platform, attests the gzips and uploads them. It publishes
+# nothing: the release job reads this run's artifacts and checks them against the pins.
 #
 # Every push to master (and every manual run) builds and checks this way, so the tagged commit always has the run the
 # release needs. The release workflow attaches only the native programs and `native.json` from that run; the release
@@ -43,17 +46,18 @@ jobs:
             container: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
             flags: --speech-only --floors
             artifact: speech-linux-x64-gnu
-          # The arm64 entries stay on GitHub's hosted arm64 runners, as principles decision 0026 says: boxd offers no
-          # arm64 machines, so a job that needs arm64 Linux stays hosted until boxd offers arm64 or a cross-build
-          # replaces it.
+          # The arm64 rows cross-build in the same containers as the x64 ones: the aarch64 cross compiler the
+          # prerequisites install links against that release's glibc, so the binary keeps the same floor.
           - platform: linux-arm64-gnu
             part: programs
-            runner: ubuntu-22.04-arm
+            runner: boxd-public
+            container: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
             flags: --no-speech --floors
             artifact: build-linux-arm64-gnu
           - platform: linux-arm64-gnu
             part: speech
-            runner: ubuntu-24.04-arm
+            runner: boxd-public
+            container: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
             flags: --speech-only --floors
             artifact: speech-linux-arm64-gnu
           - platform: darwin-arm64
@@ -74,13 +78,19 @@ jobs:
     timeout-minutes: 90
     steps:
       # Our runners carry the build tools but neither rustup, python3, cmake nor libclang, which the hosted images do, and a job
-      # there has no root. So the two Linux builds run in a pinned Ubuntu container, where this step installs them.
+      # there has no root. So the Linux builds run in a pinned Ubuntu container, where this step installs them, together
+      # with the aarch64 cross compiler the arm64 rows link with (native-build.sh sets the target and its compiler).
       - name: Build prerequisites
         if: matrix.container
         run: |
           set -euo pipefail
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config xz-utils python3 cmake clang libclang-dev
+          case "${{ matrix.platform }}" in
+            linux-arm64-*)
+              apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu g++-aarch64-linux-gnu libc6-dev-arm64-cross
+              ;;
+          esac
           # rustup-init is pinned by version and SHA-256, as the toolchain is (1.96.0, below).
           curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/rustup-init" \
             https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init
@@ -184,12 +194,12 @@ jobs:
           node scripts/native-models.mjs
 
       # The merged Linux binaries, each against its glibc floor: the programs 2.34, the speech engine 2.39. readelf
-      # reads both architectures on this runner.
-      - name: Check each Linux binary's glibc floor
+      # names each binary's machine, so the arm64 binaries are checked on this x86-64 runner too.
+      - name: Check each Linux binary's architecture and glibc floor
         run: |
           set -euo pipefail
           for platform in linux-x64-gnu linux-arm64-gnu; do
-            node scripts/native-closure.mjs --floors-only "$platform" "build/native/$platform/time-keep" "build/native/$platform/weather-signal" "build/speech-assets/utilities-speech-$platform"
+            node scripts/native-closure.mjs --floors "$platform" "build/native/$platform/time-keep" "build/native/$platform/weather-signal" "build/speech-assets/utilities-speech-$platform"
           done
 
       # Writes manifest/native.json, and the gzips it pins, from the same bytes. The speech manifest is committed.

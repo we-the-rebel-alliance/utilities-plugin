@@ -1,0 +1,135 @@
+// The two arm64 Linux builds cross-build on boxd-public, inside the same pinned Ubuntu containers as their x64 rows
+// (principles decision 0026's exception ends, ci-runners#30's terms). Nothing asks GitHub for an arm64 machine, the
+// container's aarch64 cross compiler is installed for those rows, and the closure check names the machine with
+// readelf, which reads an ELF of any architecture.
+import { spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { afterEach, describe, expect, test } from "vitest"
+import { parse as parseYaml } from "yaml"
+
+const root = fileURLToPath(new URL("../../", import.meta.url))
+const read = (path: string) => readFileSync(join(root, path), "utf8")
+const WORKFLOW = ".github/workflows/native.yml"
+
+type Row = {
+  readonly platform: string
+  readonly part: string
+  readonly runner?: string
+  readonly container?: string
+  readonly flags?: string
+  readonly artifact?: string
+}
+type Step = { readonly name?: string; readonly run?: string }
+
+const workflow = parseYaml(read(WORKFLOW)) as {
+  jobs?: Readonly<Record<string, { readonly strategy?: { readonly matrix?: { readonly include?: readonly Row[] } }; readonly steps?: readonly Step[] }>>
+}
+const rows = workflow.jobs?.["build"]?.strategy?.matrix?.include ?? []
+const buildSteps = workflow.jobs?.["build"]?.steps ?? []
+const releaseSteps = workflow.jobs?.["release-files"]?.steps ?? []
+
+const cleans: string[] = []
+afterEach(() => { for (const directory of cleans.splice(0)) rmSync(directory, { recursive: true, force: true }) })
+
+/** The row that builds this platform's part. */
+function row(platform: string, part: string): Row {
+  const found = rows.find((candidate) => candidate.platform === platform && candidate.part === part)
+  expect(found, `${WORKFLOW} has no ${platform} ${part} row`).toBeDefined()
+  return found!
+}
+
+describe("the native workflow's arm64 rows", () => {
+  test("every row names a runner directly, and every Linux row is ours", () => {
+    expect(rows.length).toBe(6)
+    for (const row of rows) {
+      expect(row.runner, `${row.platform} ${row.part} names no runner`).toBeTruthy()
+      if (row.platform.startsWith("linux-")) expect(row.runner, `${row.platform} ${row.part} is not on our runner`).toBe("boxd-public")
+      else expect(row.runner, `${row.platform} ${row.part} is not a macOS image`).toMatch(/^macos-/u)
+    }
+    expect(read(WORKFLOW)).not.toMatch(/runner:\s*ubuntu-/u)
+  })
+
+  test("cross-builds each arm64 part in the same pinned container as its x64 part", () => {
+    for (const part of ["programs", "speech"]) {
+      const arm64 = row("linux-arm64-gnu", part), x64 = row("linux-x64-gnu", part)
+      expect(arm64.container, `the arm64 ${part} row builds outside a container`).toMatch(/^ubuntu@sha256:[0-9a-f]{64}$/u)
+      expect(arm64.container, `the arm64 ${part} row does not use the x64 ${part} container`).toBe(x64.container)
+      expect(arm64.flags).toContain("--floors")
+    }
+    expect(read(WORKFLOW)).not.toContain("0026")
+  })
+
+  test("installs the aarch64 cross compiler for the arm64 rows only", () => {
+    const step = buildSteps.find((candidate) => candidate.name === "Build prerequisites")
+    expect(step?.run, "the build has no Build prerequisites step").toBeTruthy()
+    for (const platform of ["linux-arm64-gnu", "linux-x64-gnu"]) {
+      const directory = mkdtempSync(join(tmpdir(), "utilities-native-"))
+      cleans.push(directory)
+      const bin = join(directory, "bin"), work = join(directory, "work"), log = join(directory, "log")
+      for (const folder of [bin, work, log]) mkdirSync(folder)
+      const stub = (name: string, body: string) => writeFileSync(join(bin, name), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$LOG/${name}"\n${body}`, { mode: 0o755 })
+      stub("apt-get", "")
+      stub("sha256sum", "cat >/dev/null\n")
+      stub("curl", 'out=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "-o" ]; then out="$2"; shift 2; else shift; fi\ndone\nprintf "#!/bin/sh\\nexit 0\\n" > "$out"\n')
+      const script = join(work, "step.sh")
+      // The workflow's own expression, filled in as GitHub would for this row.
+      writeFileSync(script, step!.run!.replaceAll(/\$\{\{\s*matrix\.platform\s*\}\}/gu, platform))
+      const result = spawnSync("/bin/bash", ["-e", script], {
+        env: { PATH: `${bin}:/usr/bin:/bin`, RUNNER_TEMP: work, GITHUB_PATH: join(work, "github-path"), HOME: directory, LOG: log },
+        encoding: "utf8",
+      })
+      expect(result.status, result.stderr).toBe(0)
+      const installed = readFileSync(join(log, "apt-get"), "utf8")
+      const cross = /gcc-aarch64-linux-gnu g\+\+-aarch64-linux-gnu libc6-dev-arm64-cross/u
+      expect(cross.test(installed), `${platform} installs the wrong compilers:\n${installed}`).toBe(platform.startsWith("linux-arm64-"))
+    }
+  })
+
+  test("the release-files job checks both Linux machines and their floors with readelf", () => {
+    const step = releaseSteps.find((candidate) => candidate.name === "Check each Linux binary's architecture and glibc floor")
+    expect(step?.run, "the release files do not check the merged binaries").toBeTruthy()
+    expect(step!.run).toContain("for platform in linux-x64-gnu linux-arm64-gnu")
+    expect(step!.run).toContain("--floors")
+    expect(step!.run).not.toContain("--floors-only")
+  })
+})
+
+/** An ELF64 little-endian header, all readelf needs to name the machine; no program or section headers. */
+function elfHeader(machine: number): Buffer {
+  const header = Buffer.alloc(64)
+  header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0], 0) // magic, ELF64, little endian, version 1, System V
+  header.writeUInt16LE(2, 16) // ET_EXEC
+  header.writeUInt16LE(machine, 18) // e_machine, 183 AArch64, 62 x86-64
+  header.writeUInt32LE(1, 20) // e_version
+  header.writeUInt16LE(64, 52) // e_ehsize
+  header.writeUInt16LE(56, 54) // e_phentsize
+  header.writeUInt16LE(64, 58) // e_shentsize
+  return header
+}
+
+const readelf = spawnSync("readelf", ["--version"], { stdio: "ignore" }).status === 0
+
+describe.skipIf(!readelf)("the closure check on another machine", () => {
+  test("names an AArch64 binary on x86-64 with readelf, where objdump cannot see its machine", () => {
+    const directory = mkdtempSync(join(tmpdir(), "utilities-elf-"))
+    cleans.push(directory)
+    const binary = join(directory, "time-keep")
+    writeFileSync(binary, elfHeader(183))
+    const result = spawnSync(process.execPath, [join(root, "scripts/native-closure.mjs"), "--floors", "linux-arm64-gnu", binary], { encoding: "utf8" })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout.trim()).toBe("time-keep: AArch64, glibc 2.0 or later (floor 2.34), system libraries only")
+  })
+
+  test("refuses a binary built for the other machine", () => {
+    const directory = mkdtempSync(join(tmpdir(), "utilities-elf-"))
+    cleans.push(directory)
+    const binary = join(directory, "time-keep")
+    writeFileSync(binary, elfHeader(62))
+    const result = spawnSync(process.execPath, [join(root, "scripts/native-closure.mjs"), "--floors", "linux-arm64-gnu", binary], { encoding: "utf8" })
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain("expected a 64-bit little-endian AArch64")
+  })
+})
