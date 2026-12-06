@@ -326,7 +326,7 @@ describe("the repository style", () => {
     const attach = (jobs["attach"]?.steps ?? []).map(step => step.run ?? "").join("\n")
     expect(attach).toContain('cp "$RUNNER_TEMP/native-files/native.json" manifest/native.json')
     expect(attach).toContain('mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")')
-    expect(attach).toContain('gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/native-files/native.json" "${files[@]}"')
+    expect(attach).toContain(`gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/native-files/native.json" "\${files[@]}"`)
     expect(attach).not.toContain("native-files/*")
   })
 
