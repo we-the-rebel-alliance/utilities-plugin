@@ -48,3 +48,40 @@ export const inputJson = (schema: z.ZodType): JsonSchema => convert(schema, "inp
 export const outputJson = (schema: z.ZodType): JsonSchema => convert(schema, "output")
 /** No input fields: a closed empty object, as the register requires for every method. */
 export const NO_INPUT: JsonSchema = { type: "object", properties: {}, additionalProperties: false }
+
+/** A property's title: its description's first sentence, or its name in words when it has none. */
+function titleOf(name: string, schema: Record<string, unknown>): string {
+  const description = typeof schema["description"] === "string" ? schema["description"].trim() : ""
+  const first = description.split(/(?<=[.!?])\s/u)[0]?.replace(/[.!?]$/u, "").trim() ?? ""
+  if (first !== "" && first.length <= 72) return first
+  const words = name.replace(/[_-]+/gu, " ").trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** The schema keys that hold another schema, so a title reaches every property at any depth. */
+const NESTED = new Set(["items", "prefixItems", "contains", "additionalProperties", "propertyNames", "not", "if", "then", "else", "oneOf", "anyOf", "allOf", "$defs", "definitions", "dependentSchemas"])
+
+/** Add a title to every property a caller supplies, as an action's input schema must. */
+export function withTitles(schema: JsonSchema): JsonSchema {
+  const walk = (value: unknown, propertyName?: string): unknown => {
+    if (Array.isArray(value)) return value.map(item => walk(item))
+    if (value === null || typeof value !== "object") return value
+    const node = { ...(value as Record<string, unknown>) }
+    if (propertyName !== undefined && typeof node["title"] !== "string") node["title"] = titleOf(propertyName, node)
+    const properties = node["properties"]
+    if (properties !== null && typeof properties === "object" && !Array.isArray(properties)) {
+      const titled: Record<string, unknown> = {}
+      for (const [name, held] of Object.entries(properties as Record<string, unknown>)) titled[name] = walk(held, name)
+      node["properties"] = titled
+    }
+    for (const key of NESTED) {
+      if (key === "additionalProperties" && typeof node[key] === "boolean") continue
+      if (Object.hasOwn(node, key)) node[key] = walk(node[key])
+    }
+    return node
+  }
+  return walk(schema) as JsonSchema
+}
+
+/** An action's input schema: every property titled, so a consumer can preview and commit it without guessing. */
+export const actionInput = (schema: z.ZodType): JsonSchema => withTitles(inputJson(schema))

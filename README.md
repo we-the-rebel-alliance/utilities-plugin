@@ -18,14 +18,15 @@ who wants those answers to be right without a web search or a second service.
   `time_calendar`, `time_add`, `time_between`, `time_zone_info`, `time_zones` and `time_format` cover the rest.
 - **Checks holidays and counts working days.** `time_holidays` checks or lists a country's nationwide holidays, and
   `time_business_days` counts the working days between two dates or finds the next one, from 2000 to 2030.
-- **Keeps project timers.** `timer_set` records a deadline for the current project, and `timer_get`, `timer_list`,
-  `timer_check` and `timer_delete` read and manage it. A timer never alerts on its own: an OpenCode automation checks it
-  on a cadence.
+- **Keeps project timers.** `plan_timer_set` previews a deadline for the current project and `timer_set` commits it;
+  `timer_get`, `timer_list`, `timer_check`, `plan_timer_delete` and `timer_delete` read and manage it. A timer never
+  alerts on its own: an OpenCode automation checks it on a cadence.
 - **Answers weather questions.** `weather_current`, `weather_daily`, `weather_hourly`, `weather_summary` and
   `weather_demand_signal` answer from Open-Meteo with the attribution its licence asks for, and `weather_geocode` settles
   a place name before the forecast.
 - **Transcribes and speaks on this machine.** `speech_transcribe` turns a 16-bit PCM WAV into text with timed segments,
-  and `speech_synthesize` writes text to a spoken WAV, with a local engine and models and no service in the loop.
+  `plan_speech_synthesize` previews the text to speak and `speech_synthesize` commits the spoken WAV, with a local engine
+  and models and no service in the loop.
 - **Reads past sessions.** `sessions` reports a window's outcome, cost and tokens, and `sessions_grep` searches tool
   calls, outputs and file touches for exact text, read-only. Both are stopgaps, and each names the OpenCode feature that
   deletes it.
@@ -74,7 +75,7 @@ who wants those answers to be right without a web search or a second service.
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0
 opencode
 ```
 
@@ -106,7 +107,7 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-`npm run check` is the gate CI runs: `native:ensure:optional`, the typecheck, the bundle, the unit tests, the pack test,
+`npm run check` is the gate CI runs: `native:ensure:optional`, the typecheck, the brand guard, the bundle, the unit tests, the pack test,
 `plugin-kit record --check` and `plugin-kit check`. `dist/index.js` is committed, because a tag installs with no build,
 so run `npm run bundle` after a source change and commit it with the change. Build the site the way CI does:
 
@@ -124,9 +125,10 @@ guide.
 A release is the tag `v<version>` on a `master` commit whose CI passed. The version and the `CHANGELOG.md` section are
 prepared in a `chore(release): prepare vX.Y.Z` pull request. The owner then runs `npx plugin-kit release <version>` on
 that `master` commit, which checks the gate and cuts the tag locally, and pushes it; only the 0.0.x line releases. The
-release workflow checks the tag again, runs the gate, packs the tarball with the conformance report and `SHA256SUMS`, and
-attaches the native programs and `native.json` from the tagged commit's native run when that run exists. Nothing is
-published to npm: a consumer pins the tag, and the committed `dist/index.js` is what the tag installs.
+release workflow checks the tag again, runs `plugin-kit check` against the committed `dist/`, packs the tarball with the
+conformance report and `SHA256SUMS`, and attaches the native programs and `native.json` from the tagged commit's native
+run when that run exists. Nothing is published to npm: a consumer pins the tag, and the committed `dist/index.js` is what
+the tag installs.
 
 ## Licence
 
@@ -168,6 +170,11 @@ MIT. See [LICENSE](LICENSE).
 | `speech_transcribe` | read | none | `speech.transcribe` |
 | `speech_synthesize` | export | none | `speech.synthesize` |
 | `speech_install` | admin | none | `speech.files` |
+| `plan_timer_set` | read | none | — |
+| `plan_timer_delete` | read | none | — |
+| `plan_speech_synthesize` | read | none | — |
+| `plan_native_install` | read | none | — |
+| `plan_speech_install` | read | none | — |
 
 ### Sources
 
@@ -176,7 +183,13 @@ MIT. See [LICENSE](LICENSE).
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `utilities.timer.set` | local | `plan_timer_set` | `timer_set` |
+| `utilities.timer.delete` | local | `plan_timer_delete` | `timer_delete` |
+| `utilities.speech.synthesize` | local | `plan_speech_synthesize` | `speech_synthesize` |
+| `utilities.native.install` | local | `plan_native_install` | `native_install` |
+| `utilities.speech.install` | local | `plan_speech_install` | `speech_install` |
 
 ### Bus events
 

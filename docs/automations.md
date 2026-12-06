@@ -1,18 +1,21 @@
 # Automations
 
 Utilities declares no events source, so it has nothing to poll on a cadence. Its scheduled work is already an OpenCode
-automation: the person (or an agent) sets a timer with `tools.utilities.timer_set`, and a later automation calls
-`tools.utilities.timer_check` to see which timers are due. Timers never alert by themselves.
+automation: the person (or an agent) sets a timer with `tools.utilities.plan_timer_set` and commits it with
+`tools.utilities.timer_set`, and a later automation calls `tools.utilities.timer_check` to see which timers are due.
+Timers never alert by themselves.
 
 ## The timer recipe
 
-1. Create it: `tools.utilities.timer_set({ name, deadline, description?, tags?, replace? })`, where `deadline` is a
+1. Preview it: `tools.utilities.plan_timer_set({ name, deadline, description?, tags?, replace? })`, where `deadline` is a
    date-time with `Z` or an offset. `tools.utilities.time_convert` gives the offset for a local time, and
-   `tools.utilities.time_now` gives this machine's zone.
+   `tools.utilities.time_now` gives this machine's zone. Show the preview to the person, then commit with
+   `tools.utilities.timer_set({ planId })`.
 2. Check it on a cadence with an OpenCode automation, for example every hour:
    `tools.utilities.timer_check({ limit: 20 })`. The answer lists the due and overdue timers with their remaining time;
    an automation that should notify someone reads it and does so.
-3. Remove it when it is done: `tools.utilities.timer_delete({ name })`.
+3. Remove it when it is done: `tools.utilities.plan_timer_delete({ name })` previews it, then
+   `tools.utilities.timer_delete({ planId })` commits it.
 
 ## The bus
 

@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/utilities-plugin",
-  "version": "0.0.8",
+  "version": "0.0.0",
   "private": true,
   "description": "Local time, date, holiday, timer, weather and on-device speech tools for an OpenCode agent",
   "keywords": [
@@ -229,7 +229,8 @@
         "accounts": "none",
         "operations": [
           "time.timers.write"
-        ]
+        ],
+        "commits": "plan_timer_set"
       },
       "timer_get": {
         "class": "read",
@@ -257,14 +258,16 @@
         "accounts": "none",
         "operations": [
           "time.timers.delete"
-        ]
+        ],
+        "commits": "plan_timer_delete"
       },
       "native_install": {
         "class": "admin",
         "accounts": "none",
         "operations": [
           "native.files"
-        ]
+        ],
+        "commits": "plan_native_install"
       },
       "weather_geocode": {
         "class": "read",
@@ -320,18 +323,591 @@
         "accounts": "none",
         "operations": [
           "speech.synthesize"
-        ]
+        ],
+        "commits": "plan_speech_synthesize"
       },
       "speech_install": {
         "class": "admin",
         "accounts": "none",
         "operations": [
           "speech.files"
-        ]
+        ],
+        "commits": "plan_speech_install"
+      },
+      "plan_timer_set": {
+        "class": "read",
+        "accounts": "none",
+        "plans": true
+      },
+      "plan_timer_delete": {
+        "class": "read",
+        "accounts": "none",
+        "plans": true
+      },
+      "plan_speech_synthesize": {
+        "class": "read",
+        "accounts": "none",
+        "plans": true
+      },
+      "plan_native_install": {
+        "class": "read",
+        "accounts": "none",
+        "plans": true
+      },
+      "plan_speech_install": {
+        "class": "read",
+        "accounts": "none",
+        "plans": true
       }
     },
     "sources": [],
-    "actions": [],
+    "actions": [
+      {
+        "id": "utilities.timer.set",
+        "effect": "local",
+        "preview": "plan_timer_set",
+        "commit": "timer_set",
+        "input": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Timer name, unique within this project. 1-128 characters, no leading or trailing spaces.",
+              "title": "Timer name, unique within this project"
+            },
+            "deadline": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "When the timer is due, as a date-time with Z or an offset, for example 2026-11-02T09:00:00+01:00. For a local time, utilities_time_convert gives the offset; utilities_time_now gives this machine's zone.",
+              "title": "Deadline"
+            },
+            "description": {
+              "description": "What the timer is for, up to 2 KB.",
+              "type": "string",
+              "maxLength": 2048,
+              "title": "What the timer is for, up to 2 KB"
+            },
+            "tags": {
+              "default": [],
+              "description": "Up to 16 tags for filtering with utilities_timer_list.",
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "title": "Up to 16 tags for filtering with utilities_timer_list"
+            },
+            "replace": {
+              "default": false,
+              "description": "Overwrite a timer with the same name. Default false: an existing name is an error.",
+              "type": "boolean",
+              "title": "Overwrite a timer with the same name"
+            }
+          },
+          "required": [
+            "name",
+            "deadline"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "Timer name, unique within this project. 1-128 characters, no leading or trailing spaces."
+                },
+                "deadline": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "When the timer is due, as a date-time with Z or an offset, for example 2026-11-02T09:00:00+01:00. For a local time, utilities_time_convert gives the offset; utilities_time_now gives this machine's zone."
+                },
+                "description": {
+                  "description": "What the timer is for, up to 2 KB.",
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "tags": {
+                  "default": [],
+                  "description": "Up to 16 tags for filtering with utilities_timer_list.",
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "replace": {
+                  "default": false,
+                  "description": "Overwrite a timer with the same name. Default false: an existing name is an error.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "deadline",
+                "tags",
+                "replace"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "deadline_utc": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "original_deadline": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "timezone": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "tags": {
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "created_at_utc": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "updated_at_utc": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "status": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "overdue": {
+                  "type": "boolean"
+                },
+                "remaining_seconds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "remaining": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "name",
+                "deadline_utc",
+                "original_deadline",
+                "timezone",
+                "tags",
+                "created_at_utc",
+                "updated_at_utc",
+                "status",
+                "overdue",
+                "remaining_seconds",
+                "remaining"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "id": "utilities.timer.delete",
+        "effect": "local",
+        "preview": "plan_timer_delete",
+        "commit": "timer_delete",
+        "input": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Timer name, unique within this project. 1-128 characters, no leading or trailing spaces.",
+              "title": "Timer name, unique within this project"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "Timer name, unique within this project. 1-128 characters, no leading or trailing spaces."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "deleted": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "deleted_tags": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16
+                }
+              },
+              "required": [
+                "name",
+                "deleted",
+                "deleted_tags"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "id": "utilities.speech.synthesize",
+        "effect": "local",
+        "preview": "plan_speech_synthesize",
+        "commit": "speech_synthesize",
+        "input": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5000,
+              "description": "Text to speak, up to 5,000 characters.",
+              "title": "Text to speak, up to 5,000 characters"
+            },
+            "voice": {
+              "description": "Voice. Default Luna.",
+              "type": "string",
+              "enum": [
+                "Bella",
+                "Jasper",
+                "Luna",
+                "Bruno",
+                "Rosie",
+                "Hugo",
+                "Kiki",
+                "Leo"
+              ],
+              "title": "Voice"
+            },
+            "path": {
+              "description": "Where to write the .wav file, relative to the directory OpenCode runs in, or absolute. It must not exist yet. Default: the plugin's speech folder, where it is deleted after 7 days.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "title": "Path"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 5000,
+                  "description": "Text to speak, up to 5,000 characters."
+                },
+                "voice": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "path": {
+                  "description": "Where to write the .wav file, relative to the directory OpenCode runs in, or absolute. It must not exist yet. Default: the plugin's speech folder, where it is deleted after 7 days.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "text",
+                "voice"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 44,
+                  "maximum": 52428800
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600000
+                },
+                "sampleRateHz": {
+                  "type": "integer",
+                  "minimum": 8000,
+                  "maximum": 192000
+                },
+                "channels": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2
+                },
+                "voice": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "path",
+                "bytes",
+                "sha256",
+                "durationMs",
+                "sampleRateHz",
+                "channels",
+                "voice"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "id": "utilities.native.install",
+        "effect": "local",
+        "preview": "plan_native_install",
+        "commit": "native_install",
+        "input": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "modules": {
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                }
+              },
+              "required": [
+                "platform",
+                "modules"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "downloaded": {
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "bytes"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "cacheDirectory": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "downloaded",
+                "bytes",
+                "cacheDirectory"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "id": "utilities.speech.install",
+        "effect": "local",
+        "preview": "plan_speech_install",
+        "commit": "speech_install",
+        "input": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "assets": {
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "role": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "state": {
+                        "type": "string",
+                        "maxLength": 32
+                      }
+                    },
+                    "required": [
+                      "role",
+                      "name",
+                      "state"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "platform",
+                "assets"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "downloaded": {
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "bytes"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "cacheDirectory": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "downloaded",
+                "bytes",
+                "cacheDirectory"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "type": "object"
+        }
+      }
+    ],
     "events": {
       "changed": {}
     }
@@ -348,7 +924,8 @@
     "speech:manifest": "node scripts/speech-manifest.mjs",
     "kit:check": "plugin-kit check",
     "record:check": "plugin-kit record --check",
-    "check": "npm run native:ensure:optional && npm run lint && npm run typecheck && npm run bundle && npm test && npm run test:pack && npm run record:check && npm run kit:check"
+    "check:brand": "node scripts/brand-guard.mjs",
+    "check": "npm run native:ensure:optional && npm run lint && npm run typecheck && npm run check:brand && npm run bundle && npm test && npm run test:pack && npm run record:check && npm run kit:check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

@@ -11,8 +11,8 @@ A person who works in OpenCode and wants those answers to be right without a web
 service. It reads the time in a named zone, a date's weekday and ISO week, a country's holidays and the working days
 between two dates, and the weather for a place. It keeps project timers, transcribes a recording and speaks text on the
 machine, and reads past sessions for their status and exact text. Every answer runs where the agent runs, except a
-weather request. The plugin signs in to nothing, declares no sources and no actions, and its one bus event is
-`rpc.utilities.changed`.
+weather request. The plugin signs in to nothing, declares no sources and five actions, and its one bus event is
+`rpc.utilities.changed`. Each action is a planning read that previews the write and a commit that takes only the planId.
 
 ## Not for
 

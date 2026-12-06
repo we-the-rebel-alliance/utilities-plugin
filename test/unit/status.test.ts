@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createHandlers } from "../../src/handlers/index.js"
 import { UtilitiesError } from "../../src/domain/common.js"
 import { manifest, version } from "../../src/manifest.js"
@@ -29,13 +30,19 @@ function provider(overrides: Partial<Provider> = {}): Provider {
 }
 const handlers = (overrides: Partial<Provider> = {}) => createHandlers({ provider: provider(overrides), manifest, version, hostVersion: "2.4.1", access: "all" })
 type Unguarded = { readonly ok: true; readonly agents: readonly string[] } | { readonly ok: false; readonly error: string }
-function call(emitted: { event: string; data: unknown }[] = [], agents: () => Promise<Unguarded> = async () => ({ ok: true, agents: [] })) {
+function call(emitted: { event: string; data: unknown }[] = [], agents: () => Promise<Unguarded> = async () => ({ ok: true, agents: [] })): MethodCall {
   return {
+    sessionID: "session",
+    agent: "agent",
+    messageID: "message",
+    id: "call",
+    door: "tool",
+    progress: async () => {},
     account: "default",
     signal: new AbortController().signal,
     unguardedAgents: agents,
     bus: { emit: async (event: string, data: unknown) => { emitted.push({ event, data }); return { ok: true as const } } },
-  } as never
+  } as unknown as MethodCall
 }
 
 describe("status", () => {
@@ -43,7 +50,7 @@ describe("status", () => {
     const answer = await handlers()["status"]!.run({}, call([], async () => ({ ok: true, agents: ["locked"] })))
     expect(answer).toEqual({
       name: "utilities",
-      version: "0.0.8",
+      version,
       host: { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] },
       state: "ready",
       accounts: [],
@@ -64,7 +71,7 @@ describe("diagnose", () => {
   test("reports every module, the weather tier, the timers and each stopgap's criterion", async () => {
     const answer = await handlers()["diagnose"]!.run({}, call()) as Record<string, unknown>
     expect(answer).toMatchObject({
-      version: "0.0.8",
+      version,
       host: { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: true },
       state: "ready",
       access: "all",
@@ -91,20 +98,23 @@ describe("diagnose", () => {
 describe("writes and the bus", () => {
   test("a timer write emits changed for utilities.timers as the default alias", async () => {
     const emitted: { event: string; data: unknown }[] = []
-    await handlers()["timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z" }, call(emitted))
+    const plan = await handlers()["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z" }, call(emitted))
+    await handlers()["timer_set"]!.run({}, { ...call(emitted), plan } as never)
     expect(emitted).toEqual([{ event: "changed", data: { capability: "utilities.timers", account: "default", reason: "write" } }])
   })
   test("a speech install emits changed for utilities.speech", async () => {
     const emitted: { event: string; data: unknown }[] = []
-    await handlers()["speech_install"]!.run({}, call(emitted))
+    const plan = await handlers()["plan_speech_install"]!.run({}, call(emitted))
+    await handlers()["speech_install"]!.run({}, { ...call(emitted), plan } as never)
     expect(emitted).toEqual([{ event: "changed", data: { capability: "utilities.speech", account: "default", reason: "install" } }])
   })
   test("a failed emit never fails the write", async () => {
-    const answer = await handlers()["timer_delete"]!.run({ name: "review" }, {
-      account: "default", signal: new AbortController().signal,
+    const plan = await handlers()["plan_timer_delete"]!.run({ name: "review" }, call())
+    const answer = await handlers()["timer_delete"]!.run({}, {
+      account: "default", signal: new AbortController().signal, plan,
       bus: { emit: async () => { throw new Error("the host is gone") } },
     } as never)
-    expect(answer).toEqual(calendar)
+    expect(answer).toEqual({ output: calendar, trust: "untrusted" })
   })
 })
 

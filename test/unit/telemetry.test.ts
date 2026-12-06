@@ -1,6 +1,6 @@
 // The one envelope on the real host (contract §19, principle 1.4): the plugin's calls land in its own event log, at the
 // default path `register` writes, each event validating against the contract's catalogue. A read leaves `plugin.read`,
-// and a non-read RPC call with no grant leaves `plugin.refused` with the code that refused it. Ids are pseudonymous and
+// and a non-read RPC call with no plan leaves `plugin.refused` with the code that refused it. Ids are pseudonymous and
 // a call's input is never captured.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -42,10 +42,10 @@ describe("the one envelope on the real host", () => {
     expect(field(read[0], "outcome")).toBe("ok")
     expect(read[0]?.source).toMatch(/^plugin:\/\/utilities\/[^/]+\/[^/]+$/)
 
-    expect(host.refusal).toBe("PERMISSION_DENIED")
+    expect(host.refusal).toBe("PLAN_INVALID")
     const refused = eventsFor("plugin.refused.v1", "timer_set")
     expect(refused).toHaveLength(1)
-    expect(field(refused[0], "outcome")).toBe("PERMISSION_DENIED")
+    expect(field(refused[0], "outcome")).toBe("PLAN_INVALID")
     expect(field(refused[0], "allowed_by")).toBe("none")
     expect(field(refused[0], "method_class")).toBe("write")
   })

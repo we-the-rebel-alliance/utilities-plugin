@@ -10,8 +10,9 @@ GitHub's hosted runners, because the org's fleet has no macOS host.
 | Job | Does |
 |---|---|
 | `plugin` | Calls `reusable-plugin-ci.yml`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.4.1 install smoke test. |
+| `brand` | Runs `scripts/brand-guard.mjs`: no product brand in the runtime code, and no allowlist entry the tree no longer writes. |
 | `native` | This repository's own job: the strict native build, then `npm run check` with the real `time-keep` and `weather-signal` programs, the pack test and the recorded conformance fixture. |
-| `ci` | The one required check. It needs `plugin` and `native`, runs however they ended (`if: always()`), and fails unless each result is `success`. |
+| `ci` | The one required check. It needs `plugin`, `native` and `brand`, runs however they ended (`if: always()`), and fails unless each result is `success`. |
 
 A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`: the check the
 organisation's ruleset requires is named exactly `ci`, and that is the third job.
@@ -30,10 +31,12 @@ uploads them. It publishes nothing: the release job reads this run's artifacts.
 
 Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml`, which checks that the tag is on `master` and names
 `package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, writes bare-name
-`SHA256SUMS`, checks the files against it and creates the GitHub Release. A second job, `native`, finds the successful
-`native.yml` run on the tagged commit and attaches that run's `native.json` and the programs it pins, each verified
-against the manifest and attested by the run. A tag whose commit has no successful native run attaches the tarball, the
-conformance report and `SHA256SUMS` only. [Release](release.md) has the steps a person runs.
+`SHA256SUMS`, checks the files against it and creates the GitHub Release. `verify` downloads the published tarball,
+report and sums and runs `sha256sum -c SHA256SUMS` on them. `native`, which runs before the Release exists, stages the
+successful `native.yml` run on the tagged commit, its `native.json` and the programs it pins, each verified against the
+manifest and attested by the run; `attach` adds exactly those staged files after the Release exists. A tag whose commit
+has no successful native run publishes the tarball, the conformance report and `SHA256SUMS` only.
+[Release](release.md) has the steps a person runs.
 
 ## `docs.yml`
 

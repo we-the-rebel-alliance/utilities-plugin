@@ -1,0 +1,148 @@
+import { describe, expect, test } from "vitest"
+import * as z from "zod"
+import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
+import { ACTIONS } from "../../src/handlers/action-schemas.js"
+import { createHandlers } from "../../src/handlers/index.js"
+import { actionInput, outputJson } from "../../src/handlers/schema.js"
+import { manifest, version } from "../../src/manifest.js"
+import type { Provider } from "../../src/provider/index.js"
+import { calendar } from "../fixtures.js"
+
+/** The programs and the runtime answer, and every call the plan reads make. */
+const timer = {
+  name: "review", deadline_utc: "2027-01-01T00:00:00Z", original_deadline: "2027-01-01T00:00:00Z", timezone: "UTC",
+  tags: [], created_at_utc: "2026-12-06T12:00:00Z", updated_at_utc: "2026-12-06T12:00:00Z", status: "pending",
+  overdue: false, remaining_seconds: 1, remaining: "1s",
+}
+function provider(calls: string[] = []): Provider {
+  return {
+    invoke: async (tool) => {
+      calls.push(tool)
+      return tool === "timer_set" ? timer : calendar
+    },
+    runtimeStatus: async () => ({
+      platform: { target: "linux-x64-gnu", availability: "AVAILABLE" },
+      modules: { time: { availability: "AVAILABLE" }, weather: { availability: "AVAILABLE" }, speech: { availability: "AVAILABLE" } },
+      speech: {
+        assets: [
+          { role: "engine", name: "utilities-speech-linux-x64-gnu", bytes: 1, state: "missing" },
+          { role: "tiny-q5_1", name: "ggml-tiny-q5_1.bin", bytes: 1, state: "missing" },
+        ],
+        voices: ["Luna"], preseeded: false, cacheDirectory: "/cache", outputDirectory: "/state/speech",
+      },
+      timers: { directory: "/state/timers", due: 0 },
+    }),
+    weatherStatus: async () => ({ tier: "free", key: "none", attribution: "Weather data by Open-Meteo.com (CC BY 4.0)" }),
+    settleWeather: async () => {},
+    sessions: async () => { throw new Error("not used") },
+    grep: async () => { throw new Error("not used") },
+    installNatives: async () => ({ downloaded: [], bytes: 0, cacheDirectory: "/cache" }),
+    installSpeech: async () => ({ downloaded: [], bytes: 0, cacheDirectory: "/cache" }),
+    close: async () => {},
+  }
+}
+function call(emitted: string[] = []): MethodCall {
+  return {
+    sessionID: "session", agent: "agent", messageID: "message", id: "call", door: "tool",
+    progress: async () => {},
+    account: "default", signal: new AbortController().signal, plan: undefined,
+    unguardedAgents: async () => ({ ok: true as const, agents: [] }),
+    bus: { name: "utilities", emit: async (event: string) => { emitted.push(event); return { ok: true as const, event } } },
+  } as unknown as MethodCall
+}
+
+/** Every property, at any depth, that a caller supplies without a title. */
+function untitled(value: unknown, at = "input", out: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) untitled(item, `${at}[${index}]`, out)
+    return out
+  }
+  if (value === null || typeof value !== "object") return out
+  const node = value as Record<string, unknown>
+  const properties = node["properties"]
+  if (properties !== null && typeof properties === "object" && !Array.isArray(properties)) {
+    for (const [name, held] of Object.entries(properties as Record<string, unknown>)) {
+      if (typeof (held as Record<string, unknown>)["title"] !== "string") out.push(`${at}.${name}`)
+      untitled(held, `${at}.${name}`, out)
+    }
+  }
+  for (const key of ["items", "prefixItems", "oneOf", "anyOf", "allOf", "$defs", "definitions"]) {
+    if (Object.hasOwn(node, key)) untitled(node[key], `${at}.${key}`, out)
+  }
+  return out
+}
+
+describe("declared actions", () => {
+  test("every write-capable method is a commit of exactly one action", () => {
+    const commits = ACTIONS.map(action => action.commit)
+    for (const [name, item] of Object.entries(manifest.methods)) {
+      if (item.class === "read") continue
+      expect(commits.filter(commit => commit === name), name).toHaveLength(1)
+    }
+    expect(manifest.actions).toHaveLength(ACTIONS.length)
+  })
+
+  test("each action's preview is a planning read and its commit names it", () => {
+    for (const action of ACTIONS) {
+      const declared = manifest.actions.find(entry => entry.id === action.id)
+      expect(declared, action.id).toBeDefined()
+      expect(declared).toMatchObject({ effect: action.effect, preview: action.preview, commit: action.commit })
+      expect(manifest.methods[action.preview]).toMatchObject({ class: "read", plans: true })
+      expect(manifest.methods[action.commit]).toMatchObject({ commits: action.preview })
+      expect(manifest.methods[action.preview]!.class).toBe("read")
+      expect(manifest.methods[action.commit]!.class).not.toBe("read")
+    }
+  })
+
+  test("each declared input and output is the schema the handlers publish", () => {
+    for (const action of ACTIONS) {
+      const declared = manifest.actions.find(entry => entry.id === action.id)!
+      expect(declared.input, action.id).toEqual(actionInput(action.input))
+      expect(declared.output, action.id).toEqual(outputJson(action.output))
+    }
+  })
+
+  test("every property of every declared action input has a title", () => {
+    for (const action of ACTIONS) {
+      const declared = manifest.actions.find(entry => entry.id === action.id)!
+      expect(untitled(declared.input), action.id).toEqual([])
+    }
+  })
+
+  test("a plan writes nothing and its commit writes only what the preview showed", async () => {
+    const calls: string[] = []
+    const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const emitted: string[] = []
+    for (const action of ACTIONS) {
+      const plan = await handlers[action.preview]!.run(
+        action.id === "utilities.timer.set" ? { name: "review", deadline: "2027-01-01T00:00:00Z" }
+          : action.id === "utilities.timer.delete" ? { name: "review" }
+          : action.id === "utilities.speech.synthesize" ? { text: "hello" }
+          : {},
+        call(emitted),
+      ) as { method: string; output: unknown; trust: string }
+      expect(plan, action.id).toMatchObject({ method: action.commit, trust: "untrusted" })
+      expect(z.fromJSONSchema(declaredOutput(action.id) as never).safeParse(plan.output).success, action.id).toBe(true)
+    }
+    expect(calls).toEqual([])
+    expect(emitted).toEqual([])
+    const handlersAfter = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const plan = await handlersAfter["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z" }, call(emitted)) as { output: unknown }
+    const answer = await handlersAfter["timer_set"]!.run({}, { ...call(emitted), plan } as never) as { output: unknown; trust: string }
+    expect(answer.trust).toBe("untrusted")
+    expect(z.fromJSONSchema(declaredOutput("utilities.timer.set") as never).safeParse(answer.output).success).toBe(true)
+    expect(calls).toContain("timer_set")
+    expect(emitted).toEqual(["changed"])
+  })
+
+  test("a timer plan shows exactly the timer the commit writes", async () => {
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const answer = await handlers["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"] }, call()) as { output: Record<string, unknown> }
+    expect(answer.output).toEqual({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"], replace: false })
+  })
+})
+
+/** One action's declared output schema, as the manifest holds it. */
+function declaredOutput(id: string): unknown {
+  return manifest.actions.find(action => action.id === id)!.output
+}

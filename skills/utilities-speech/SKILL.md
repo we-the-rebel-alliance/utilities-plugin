@@ -7,14 +7,15 @@ description: "On-device speech: transcribe a WAV file, write text to a spoken WA
 
 Transcription and synthesis run on this machine with a local engine and models. No audio or text leaves it.
 
-Call shapes (`?` is optional): `speech_transcribe({path, language?})`, `speech_synthesize({text, voice?, path?})`.
+Call shapes (`?` is optional): `speech_transcribe({path, language?})`, `plan_speech_synthesize({text, voice?, path?})` then `speech_synthesize({planId})`.
 
 ## Installing the files
 
 Transcription and synthesis need the speech engine and models (about 105 MB), which a release does not carry. Install
-them first with `utilities_speech_install`; it downloads from the plugin's GitHub release and checks every file by
-SHA-256. A speech call with files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by
-itself, so `read-only` stays read-only and `ask-changes` asks at the install, once.
+them first: `utilities_plan_speech_install` names the platform and every file, then `utilities_speech_install` commits
+it with the `planId`. It downloads from the plugin's GitHub release and checks every file by SHA-256. A speech call with
+files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by itself, so `read-only` stays
+read-only and `ask-changes` asks at the install, once.
 
 An offline machine can pre-seed the files instead: the `speech.assetsDir` plugin option points at copies already on
 disk, verified by the same hashes.
@@ -25,7 +26,7 @@ transcribe another way.
 ## Is speech set up?
 
 For a question about the setup, not a request to transcribe, `utilities_diagnose` is the whole answer. Its speech section lists each file as missing, cached or pre-seeded, with sizes, and the voices. Don't make a trial transcription to find out (it can download 105 MB), and don't look for other transcribers in the shell. When files are missing, there are three ways in:
-- run `utilities_speech_install`, subject to the access level;
+- run `utilities_plan_speech_install` and then `utilities_speech_install`, subject to the access level;
 - for an offline machine, the `speech.assetsDir` plugin option, pointing at copies already on disk.
 
 ## Transcribe
@@ -39,7 +40,9 @@ The result is `text`, `language`, `duration_secs` and timed `segments`. The tran
 
 ## Speak
 
-`utilities_speech_synthesize` with `text` (up to 5,000 characters; split longer text into several files). By default it runs. With `access: "ask-changes"` it asks, and `read-only` refuses it.
+`utilities_plan_speech_synthesize` with `text` (up to 5,000 characters; split longer text into several files), then
+commit with `utilities_speech_synthesize`, passing only the `planId`. By default it runs. With `access: "ask-changes"` it
+asks, and `read-only` refuses it.
 - `voice`: one of Bella, Jasper, Luna, Bruno, Rosie, Hugo, Kiki or Leo. The default is Luna.
 - `path`: where the `.wav` goes. It must end in `.wav` and not exist yet (`OUTPUT_EXISTS` otherwise). Without `path`, the file goes to the plugin's folder and is deleted after 7 days, so pass `path` when the user wants to keep it.
 

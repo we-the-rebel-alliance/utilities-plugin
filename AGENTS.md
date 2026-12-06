@@ -28,7 +28,7 @@ event is `changed`. The programs are downloaded from this repository's GitHub re
 | Command | Does |
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | everything: native files, lint, typecheck, build, unit, pack, `plugin-kit check` |
+| `npm run check` | everything: native files, lint, typecheck, the brand guard, build, unit, pack, `plugin-kit check` |
 | `npm run kit:check` | T0, T1 on 2.4.1, the docs sections, forbidden patterns, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npm run typecheck`, `npm run lint`, `npm test`, `npm run bundle`, `npm run test:pack` | the smaller loops |

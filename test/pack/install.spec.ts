@@ -79,10 +79,15 @@ describe("the tarball", () => {
     // `overrides` is the one dependency-resolution field a consumer meets: npm reads it only from the root project's
     // manifest, so an installed package never applies it. The lockfile holds cross-spawn at its advisory floor with it.
     expect(manifest["overrides"]).toEqual({ "cross-spawn": "7.1.2" })
-    const capabilities = manifest.capabilities as { accounts?: unknown; sources: unknown[]; actions: unknown[]; events: Record<string, unknown>; methods: Record<string, { class: string; accounts: string }> }
+    const capabilities = manifest.capabilities as { accounts?: unknown; sources: unknown[]; actions: { preview: string; commit: string }[]; events: Record<string, unknown>; methods: Record<string, { class: string; accounts: string }> }
     // No accounts: status is the only method with no account, and none declares one.
     expect(capabilities.accounts).toBeUndefined()
-    expect(capabilities.sources).toEqual([]); expect(capabilities.actions).toEqual([])
+    expect(capabilities.sources).toEqual([])
+    expect(capabilities.actions).toHaveLength(5)
+    for (const action of capabilities.actions) {
+      expect(capabilities.methods[action.preview]).toMatchObject({ class: "read" })
+      expect(capabilities.methods[action.commit]!.class).not.toBe("read")
+    }
     expect(Object.keys(capabilities.events)).toEqual(["changed"])
     expect(Object.values(capabilities.methods).every(method => method.accounts === "none")).toBe(true)
     expect(capabilities.methods["status"]).toMatchObject({ class: "read", accounts: "none" })

@@ -36,6 +36,19 @@ jobs:
       runner: boxd-public
       install: true
 
+  brand:
+    name: brand
+    runs-on: boxd-public
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No product brand in the runtime code
+        run: node scripts/brand-guard.mjs
+
   native:
     name: native
     runs-on: boxd-public
@@ -121,7 +134,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [plugin, native]
+    needs: [plugin, native, brand]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:
