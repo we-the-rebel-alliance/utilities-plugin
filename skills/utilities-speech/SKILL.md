@@ -20,12 +20,12 @@ read-only and `ask-changes` asks at the install, once.
 An offline machine can pre-seed the files instead: the `speech.assetsDir` plugin option points at copies already on
 disk, verified by the same hashes.
 
-If the user declines the install, nothing was downloaded or transcribed. Say so, and leave the choice with them; don't
+If the user declines the install, nothing was downloaded or transcribed. Say so, and leave the choice with them; do not
 transcribe another way.
 
 ## Is speech set up?
 
-For a question about the setup, not a request to transcribe, `utilities_diagnose` is the whole answer. Its speech section lists each file as missing, cached or pre-seeded, with sizes, and the voices. Don't make a trial transcription to find out (it can download 105 MB), and don't look for other transcribers in the shell. When files are missing, there are three ways in:
+For a question about the setup, not a request to transcribe, `utilities_diagnose` is the whole answer. Its speech section lists each file as missing, cached or pre-seeded, with sizes, and the voices. Do not make a trial transcription to find out (it can download 105 MB), and do not look for other transcribers in the shell. When files are missing, there are three ways in:
 - run `utilities_plan_speech_install` and then `utilities_speech_install`, subject to the access level;
 - for an offline machine, the `speech.assetsDir` plugin option, pointing at copies already on disk.
 

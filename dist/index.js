@@ -26274,11 +26274,11 @@ var FAILURES = {
   DISABLED: ["This module is turned off in the plugin options.", "Set modules.<name> to true in the Utilities plugin options in opencode.json."],
   CLOSED: ["The Utilities plugin is shutting down.", "Retry after OpenCode has reloaded the plugin."],
   UNSUPPORTED_PLATFORM: ["This module has no build for this platform.", "Call tools.utilities.diagnose to see which modules work here."],
-  BINARY_MISSING: ["A program the plugin needs is missing or is not the pinned file.", "Call tools.utilities.native_install to download it, then call the tool again."],
+  BINARY_MISSING: ["A program the plugin needs is missing or is not the pinned file.", "Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download it, then call the tool again."],
   INTEGRITY_MISMATCH: ["A program or model file does not match its pinned SHA-256 hash.", "Reinstall the plugin, then restart OpenCode."],
   CONTRACT_MISMATCH: ["The plugin's files, or a program's output, do not match what this plugin version expects.", "Reinstall the plugin. If it persists, report it with the tools.utilities.diagnose output."],
-  NATIVE_FILES_MISSING: ["The time or weather program is not downloaded yet, or this copy of the plugin has no release manifest.", "Call tools.utilities.native_install to download it. In a checkout, run npm run native:ensure, then build."],
-  SPEECH_ASSETS_MISSING: ["The speech engine or model files are not installed.", "Call tools.utilities.speech_install, or pre-seed the files in speech.assetsDir."],
+  NATIVE_FILES_MISSING: ["The time or weather program is not downloaded yet, or this copy of the plugin has no release manifest.", "Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download it. In a checkout, run npm run native:ensure, then build."],
+  SPEECH_ASSETS_MISSING: ["The speech engine or model files are not installed.", "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, or pre-seed the files in speech.assetsDir."],
   OPTIONS_INVALID: ["The plugin options are invalid.", "Fix the named option in the Utilities plugin options in opencode.json."],
   INPUT_INVALID: ["The tool input is invalid.", "Correct the named fields and call the tool again."],
   INPUT_LIMIT: ["The tool input is too large.", "Send less text and call the tool again."],
@@ -26295,10 +26295,10 @@ var FAILURES = {
   TIME_AMBIGUOUS: ["That local time happens twice, at a daylight-saving change.", "Add the UTC offset the user means to the datetime, or ask the user which one they mean."],
   TIME_OFFSET_MISMATCH: ["The datetime's UTC offset is not the one from_timezone uses at that moment.", "Remove the offset to read the datetime as local time in from_timezone, or use from_timezone's own offset."],
   TIME_OUT_OF_RANGE: ["The result is outside the range the time engine supports.", "Use a smaller amount or a nearer date."],
-  HOLIDAY_COVERAGE: ["Holiday data covers 2000\u20132030, and this call needs a year outside it.", "Use dates from 2000 to 2030, or leave out country to count weekends only."],
-  TIMER_EXISTS: ["A timer with that name already exists.", "Ask the user whether to overwrite it, then call utilities_timer_set with replace: true, or choose another name."],
+  HOLIDAY_COVERAGE: ["Holiday data covers 2000 to 2030, and this call needs a year outside it.", "Use dates from 2000 to 2030, or leave out country to count weekends only."],
+  TIMER_EXISTS: ["A timer with that name already exists.", "Ask the user whether to overwrite it, then call utilities_plan_timer_set with replace: true and commit with utilities_timer_set, or choose another name."],
   TIMER_NOT_FOUND: ["No timer with that name exists in this project.", "Call utilities_timer_list to see this project's timers."],
-  TIMER_QUOTA: ["This project already has 1000 timers.", "Delete timers with utilities_timer_delete first."],
+  TIMER_QUOTA: ["This project already has 1000 timers.", "Delete timers with utilities_plan_timer_delete and utilities_timer_delete first."],
   TIMER_BYTE_QUOTA: ["This project's timer store is full.", "Delete timers, or use shorter descriptions and tags."],
   TIMER_STATE_UNKNOWN: ["The timer change may or may not have been saved.", "Call utilities_timer_get or utilities_timer_list before you retry."],
   WEATHER_KEY_REJECTED: ["Open-Meteo rejected the connected API key.", "Run /connect and choose Open-Meteo, then enter a valid key, or run opencode auth logout open-meteo to use the free tier."],
@@ -26308,9 +26308,9 @@ var FAILURES = {
   WAV_UNSUPPORTED: ["Only 16-bit PCM WAV at 8-48 kHz, mono or stereo, is supported.", "Convert it to 16-bit PCM WAV, for example with `ffmpeg -i input.m4a -ac 1 -ar 16000 -c:a pcm_s16le output.wav`, then call the tool again."],
   AUDIO_DURATION_LIMIT: ["The audio is longer than ten minutes.", "Split it into shorter files."],
   SPEECH_FAILED: ["The speech engine failed.", "Retry. If it persists, call tools.utilities.diagnose."],
-  BRIDGE_CORRELATION: ["The speech engine answered a different request.", "Retry. If it persists, delete the speech cache and call tools.utilities.speech_install."],
+  BRIDGE_CORRELATION: ["The speech engine answered a different request.", "Retry. If it persists, delete the speech cache and call tools.utilities.plan_speech_install, then tools.utilities.speech_install."],
   OUTPUT_EXISTS: ["A file already exists at the output path.", "Choose another path, or delete the file first."],
-  OUTPUT_PATH_MISMATCH: ["The speech engine wrote its output somewhere unexpected.", "Retry. If it persists, delete the speech cache and call tools.utilities.speech_install."],
+  OUTPUT_PATH_MISMATCH: ["The speech engine wrote its output somewhere unexpected.", "Retry. If it persists, delete the speech cache and call tools.utilities.plan_speech_install, then tools.utilities.speech_install."],
   DOWNLOAD_FAILED: ["Downloading a file the plugin needs failed.", "Check the network and proxy settings and retry. A speech file can also be pre-seeded in speech.assetsDir."],
   UNSAFE_PATH: ["A file or folder inside the plugin's own directories (stateRoot, the speech cache, speech.assetsDir or the installed package) is a symbolic link, or not the expected type. Links above those directories are fine.", "Replace the link with the real file or folder, or reinstall the plugin."],
   STATE_NOT_PRIVATE: ["The plugin's state directory is accessible to other users.", "Run chmod 700 on the stateRoot directory."],
@@ -26706,23 +26706,23 @@ async function fetchNativeManifest(tag2, fetchImpl) {
   try {
     response2 = await (fetchImpl ?? fetch)(url2, { redirect: "follow", signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS) });
   } catch (error3) {
-    return manifestFetchFailed(tag2, `could not be downloaded (${error3.message})`, "Check the network or proxy, then call tools.utilities.native_install to fetch the programs.");
+    return manifestFetchFailed(tag2, `could not be downloaded (${error3.message})`, "Check the network or proxy, then call tools.utilities.plan_native_install and tools.utilities.native_install to fetch the programs.");
   }
   if (response2.status === 404) {
     throw new NativeError(
       "NATIVE_MANIFEST_MISSING",
       `the ${tag2} release has no native.json`,
-      "Call tools.utilities.native_install after the release publishes native.json, or install the plugin from a release that has one."
+      "Call tools.utilities.plan_native_install and tools.utilities.native_install after the release publishes native.json, or install the plugin from a release that has one."
     );
   }
   if (!response2.ok) {
-    return manifestFetchFailed(tag2, `answered HTTP ${response2.status}`, "Check the network or proxy, then call tools.utilities.native_install to fetch the programs.");
+    return manifestFetchFailed(tag2, `answered HTTP ${response2.status}`, "Check the network or proxy, then call tools.utilities.plan_native_install and tools.utilities.native_install to fetch the programs.");
   }
   let bytes;
   try {
     bytes = Buffer.from(await response2.arrayBuffer());
   } catch (error3) {
-    return manifestFetchFailed(tag2, `could not be read (${error3.message})`, "Check the network or proxy, then call tools.utilities.native_install to fetch the programs.");
+    return manifestFetchFailed(tag2, `could not be read (${error3.message})`, "Check the network or proxy, then call tools.utilities.plan_native_install and tools.utilities.native_install to fetch the programs.");
   }
   if (bytes.byteLength > MANIFEST_LIMIT) invalid("is too large");
   let raw;
@@ -27306,7 +27306,7 @@ var tagged = (country3) => TAGGED.has(country3);
 var COUNTRIES = "AE AM AO AR AT AU AW AZ BA BD BE BG BI BO BR BW BY CA CH CL CN CO CU CW CY CZ DE DJ DK DO EE EG ES ET FI FR GB GE GR HK HN HR HU ID IE IL IM IN IS IT JM JP KE KR KZ LI LS LT LU LV MA MD MG MK MT MW MX MY MZ NA NG NI NL NO NZ PE PK PL PT PY RO RS RU SA SE SG SI SK SZ TN TR TW UA US UY UZ VE VN ZA ZM ZW".split(" ");
 var country = string4().regex(/^[A-Z]{2}$/, "must be an ISO 3166-1 alpha-2 code in capitals, such as GB").refine((code) => COUNTRIES.includes(code), `has no holiday data. Supported: ${COUNTRIES.join(", ")}`);
 var holidayCountry = country.describe("ISO 3166-1 alpha-2 country code, for example GB or US. An unsupported code fails with the supported list.");
-var region = _enum2(GB_REGIONS).optional().describe("Only with country GB: England, Wales, Scotland or Northern Ireland. That nation's own holidays then count as well as the nationwide ones. For a UK user, always pass it; ask the nation if you don't know it.");
+var region = _enum2(GB_REGIONS).optional().describe("Only with country GB: England, Wales, Scotland or Northern Ireland. That nation's own holidays then count as well as the nationwide ones. For a UK user, always pass it; ask the nation if you do not know it.");
 var regionNeedsGB = (v, ctx) => {
   if (v.region !== void 0 && v.country !== "GB") ctx.addIssue({ code: "custom", path: ["region"], message: "is only for country GB, the one country whose holiday data has regions" });
 };
@@ -27617,7 +27617,7 @@ var TEXTS = {
   time_now: `Current date and time in one or more IANA time zones (default UTC), with UTC offset, daylight-saving flag, weekday and ISO week, plus machine_timezone, this machine's own zone. Use it for "what time is it in Tokyo?", or for "here" and "my time" by passing machine_timezone.`,
   time_zones: "List IANA time zone names, optionally only one region such as Europe. Use it to find the exact zone name before converting.",
   time_zone_info: "Details of one time zone: current offset and abbreviation, whether daylight saving is in effect, and the next offset change.",
-  time_convert: "Convert a local date and time from one time zone to another, handling daylight saving. It never guesses: a local time skipped by a daylight-saving change fails with TIME_NONEXISTENT, and one that happens twice fails with TIME_AMBIGUOUS, which gives both UTC offsets. Don't guess which one the user means: give both, or ask, then add that offset to the datetime.",
+  time_convert: "Convert a local date and time from one time zone to another, handling daylight saving. It never guesses: a local time skipped by a daylight-saving change fails with TIME_NONEXISTENT, and one that happens twice fails with TIME_AMBIGUOUS, which gives both UTC offsets. Do not guess which one the user means: give both, or ask, then add that offset to the datetime.",
   time_calendar: "Calendar facts for a date: weekday, ISO week and year, day of year, quarter, days in the month and leap year.",
   time_add: "Add or subtract seconds, minutes, hours, days, weeks, months or years to a date or date-time. Month and year steps clamp to the month's last day.",
   time_between: "Signed difference between two dates or date-times in seconds, minutes, hours, days and weeks. For working days, use tools.utilities.time_business_days.",
@@ -27625,12 +27625,12 @@ var TEXTS = {
   time_holidays: `Public holidays from an offline calendar covering 2000-2030: {mode: "check", date, country, region?} says whether a date is a holiday, {mode: "list", year, country, region?} lists a year. Results include regional holidays, such as Scotland's in GB, each marked with nationwide and regions; with country GB, pass region to keep only that nation's and the nationwide ones.`,
   time_business_days: `Working days: {mode: "between", from, to, country?, region?} counts them, both dates included; {mode: "next" or "prev", date, country?, region?} finds the nearest one. Weekends are Saturday and Sunday; with country it also skips that country's nationwide public holidays. A regional holiday is skipped only for the region you pass: for GB, Easter Monday and the August bank holiday are regional (England, Wales, Northern Ireland), so pass region whenever the user is in the UK. A count lists the ones it did not skip in regional_holidays_not_skipped.`,
   timer_set: "Commit a plan_timer_set plan: create or replace the named timer exactly as the preview showed. Pass only the planId that plan_timer_set answered; to choose the timer, call plan_timer_set first. Timers never alert by themselves: check them with tools.utilities.timer_check. By default it runs; access ask-changes asks, and read-only refuses it.",
-  plan_timer_set: "Preview creating or replacing a named timer: its name, due date-time, tags, whether it replaces an existing timer, and that timer when one exists. It writes nothing. Show it to the person, then commit with timer_set, passing only the planId. Timers never alert by themselves: check them with tools.utilities.timer_check.",
+  plan_timer_set: "Preview creating or replacing a named timer: its name, due date-time, tags and whether it replaces an existing timer. It writes nothing. Show it to the person, then commit with timer_set, passing only the planId. Timers never alert by themselves: check them with tools.utilities.timer_check.",
   timer_get: "Read one of this project's timers by name: its due time, status and time remaining.",
   timer_list: "List this project's timers, optionally only those with a tag, a page at a time.",
   timer_check: "Check this project's timers and see which are due or overdue now. Call it when the user asks about their reminders, because timers never alert by themselves.",
   timer_delete: "Commit a plan_timer_delete plan: delete the named timer exactly as the preview showed. Pass only the planId that plan_timer_delete answered; to choose the timer, call plan_timer_delete first. By default it runs; access ask-changes asks, and read-only refuses it.",
-  plan_timer_delete: "Preview deleting one of this project's timers: the timer exactly as it reads now. It writes nothing. Show it to the person, then commit with timer_delete, passing only the planId.",
+  plan_timer_delete: "Preview deleting one of this project's timers by name. It writes nothing. Show it to the person, then commit with timer_delete, passing only the planId.",
   native_install: "Commit a plan_native_install plan: download the time and weather programs exactly as the preview showed. Pass only the planId that plan_native_install answered. The time and weather tools refuse with NATIVE_FILES_MISSING until it has run. It runs only with access all or ask-changes; read-only refuses it.",
   plan_native_install: "Preview downloading the time and weather programs this machine needs from the plugin's release, pinned by SHA-256: the platform and the program names. It downloads nothing. Show it to the person, then commit with native_install, passing only the planId.",
   weather_geocode: `Find places by name, with coordinates, region, country and time zone. Use it first for a name several places share, and let the user choose. ${OPEN_METEO}`,
@@ -27639,9 +27639,9 @@ var TEXTS = {
   weather_hourly: `Hourly forecast for a place for up to 384 hours: temperature, precipitation chance, wind and cloud cover. ${OPEN_METEO}`,
   weather_demand_signal: `Daily weather features for planning, for up to 16 days: values plus flags such as rain_likely, hot_day and windy_day. Flags are fixed thresholds, not predictions. ${OPEN_METEO}`,
   weather_summary: `A short forecast for a place for up to 16 days: a headline plus counts of risky, warm, hot, wet, windy and sunny days. ${OPEN_METEO}`,
-  speech_transcribe: "Transcribe a WAV recording to text on this machine with Whisper tiny. The speech files must be installed first: call tools.utilities.speech_install once (about 105 MB), or pre-seed speech.assetsDir. A file outside the project is read as the session's agent, so it may need a permission the host asks for. The file must be a 16-bit PCM WAV, so convert other formats first. diagnose shows what is installed.",
-  speech_synthesize: "Commit a plan_speech_synthesize plan: turn the text into speech and save it as a WAV file exactly as the preview showed, and give the file path to play. Pass only the planId that plan_speech_synthesize answered. By default it runs; access ask-changes asks, and read-only refuses it. Without path, the file goes to the plugin's folder and is deleted after 7 days; pass path to keep it. The speech files must be installed first: call tools.utilities.speech_install once.",
-  plan_speech_synthesize: "Preview turning text into speech on this machine with Kitten TTS: the text, the voice and the WAV path, or the plugin's folder when no path is given. It writes nothing. Show it to the person, then commit with speech_synthesize, passing only the planId. The speech files must be installed first: call tools.utilities.speech_install once.",
+  speech_transcribe: "Transcribe a WAV recording to text on this machine with Whisper tiny. The speech files must be installed first: call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId (about 105 MB), or pre-seed speech.assetsDir. A file outside the project is read as the session's agent, so it may need a permission the host asks for. The file must be a 16-bit PCM WAV, so convert other formats first. diagnose shows what is installed.",
+  speech_synthesize: "Commit a plan_speech_synthesize plan: turn the text into speech and save it as a WAV file exactly as the preview showed, and give the file path to play. Pass only the planId that plan_speech_synthesize answered. By default it runs; access ask-changes asks, and read-only refuses it. Without path, the file goes to the plugin's folder and is deleted after 7 days; pass path to keep it. The speech files must be installed first: call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId.",
+  plan_speech_synthesize: "Preview turning text into speech on this machine with Kitten TTS: the text, the voice and the WAV path, or the plugin's folder when no path is given. It writes nothing. Show it to the person, then commit with speech_synthesize, passing only the planId. The speech files must be installed first: call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId.",
   speech_install: "Commit a plan_speech_install plan: download the on-device speech engine and models exactly as the preview showed. Pass only the planId that plan_speech_install answered. The speech tools refuse with SPEECH_ASSETS_MISSING until it has run. It runs only with access all or ask-changes; read-only refuses it.",
   plan_speech_install: "Preview downloading the on-device speech engine and models from the plugin's release, pinned by SHA-256: the platform and each speech file with its state. It downloads nothing. Show it to the person, then commit with speech_install, passing only the planId."
 };
@@ -27810,14 +27810,9 @@ function planTimerSet(_provider) {
     description: TEXTS.plan_timer_set,
     input: actionInput(timeInputs.timer_set),
     output: outputJson(timerSetPreview),
-    run: guard(async (input) => {
-      const name2 = String(input["name"]);
-      const output = {
-        ...input,
-        tags: Array.isArray(input["tags"]) ? input["tags"] : [],
-        replace: input["replace"] === true
-      };
-      return preview("timer_set", output, [output.replace ? `Replace timer ${name2}` : `Create timer ${name2}`]);
+    run: guard(async (raw) => {
+      const input = parse4(timeInputs.timer_set, raw, "INPUT_INVALID");
+      return preview("timer_set", { ...input }, [input.replace ? `Replace timer ${input.name}` : `Create timer ${input.name}`]);
     })
   };
 }
@@ -27826,9 +27821,9 @@ function planTimerDelete(_provider) {
     description: TEXTS.plan_timer_delete,
     input: actionInput(timeInputs.timer_delete),
     output: outputJson(timerDeletePreview),
-    run: guard(async (input) => {
-      const name2 = String(input["name"]);
-      return preview("timer_delete", { name: name2 }, [`Delete timer ${name2}`]);
+    run: guard(async (raw) => {
+      const input = parse4(timeInputs.timer_delete, raw, "INPUT_INVALID");
+      return preview("timer_delete", { name: input.name }, [`Delete timer ${input.name}`]);
     })
   };
 }
@@ -27837,11 +27832,10 @@ function planSpeechSynthesize(_provider) {
     description: TEXTS.plan_speech_synthesize,
     input: actionInput(speechInputs.synthesize),
     output: outputJson(speechSynthesizePreview),
-    run: guard(async (input) => {
-      const text6 = String(input["text"]);
-      const voice = typeof input["voice"] === "string" ? input["voice"] : "Luna";
-      const path = typeof input["path"] === "string" ? input["path"] : void 0;
-      return preview("speech_synthesize", { text: text6, voice, ...path === void 0 ? {} : { path } }, [path === void 0 ? "Write a WAV file in the plugin's speech folder" : `Write ${path}`]);
+    run: guard(async (raw) => {
+      const input = parse4(speechInputs.synthesize, raw, "INPUT_INVALID");
+      const voice = input.voice ?? "Luna";
+      return preview("speech_synthesize", { text: input.text, voice, ...input.path === void 0 ? {} : { path: input.path } }, [input.path === void 0 ? "Write a WAV file in the plugin's speech folder" : `Write ${input.path}`]);
     })
   };
 }
@@ -28141,7 +28135,7 @@ function timerList2(provider) {
 
 // src/provider/modules/weather/contracts.ts
 var country2 = string4().regex(/^[A-Z]{2}$/).optional().describe("ISO 3166-1 alpha-2 country code that narrows the place search, for example GB.");
-var location = text4(256).trim().min(1).describe(`Place name, for example "Cape Town", or coordinates as "latitude,longitude", for example "-33.92,18.42". For a name several places share, such as "Springfield", call utilities_weather_geocode first and let the user choose. Don't guess and retry.`);
+var location = text4(256).trim().min(1).describe('Place name, for example "Cape Town", or coordinates as "latitude,longitude", for example "-33.92,18.42". For a name several places share, such as "Springfield", call utilities_weather_geocode first and let the user choose. Do not guess and retry.');
 var days = integer3.min(1).max(16).default(7).describe("Number of days to forecast, 1-16. Default 7.");
 var weatherInputs = {
   geocode: strictObject2({
@@ -29382,7 +29376,7 @@ async function createRuntime(given) {
     void work.finally(() => pending.delete(work)).catch(() => void 0);
     return work;
   };
-  const installHint = (module) => `Call tools.utilities.native_install to download the ${module} program, then call this tool again.`;
+  const installHint = (module) => `Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download the ${module} program.`;
   async function plan(tool, input) {
     const { module, operation } = TOOLS[tool];
     if (module === "time") {
@@ -29400,7 +29394,7 @@ async function createRuntime(given) {
     const missing = entries.filter((e) => e.state === "missing");
     if (missing.length > 0) {
       assets.requireDownloadable(missing);
-      fail("SPEECH_ASSETS_MISSING", { hint: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.speech_install to download them, then call this tool again." });
+      fail("SPEECH_ASSETS_MISSING", { hint: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." });
     }
     let source2, output;
     if (op === "transcribe") {
@@ -29505,8 +29499,8 @@ async function createRuntime(given) {
     if (closed) return { availability: "CLOSED" };
     try {
       if (module !== "speech") {
-        if (await binaries.cached(NATIVE_OF[module]) === void 0) return { availability: "NATIVE_FILES_MISSING", next: "Call tools.utilities.native_install to download the time and weather programs." };
-      } else if ((await speech).some((e) => e.state === "missing")) return { availability: "SPEECH_ASSETS_MISSING", next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.speech_install to download them." };
+        if (await binaries.cached(NATIVE_OF[module]) === void 0) return { availability: "NATIVE_FILES_MISSING", next: "Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download the time and weather programs." };
+      } else if ((await speech).some((e) => e.state === "missing")) return { availability: "SPEECH_ASSETS_MISSING", next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." };
       return { availability: "AVAILABLE" };
     } catch (error3) {
       const code = availability(error3);
@@ -29553,7 +29547,7 @@ async function createRuntime(given) {
         preseeded: assets.preseeded,
         cacheDirectory: options.cacheRoot,
         outputDirectory: paths2.output,
-        ...missing.length && options.modules.speech ? { next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : `Call tools.utilities.speech_install to download ${files(missing.length)} (${megabytes(bytes)}), or pre-seed speech.assetsDir.` } : {}
+        ...missing.length && options.modules.speech ? { next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : `Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download ${files(missing.length)} (${megabytes(bytes)}), or pre-seed speech.assetsDir.` } : {}
       },
       timers: { directory: paths2.store, ...due === void 0 ? {} : { due }, ...due ? { next: "Call tools.utilities.timer_check to see the due timers." } : {} }
     };

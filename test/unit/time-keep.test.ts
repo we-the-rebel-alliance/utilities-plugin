@@ -114,7 +114,7 @@ describe("daylight-saving changes and coverage get their own codes (UTIL-3, LIVE
   })
   test("a business day past the holiday data is HOLIDAY_COVERAGE, not BACKEND_FAILED", async () => {
     const error = await call("time_business_days", { mode: "next", date: "2030-12-31", country: "GB" }).catch((e: any) => e)
-    expect(error).toMatchObject({ code: "HOLIDAY_COVERAGE", message: "Holiday data covers 2000–2030, and this call needs a year outside it.", hint: "Use dates from 2000 to 2030, or leave out country to count weekends only." })
+    expect(error).toMatchObject({ code: "HOLIDAY_COVERAGE", message: "Holiday data covers 2000 to 2030, and this call needs a year outside it.", hint: "Use dates from 2000 to 2030, or leave out country to count weekends only." })
     await expect(call("time_business_days", { mode: "next", date: "2030-12-31" })).resolves.toMatchObject({ business_date: "2031-01-01" } )
   })
 })

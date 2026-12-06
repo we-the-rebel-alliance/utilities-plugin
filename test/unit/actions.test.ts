@@ -140,6 +140,30 @@ describe("declared actions", () => {
     const answer = await handlers["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"] }, call()) as { output: Record<string, unknown> }
     expect(answer.output).toEqual({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"], replace: false })
   })
+
+  test("a plan refuses input its provider schema refuses, before a plan can be minted", async () => {
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const cases: readonly (readonly [string, Record<string, unknown>])[] = [
+      ["plan_timer_set", { name: "  padded  ", deadline: "not-a-date" }],
+      ["plan_timer_delete", { name: "  padded  " }],
+      ["plan_speech_synthesize", { text: "hello", path: "out.mp3" }],
+    ]
+    for (const [method, input] of cases) {
+      const error = await handlers[method]!.run(input, call()).catch(thrown => thrown)
+      expect(String(error), method).toContain("INPUT_INVALID")
+    }
+  })
+
+  test("a commit refuses a missing or invalid plan", async () => {
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    for (const commit of ["timer_set", "timer_delete", "speech_synthesize", "native_install", "speech_install"]) {
+      const missing = await handlers[commit]!.run({}, call()).catch(thrown => thrown)
+      expect(String(missing), commit).toContain("INPUT_INVALID")
+      expect(String(missing), commit).toContain("The plan carries no output")
+      const invalid = await handlers[commit]!.run({}, { ...call(), plan: { output: {} } } as never).catch(thrown => thrown)
+      expect(String(invalid), commit).toContain("INPUT_INVALID")
+    }
+  })
 })
 
 /** One action's declared output schema, as the manifest holds it. */

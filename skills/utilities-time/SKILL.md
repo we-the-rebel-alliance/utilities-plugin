@@ -11,11 +11,11 @@ Call shapes (`?` is optional): `diagnose({})`, `time_now({timezones?, format?})`
 
 ## Times and zones
 
-- **Now:** `utilities_time_now` with `timezones: ["Asia/Tokyo"]`. It defaults to UTC, so pass the zones the user means. Its `machine_timezone` is this machine's zone: use it for "here" or "my time", unless the user is elsewhere. It also gives today's date, so don't assume the year.
+- **Now:** `utilities_time_now` with `timezones: ["Asia/Tokyo"]`. It defaults to UTC, so pass the zones the user means. Its `machine_timezone` is this machine's zone: use it for "here" or "my time", unless the user is elsewhere. It also gives today's date, so do not assume the year.
 - **Converting:** `utilities_time_convert` with the local `datetime` and both zones. At a daylight-saving change it never guesses, and neither should you:
   - `TIME_AMBIGUOUS`: the local time happens twice, and the error gives both offsets. Give the user both results, or ask which one they mean, then call again with that offset on the `datetime`, such as `2026-10-25T01:30:00+01:00`.
   - `TIME_NONEXISTENT`: the clocks skip that time. Say so, and suggest a time outside the change.
-  - `TIME_OFFSET_MISMATCH`: the offset isn't the zone's at that moment. Drop it, or use the zone's own.
+  - `TIME_OFFSET_MISMATCH`: the offset is not the zone's at that moment. Drop it, or use the zone's own.
 - **Zone names:** `utilities_time_zones` with a `region` such as `Europe`; `utilities_time_zone_info` for offsets and the next change.
 
 ## Dates
@@ -28,11 +28,11 @@ A date-time without `Z` or an offset is read as UTC. For "3 pm my time", add the
 
 - `utilities_time_holidays`: `{mode: "check", date, country}` or `{mode: "list", year, country}`.
 - `utilities_time_business_days`: `{mode: "between", from, to, country}` counts working days, both dates included. `{mode: "next" | "prev", date, country}` finds the nearest one. Weekends are Saturday and Sunday. With `country`, it also skips that country's nationwide holidays.
-- **Coverage is 2000 to 2030.** Outside it, the call fails with `INPUT_INVALID` or `HOLIDAY_COVERAGE`. Say the data can't check that year. Don't shift to another year. Label anything you add from memory as general knowledge, not a checked result.
+- **Coverage is 2000 to 2030.** Outside it, the call fails with `INPUT_INVALID` or `HOLIDAY_COVERAGE`. Say the data cannot check that year. Do not shift to another year. Label anything you add from memory as general knowledge, not a checked result.
 
 **The UK (`GB`) needs `region`.** Easter Monday and the August bank holiday are regional (England, Wales, Northern Ireland), as are Scotland's own days, so a count with only `country: "GB"` treats them as working days. That is wrong for every nation.
 - Pass `region` (`England`, `Wales`, `Scotland` or `Northern Ireland`).
-- If you don't know the nation, ask, or give one figure per nation (one call each) and name the holiday that differs.
+- If you do not know the nation, ask, or give one figure per nation (one call each) and name the holiday that differs.
 - If a result's `regional_holidays_not_skipped` is not empty, say which days it holds.
 
 Example: working days in April 2026 for a London team means `{mode: "between", from: "2026-04-01", to: "2026-04-30", country: "GB", region: "England"}`. Without `region`, Easter Monday (6 April) would count as a working day.

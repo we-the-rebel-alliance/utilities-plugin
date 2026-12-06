@@ -57,7 +57,7 @@ export async function createRuntime(given: RuntimeOptions): Promise<Runtime> {
   let closed = false, closing: Promise<void> | undefined
 
   const track = <T>(work: Promise<T>) => { pending.add(work); void work.finally(() => pending.delete(work)).catch(() => undefined); return work }
-  const installHint = (module: NativeBinary) => `Call tools.utilities.native_install to download the ${module} program, then call this tool again.`
+  const installHint = (module: NativeBinary) => `Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download the ${module} program.`
 
   async function plan(tool: ModuleTool, input: unknown): Promise<Plan> {
     const { module, operation } = TOOLS[tool]
@@ -77,7 +77,7 @@ export async function createRuntime(given: RuntimeOptions): Promise<Runtime> {
     const missing = entries.filter(e => e.state === "missing")
     if (missing.length > 0) {
       assets.requireDownloadable(missing)
-      fail("SPEECH_ASSETS_MISSING", { hint: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.speech_install to download them, then call this tool again." })
+      fail("SPEECH_ASSETS_MISSING", { hint: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." })
     }
     let source: SpeechJob["source"], output: OutputTarget | undefined
     if (op === "transcribe") {
@@ -165,9 +165,9 @@ export async function createRuntime(given: RuntimeOptions): Promise<Runtime> {
     if (closed) return { availability: "CLOSED" }
     try {
       if (module !== "speech") {
-        if (await binaries.cached(NATIVE_OF[module]) === undefined) return { availability: "NATIVE_FILES_MISSING", next: "Call tools.utilities.native_install to download the time and weather programs." }
+        if (await binaries.cached(NATIVE_OF[module]) === undefined) return { availability: "NATIVE_FILES_MISSING", next: "Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download the time and weather programs." }
       }
-      else if ((await speech).some(e => e.state === "missing")) return { availability: "SPEECH_ASSETS_MISSING", next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.speech_install to download them." }
+      else if ((await speech).some(e => e.state === "missing")) return { availability: "SPEECH_ASSETS_MISSING", next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." }
       return { availability: "AVAILABLE" }
     } catch (error) {
       const code = availability(error)
@@ -212,7 +212,7 @@ export async function createRuntime(given: RuntimeOptions): Promise<Runtime> {
       speech: {
         assets: entries.map(e => ({ role: e.role, name: e.asset.name, bytes: e.asset.bytes, state: e.state })), voices: VOICES, preseeded: assets.preseeded,
         cacheDirectory: options.cacheRoot, outputDirectory: paths.output,
-        ...missing.length && options.modules.speech ? { next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : `Call tools.utilities.speech_install to download ${files(missing.length)} (${megabytes(bytes)}), or pre-seed speech.assetsDir.` } : {},
+        ...missing.length && options.modules.speech ? { next: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : `Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download ${files(missing.length)} (${megabytes(bytes)}), or pre-seed speech.assetsDir.` } : {},
       },
       timers: { directory: paths.store, ...due === undefined ? {} : { due }, ...due ? { next: "Call tools.utilities.timer_check to see the due timers." } : {} },
     }

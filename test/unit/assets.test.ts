@@ -26,7 +26,7 @@ describe("install", () => {
     const f = await setup()
     await writeFile(join(f.project, "voice.wav"), wav())
     const error = await f.runtime.invoke("speech_transcribe", { path: "voice.wav" }, signal()).catch((e: any) => e)
-    expect(error).toMatchObject({ code: "SPEECH_ASSETS_MISSING", hint: "Call tools.utilities.speech_install to download them, then call this tool again." })
+    expect(error).toMatchObject({ code: "SPEECH_ASSETS_MISSING", hint: "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." })
     expect(f.server.requests.size).toBe(0)
   })
   test("installSpeech downloads every file once, verifies it, and the speech call then runs", async () => {

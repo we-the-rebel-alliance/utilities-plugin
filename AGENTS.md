@@ -9,9 +9,10 @@ silent, they decide.
 
 Utilities is a tools-only plugin on plugin-contract v0: local time, date, holiday, working-day and timer tools backed by
 the `time-keep` program; Open-Meteo weather backed by `weather-signal`; on-device speech backed by the `utilities-speech`
-bridge; and two read-only session stopgaps. It signs in to nothing, declares no sources and no actions, and its one bus
-event is `changed`. The programs are downloaded from this repository's GitHub release by `native_install` and
-`speech_install`, and each download is verified against `manifest/`.
+bridge; and two read-only session stopgaps. It signs in to nothing, declares no sources and five actions, and its one
+bus event is `changed`. The programs are downloaded from this repository's GitHub release by the `plan_native_install`
+and `native_install` pair and the `plan_speech_install` and `speech_install` pair, and each download is verified against
+`manifest/`.
 
 ## Names
 
@@ -28,7 +29,7 @@ event is `changed`. The programs are downloaded from this repository's GitHub re
 | Command | Does |
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | everything: native files, lint, typecheck, the brand guard, build, unit, pack, `plugin-kit check` |
+| `npm run check` | everything: native files, lint, typecheck, the brand guard and its self-test, build, unit, pack, `plugin-kit check` |
 | `npm run kit:check` | T0, T1 on 2.4.1, the docs sections, forbidden patterns, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npm run typecheck`, `npm run lint`, `npm test`, `npm run bundle`, `npm run test:pack` | the smaller loops |
@@ -42,7 +43,7 @@ src/
                          skills through ctx.skill.transform (the host wiring the contract does not own)
   manifest.ts            package.json's version and capabilities
   skills.ts              reads skills/*/SKILL.md and registers them through ctx.skill.transform
-  handlers/              one file per method, plus the handler table
+  handlers/              a handler per method, with the plan and commit pairs in plan.ts and commit.ts
   provider/              the provider client: runtime, backends, weather key, diagnostics,
                          modules/{time,weather,speech,sessions}, process/, artifacts/, speech-assets/
   domain/                shared types, the error table and options

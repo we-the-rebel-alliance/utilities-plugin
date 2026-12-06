@@ -288,10 +288,12 @@ describe("the repository style", () => {
     }
   })
 
-  test("the brand job runs the guard the ci job needs", () => {
+  test("the brand job runs the guard and its self-test", () => {
     const jobs = workflow(".github/workflows/ci.yml").jobs ?? {}
     expect([jobs["ci"]?.needs ?? []].flat()).toContain("brand")
-    expect((jobs["brand"]?.steps ?? []).map(step => step.run ?? "").join("\n")).toContain("scripts/brand-guard.mjs")
+    const runs = (jobs["brand"]?.steps ?? []).map(step => step.run ?? "").join("\n")
+    expect(runs).toContain("scripts/brand-guard.mjs --self-test")
+    expect(runs).toContain("scripts/brand-guard.mjs")
   })
 
   test("the docs site sets code in OpenMono, self-hosted and pinned by SHA-256", () => {
@@ -312,6 +314,20 @@ describe("the repository style", () => {
     }
     expect(attribution).toContain("anomalyco/openmono")
     expect(read("docs/fonts/openmono/OFL.txt")).toContain("SIL Open Font License")
+  })
+
+  test("native staging and attach use the same exact-file directory and verify it", () => {
+    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
+    const stage = (jobs["native"]?.steps ?? []).find(step => step.run?.includes("attach-native.mjs"))
+    expect(stage?.env?.["GH_TOKEN"]).toBeDefined()
+    expect(stage?.run).toContain('--out "$RUNNER_TEMP/native-files/native"')
+    expect(stage?.run).toContain('cp manifest/native.json "$RUNNER_TEMP/native-files/native.json"')
+    expect(stage?.run).toContain('scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native"')
+    const attach = (jobs["attach"]?.steps ?? []).map(step => step.run ?? "").join("\n")
+    expect(attach).toContain('cp "$RUNNER_TEMP/native-files/native.json" manifest/native.json')
+    expect(attach).toContain('mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")')
+    expect(attach).toContain('gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/native-files/native.json" "${files[@]}"')
+    expect(attach).not.toContain("native-files/*")
   })
 
   test("every org reusable workflow is pinned to the reviewed commit", () => {

@@ -1,5 +1,6 @@
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import * as z from "zod"
+import { parse } from "../domain/common.js"
 import type { Provider } from "../provider/index.js"
 import { speechInputs } from "../provider/modules/speech/contracts.js"
 import { timeInputs } from "../provider/modules/time/contracts.js"
@@ -25,27 +26,22 @@ export function planTimerSet(_provider: Provider): MethodHandler {
     description: TEXTS.plan_timer_set,
     input: actionInput(timeInputs.timer_set),
     output: outputJson(timerSetPreview),
-    run: guard(async (input) => {
-      const name = String(input["name"])
-      const output = {
-        ...input,
-        tags: Array.isArray(input["tags"]) ? input["tags"] : [],
-        replace: input["replace"] === true,
-      }
-      return preview("timer_set", output, [output.replace ? `Replace timer ${name}` : `Create timer ${name}`])
+    run: guard(async (raw) => {
+      const input = parse(timeInputs.timer_set, raw, "INPUT_INVALID")
+      return preview("timer_set", { ...input }, [input.replace ? `Replace timer ${input.name}` : `Create timer ${input.name}`])
     }),
   }
 }
 
-/** `plan_timer_delete`: the timer a person is about to delete. It writes nothing. */
+/** `plan_timer_delete`: the timer a person is about to delete, by name. It writes nothing. */
 export function planTimerDelete(_provider: Provider): MethodHandler {
   return {
     description: TEXTS.plan_timer_delete,
     input: actionInput(timeInputs.timer_delete),
     output: outputJson(timerDeletePreview),
-    run: guard(async (input) => {
-      const name = String(input["name"])
-      return preview("timer_delete", { name }, [`Delete timer ${name}`])
+    run: guard(async (raw) => {
+      const input = parse(timeInputs.timer_delete, raw, "INPUT_INVALID")
+      return preview("timer_delete", { name: input.name }, [`Delete timer ${input.name}`])
     }),
   }
 }
@@ -56,11 +52,10 @@ export function planSpeechSynthesize(_provider: Provider): MethodHandler {
     description: TEXTS.plan_speech_synthesize,
     input: actionInput(speechInputs.synthesize),
     output: outputJson(speechSynthesizePreview),
-    run: guard(async (input) => {
-      const text = String(input["text"])
-      const voice = typeof input["voice"] === "string" ? input["voice"] : "Luna"
-      const path = typeof input["path"] === "string" ? input["path"] : undefined
-      return preview("speech_synthesize", { text, voice, ...(path === undefined ? {} : { path }) }, [path === undefined ? "Write a WAV file in the plugin's speech folder" : `Write ${path}`])
+    run: guard(async (raw) => {
+      const input = parse(speechInputs.synthesize, raw, "INPUT_INVALID")
+      const voice = input.voice ?? "Luna"
+      return preview("speech_synthesize", { text: input.text, voice, ...(input.path === undefined ? {} : { path: input.path }) }, [input.path === undefined ? "Write a WAV file in the plugin's speech folder" : `Write ${input.path}`])
     }),
   }
 }

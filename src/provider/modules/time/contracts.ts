@@ -8,7 +8,7 @@ const country = z.string().regex(/^[A-Z]{2}$/, "must be an ISO 3166-1 alpha-2 co
   .refine(code => COUNTRIES.includes(code), `has no holiday data. Supported: ${COUNTRIES.join(", ")}`)
 const holidayCountry = country.describe("ISO 3166-1 alpha-2 country code, for example GB or US. An unsupported code fails with the supported list.")
 const region = z.enum(GB_REGIONS).optional()
-  .describe("Only with country GB: England, Wales, Scotland or Northern Ireland. That nation's own holidays then count as well as the nationwide ones. For a UK user, always pass it; ask the nation if you don't know it.")
+  .describe("Only with country GB: England, Wales, Scotland or Northern Ireland. That nation's own holidays then count as well as the nationwide ones. For a UK user, always pass it; ask the nation if you do not know it.")
 const regionNeedsGB = (v: { country?: string; region?: string }, ctx: z.core.$RefinementCtx) => {
   if (v.region !== undefined && v.country !== "GB") ctx.addIssue({ code: "custom", path: ["region"], message: "is only for country GB, the one country whose holiday data has regions" })
 }

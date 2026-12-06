@@ -62,8 +62,8 @@ who wants those answers to be right without a web search or a second service.
 - **No accounts.** There is nothing to sign in to. The one optional credential is an Open-Meteo commercial key, held by
   OpenCode's `open-meteo` integration, and the free tier works without it for non-commercial use.
 - **A read never downloads.** With the programs or speech files missing, a read refuses `NATIVE_FILES_MISSING` or
-  `SPEECH_ASSETS_MISSING` and names the install method. `native_install` and `speech_install` are the only downloads, and
-  every file is pinned by size and SHA-256.
+  `SPEECH_ASSETS_MISSING` and names the planning read and install commit. `native_install` and `speech_install` are the
+  only downloads, and every file is pinned by size and SHA-256.
 - **Three access levels.** `all`, `ask-changes` and `read-only` decide what a change may do, and a later rule or a `deny`
   still wins.
 - **One manifest, three doors.** Every method is an agent tool, a Code Mode call and an RPC method, and five skills carry
@@ -79,8 +79,9 @@ opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0
 opencode
 ```
 
-Then ask the agent for `tools.utilities.native_install` once, which fetches the time and weather programs for this
-platform from the plugin's GitHub release, and for `tools.utilities.time_now` with `timezones: ["Europe/London"]`.
+Then ask the agent to preview `tools.utilities.plan_native_install` and commit `tools.utilities.native_install`, which
+fetches the time and weather programs for this platform from the plugin's GitHub release, and for
+`tools.utilities.time_now` with `timezones: ["Europe/London"]`.
 [Quick start](docs/getting-started/quickstart.md) adds weather, speech and a timer.
 
 ## Documentation

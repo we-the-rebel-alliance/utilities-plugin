@@ -78,7 +78,7 @@ describe("the release programs: platform, install and integrity", () => {
     const f = await setup(); server.add(f.nativeFiles)
     await rm(f.binary("time-keep")); await rm(f.binary("weather-signal"))
     const error = await f.runtime.invoke("time_calendar", { date: "2026-10-29" }, signal()).catch((e: any) => e)
-    expect(error).toMatchObject({ code: "NATIVE_FILES_MISSING", hint: "Call tools.utilities.native_install to download the time-keep program, then call this tool again." })
+    expect(error).toMatchObject({ code: "NATIVE_FILES_MISSING", hint: "Call tools.utilities.plan_native_install, then tools.utilities.native_install with its planId, to download the time-keep program." })
     expect(await f.recorded()).toEqual([])
     const installed = await f.runtime.installNatives()
     expect(installed.downloaded.map(e => e.name)).toEqual(["time-keep", "weather-signal"])
@@ -232,7 +232,7 @@ describe("timers", () => {
     const results = await Promise.allSettled([f.runtime.invoke("timer_set", input, signal()), second.invoke("timer_set", input, signal())])
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1)
     const rejected = (results.find(r => r.status === "rejected") as PromiseRejectedResult).reason
-    expect(rejected).toMatchObject({ code: "TIMER_EXISTS", message: "A timer named 'duplicate' already exists in this project.", hint: "Ask the user whether to overwrite it, then call utilities_timer_set with replace: true, or choose another name." })
+    expect(rejected).toMatchObject({ code: "TIMER_EXISTS", message: "A timer named 'duplicate' already exists in this project.", hint: "Ask the user whether to overwrite it, then call utilities_plan_timer_set with replace: true and commit with utilities_timer_set, or choose another name." })
     expect(await second.invoke("timer_list", {}, signal())).toMatchObject({ count: 1 })
     await second.invoke("timer_set", { ...input, replace: true }, signal())
     expect((await f.recorded()).filter(c => c.argv.includes("set"))).toHaveLength(2)

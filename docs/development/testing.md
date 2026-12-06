@@ -15,7 +15,7 @@ npm run check
 | `native:ensure:optional` | The time and weather programs are built for this platform, or the check says `NATIVE_FILES_MISSING` and continues. |
 | `lint` | Biome 2.6.9 checks the repository, with the scoped rules in `biome.json`. |
 | `typecheck` | `tsc --noEmit` over `src/` and the tests. |
-| `check:brand` | `scripts/brand-guard.mjs`: no product brand in the runtime code, and no allowlist entry the tree no longer writes. |
+| `check:brand` | `scripts/brand-guard.mjs`: no product brand in the runtime code or paths, and no allowlist entry the tree no longer writes. `test/unit/brand-guard.test.ts` runs the guard's self-test. |
 | `bundle` | `dist/index.js` is built from `src/index.ts` with esbuild, one self-contained ESM file. |
 | `unit` | Vitest over `test/unit/`: the provider runtime, backends and caches, the options and schemas, the session stopgaps, the speech manifest, the status answer, the glibc floors and the skills. |
 | `pack` | The tarball `npm pack` builds installs with scripts disabled, and its server entry loads. |
