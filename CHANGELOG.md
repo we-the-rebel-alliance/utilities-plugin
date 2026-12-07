@@ -2,7 +2,7 @@
 
 ## 0.0.0 (2026-12-07)
 
-The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.
+The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.4.0.
 
 - The release workflow calls the organisation's reusable plugin release, with bare-filename `SHA256SUMS` and no npm
   publish. The native programs are staged before the Release exists and attached by exact name afterwards.
@@ -14,6 +14,11 @@ The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.
 - No product brand appears in the repository text, and a brand guard with a self-test runs in CI.
 - The handler table and error hints name the planning read before the commit, and the changed text uses no
   contractions.
+- The contract pin moves to `plugin-contract` v0.4.0, commit `842ab9885458dc39c6264066802e19542062bbd2`, over
+  `git+https`: `package.json` names the tag, `package-lock.json` names the tag and the commit, `NOTICE` names the version,
+  and `README.md` and `docs/reference/contract.md` name the tag and the commit. `docs/development/testing.md` keeps the
+  tag and links to the contract page. `test/unit/contract-pin.test.ts` holds the tag, the `git+https` lockfile and the
+  `NOTICE` heading.
 
 ## 0.0.8 (2026-12-02)
 

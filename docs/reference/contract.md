@@ -50,7 +50,7 @@ release artefact.
 
 | What | Pin |
 |---|---|
-| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.1.1 | the tag `#v0.1.1` over `git+https` in `package.json`, and commit `a6d5e94509995a05c24724564a5beebfc176fad0` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
+| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.4.0 | the tag `#v0.4.0` over `git+https` in `package.json`, and commit `842ab9885458dc39c6264066802e19542062bbd2` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
 | OpenCode's plugin API and SDK 2.4.1 | the exact version and `sha512` integrity in `package-lock.json`; the runtime host range is `>=2.4.1 <2.5.0`, tested on 2.4.1 |
 | [time-keep](https://github.com/joe-broadhead/time-keep) | commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` in `native/sources.json`; `native.yml` builds it, and each released program is pinned by SHA-256 in `native.json` |
 | [weather-signal](https://github.com/joe-broadhead/weather-signal) | commit `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5` in `native/sources.json`; `native.yml` builds it, and each released program is pinned by SHA-256 in `native.json` |
