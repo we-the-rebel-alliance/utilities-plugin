@@ -27835,7 +27835,8 @@ function planSpeechSynthesize(_provider) {
     run: guard(async (raw) => {
       const input = parse4(speechInputs.synthesize, raw, "INPUT_INVALID");
       const voice = input.voice ?? "Luna";
-      return preview("speech_synthesize", { text: input.text, voice, ...input.path === void 0 ? {} : { path: input.path } }, [input.path === void 0 ? "Write a WAV file in the plugin's speech folder" : `Write ${input.path}`]);
+      const target = input.path === void 0 ? "a WAV file in the plugin's speech folder" : input.path.length > 460 ? `a ${input.path.length}-character path` : input.path;
+      return preview("speech_synthesize", { text: input.text, voice, ...input.path === void 0 ? {} : { path: input.path } }, [`Write ${target}`]);
     })
   };
 }

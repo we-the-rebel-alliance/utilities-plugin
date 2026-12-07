@@ -13,5 +13,5 @@ export function brandFindings(
   allowed: ReadonlyMap<string, ReadonlySet<string>>,
   read?: (file: string) => string,
 ): BrandFinding[]
-export function removalProblems(document: { removeIn?: Record<string, string> }, current: string): string[]
+export function removalProblems(document: { removeIn?: Record<string, string>; allowed?: Record<string, Record<string, readonly string[]>> }, current: string): string[]
 export function selfTest(): void

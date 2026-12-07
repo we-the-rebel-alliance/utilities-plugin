@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 import * as z from "zod"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
+import { PLAN_OUTPUT } from "@we-the-rebel-alliance/plugin-contract/register"
 import { ACTIONS } from "../../src/handlers/action-schemas.js"
 import { createHandlers } from "../../src/handlers/index.js"
 import { actionInput, outputJson } from "../../src/handlers/schema.js"
@@ -113,6 +114,7 @@ describe("declared actions", () => {
     const calls: string[] = []
     const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.1", access: "all" })
     const emitted: string[] = []
+    const planParser = z.fromJSONSchema(PLAN_OUTPUT as never)
     for (const action of ACTIONS) {
       const plan = await handlers[action.preview]!.run(
         action.id === "utilities.timer.set" ? { name: "review", deadline: "2027-01-01T00:00:00Z" }
@@ -122,6 +124,7 @@ describe("declared actions", () => {
         call(emitted),
       ) as { method: string; output: unknown; trust: string }
       expect(plan, action.id).toMatchObject({ method: action.commit, trust: "untrusted" })
+      expect(planParser.safeParse({ planId: "plan", ...plan }).success, action.id).toBe(true)
       expect(z.fromJSONSchema(declaredOutput(action.id) as never).safeParse(plan.output).success, action.id).toBe(true)
     }
     expect(calls).toEqual([])
@@ -139,6 +142,15 @@ describe("declared actions", () => {
     const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
     const answer = await handlers["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"] }, call()) as { output: Record<string, unknown> }
     expect(answer.output).toEqual({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"], replace: false })
+  })
+
+  test("a long but valid speech path stays within the plan's 500-character change limit", async () => {
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const path = `${"a".repeat(590)}.wav`
+    const plan = await handlers["plan_speech_synthesize"]!.run({ text: "hello", path }, call()) as { output: { path?: string }; changes: string[] }
+    expect(plan.output.path).toBe(path)
+    expect(plan.changes[0]!.length).toBeLessThanOrEqual(500)
+    expect(z.fromJSONSchema(PLAN_OUTPUT as never).safeParse({ planId: "plan", ...plan }).success).toBe(true)
   })
 
   test("a plan refuses input its provider schema refuses, before a plan can be minted", async () => {

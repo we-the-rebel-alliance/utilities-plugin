@@ -15,7 +15,7 @@ GitHub's hosted runners, because the org's fleet has no macOS host.
 | `ci` | The one required check. It needs `plugin`, `native` and `brand`, runs however they ended (`if: always()`), and fails unless each result is `success`. |
 
 A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`: the check the
-organisation's ruleset requires is named exactly `ci`, and that is the third job.
+organisation's ruleset requires is named exactly `ci`, and that is the fourth job.
 
 ## `native.yml`
 

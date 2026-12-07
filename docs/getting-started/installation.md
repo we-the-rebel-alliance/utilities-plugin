@@ -24,7 +24,7 @@ committed `dist/index.js` is the whole plugin.
 The time, date, holiday and timer methods need the `time-keep` program, and the weather methods need `weather-signal`.
 Both are attached to the plugin's GitHub release and downloaded by `native_install`, which checks each file against the
 size and SHA-256 that `manifest/native.json` pins and caches it for this release. Nothing downloads until it runs, and a
-read with the files missing refuses `NATIVE_FILES_MISSING` and names this method.
+read with the files missing refuses `NATIVE_FILES_MISSING` and names the planning read and the commit.
 
 Ask the agent to preview the download with `tools.utilities.plan_native_install`, then commit it with
 `tools.utilities.native_install`. Then ask for `tools.utilities.diagnose`: it names each module, whether its program is
@@ -34,7 +34,7 @@ cached, the weather tier and the speech files, with one next step.
 
 Speech needs a local engine and models, which the release does not carry. `speech_install` downloads them from the
 plugin's release and checks every file against `manifest/speech-assets.json`; a speech call with the files missing
-refuses `SPEECH_ASSETS_MISSING` and names that method.
+refuses `SPEECH_ASSETS_MISSING` and names the planning read and the commit.
 
 Ask the agent to preview it with `tools.utilities.plan_speech_install`, then commit it with
 `tools.utilities.speech_install`. An offline machine can pre-seed the files instead: point the `speech.assetsDir` option

@@ -55,7 +55,8 @@ export function planSpeechSynthesize(_provider: Provider): MethodHandler {
     run: guard(async (raw) => {
       const input = parse(speechInputs.synthesize, raw, "INPUT_INVALID")
       const voice = input.voice ?? "Luna"
-      return preview("speech_synthesize", { text: input.text, voice, ...(input.path === undefined ? {} : { path: input.path }) }, [input.path === undefined ? "Write a WAV file in the plugin's speech folder" : `Write ${input.path}`])
+      const target = input.path === undefined ? "a WAV file in the plugin's speech folder" : input.path.length > 460 ? `a ${input.path.length}-character path` : input.path
+      return preview("speech_synthesize", { text: input.text, voice, ...(input.path === undefined ? {} : { path: input.path }) }, [`Write ${target}`])
     }),
   }
 }
