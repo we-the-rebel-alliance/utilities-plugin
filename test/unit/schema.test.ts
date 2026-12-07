@@ -19,17 +19,29 @@ const handler = createHandlers({ provider: {} as Provider, manifest, version, ho
 const INPUTS = { time: timeInputs, weather: weatherInputs, speech: speechInputs } as const
 const OUTPUTS = { time: timeOutputs, weather: weatherOutputs, speech: speechOutputs } as const
 
+/** The commit's answer: the result and the contract's trust mark. */
+const commitOutput = <T extends z.ZodType>(output: T) => z.strictObject({ output, trust: z.literal("untrusted") })
+
 /** Every method backed by a zod schema, with the schema its handler publishes. `status` is contract-owned JSON. */
 const ZOD: Record<string, { input?: z.ZodType; output?: z.ZodType }> = {}
 for (const [method, { module, operation }] of Object.entries(TOOLS)) {
+  if (["timer_set", "timer_delete", "speech_synthesize"].includes(method)) continue
   const inputs = INPUTS[module] as Record<string, z.ZodType>, outputs = OUTPUTS[module] as Record<string, z.ZodType>
   ZOD[method] = { input: inputs[operation], output: outputs[operation] }
 }
 ZOD.sessions = { input: sessionsInput, output: sessionsOutput }
 ZOD.sessions_grep = { input: grepInput, output: grepOutput }
 ZOD.diagnose = { output: DiagnoseSchema }
-ZOD.native_install = { output: InstallOutputSchema }
-ZOD.speech_install = { output: InstallOutputSchema }
+// A commit takes only the planId, and answers the result its preview showed: the plan handlers carry the canonical
+// input and preview schemas for the same write.
+ZOD.timer_set = { output: commitOutput(timeOutputs.timer_set) }
+ZOD.timer_delete = { output: commitOutput(timeOutputs.timer_delete) }
+ZOD.speech_synthesize = { output: commitOutput(speechOutputs.synthesize) }
+ZOD.native_install = { output: commitOutput(InstallOutputSchema) }
+ZOD.speech_install = { output: commitOutput(InstallOutputSchema) }
+ZOD.plan_timer_set = { input: timeInputs.timer_set }
+ZOD.plan_timer_delete = { input: timeInputs.timer_delete }
+ZOD.plan_speech_synthesize = { input: speechInputs.synthesize }
 
 /** Every property name in a JSON Schema, in `properties` maps and every branch (anyOf/oneOf/allOf, items, $defs). */
 function propertyNames(value: unknown, into = new Set<string>()): Set<string> {

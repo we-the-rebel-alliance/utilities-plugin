@@ -37,10 +37,11 @@ try {
   const commands = await host.command.list({ location: { directory } })
   const integrations = await host.integration.list({ location: { directory } })
   const answer = await host.rpc.call({ rpcID: "utilities", method: "status", input: { sessionID: session.id, input: {} }, location: { directory } })
-  // A non-read call over RPC with no grant: the door refuses it, and the refusal is one event in the log.
+  // A non-read call over RPC with no plan: the door refuses it, and the refusal is one event in the log. A commit
+  // takes only { planId }, and a planId no preview answered is refused.
   let refusal = "none"
   try {
-    await host.rpc.call({ rpcID: "utilities", method: "timer_set", input: { sessionID: session.id, input: { name: timer, deadline: "2027-01-01T00:00:00Z" } }, location: { directory } })
+    await host.rpc.call({ rpcID: "utilities", method: "timer_set", input: { sessionID: session.id, input: { planId: "no-plan" } }, location: { directory } })
     refusal = "ran"
   } catch (cause) {
     refusal = cause?.data?.code ?? cause?.type ?? "UNAVAILABLE"

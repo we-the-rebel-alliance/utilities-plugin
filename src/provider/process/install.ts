@@ -183,23 +183,23 @@ async function fetchNativeManifest(tag: string, fetchImpl: FetchLike | undefined
   try {
     response = await (fetchImpl ?? fetch)(url, { redirect: "follow", signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS) })
   } catch (error) {
-    return manifestFetchFailed(tag, `could not be downloaded (${(error as Error).message})`, "Check the network or proxy, then call tools.utilities.native_install to fetch the programs.")
+    return manifestFetchFailed(tag, `could not be downloaded (${(error as Error).message})`, "Check the network or proxy, then call tools.utilities.plan_native_install and tools.utilities.native_install to fetch the programs.")
   }
   if (response.status === 404) {
     throw new NativeError(
       "NATIVE_MANIFEST_MISSING",
       `the ${tag} release has no native.json`,
-      "Call tools.utilities.native_install after the release publishes native.json, or install the plugin from a release that has one.",
+      "Call tools.utilities.plan_native_install and tools.utilities.native_install after the release publishes native.json, or install the plugin from a release that has one.",
     )
   }
   if (!response.ok) {
-    return manifestFetchFailed(tag, `answered HTTP ${response.status}`, "Check the network or proxy, then call tools.utilities.native_install to fetch the programs.")
+    return manifestFetchFailed(tag, `answered HTTP ${response.status}`, "Check the network or proxy, then call tools.utilities.plan_native_install and tools.utilities.native_install to fetch the programs.")
   }
   let bytes: Buffer
   try {
     bytes = Buffer.from(await response.arrayBuffer())
   } catch (error) {
-    return manifestFetchFailed(tag, `could not be read (${(error as Error).message})`, "Check the network or proxy, then call tools.utilities.native_install to fetch the programs.")
+    return manifestFetchFailed(tag, `could not be read (${(error as Error).message})`, "Check the network or proxy, then call tools.utilities.plan_native_install and tools.utilities.native_install to fetch the programs.")
   }
   if (bytes.byteLength > MANIFEST_LIMIT) invalid("is too large")
   let raw: unknown

@@ -6,12 +6,15 @@
 |---|---|---|
 | Entry | `src/index.ts` | `assertHost`, load the options, create the provider, one `register` call, register the skills, dispose everything |
 | Skills | `src/skills.ts` | reads every `skills/<name>/SKILL.md`, parses the front matter as YAML, checks it, and registers each skill through `ctx.skill.transform` |
-| Handlers | `src/handlers/` | one file per method: its description, its input and output schemas, and its work |
+| Handlers | `src/handlers/` | a handler per method: its description, its input and output schemas, and its work; `plan.ts` and `commit.ts` hold the five declared actions' pairs |
 | Provider | `src/provider/` | the only code that runs a program, calls Open-Meteo, reads OpenCode's database or downloads a release file |
 | Domain | `src/domain/` | shared types, the error table and options validation |
 
 `src/handlers/` never touches tools, RPC, permissions or the bus directly: `register` wires every door, and a handler
-reads `call.bus` only to emit `changed`. Every provider endpoint is named in `src/provider/` and only there: the
+reads `call.bus` only to emit `changed`. A write is a declared action: its planning read (`plan_*`) previews exactly what
+the commit will write and answers `{ method, output, changes, trust }`, `register` mints the planId, and the commit
+(`timer_set`, `timer_delete`, `speech_synthesize`, `native_install` or `speech_install`) reads the stored plan as
+`call.plan` and writes only that. Every provider endpoint is named in `src/provider/` and only there: the
 Open-Meteo hosts are in `provider/modules/weather/argv.ts` and the release URL in `provider/process/install.ts`. The
 program names (`time-keep`, `weather-signal`, `utilities-speech`) also sit in the native distribution table in
 `src/domain/contract.ts`, because the native build scripts read that table too.

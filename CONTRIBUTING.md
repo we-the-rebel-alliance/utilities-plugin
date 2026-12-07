@@ -29,8 +29,9 @@ npm run check
 ```
 
 It runs `native:ensure:optional` (the strict `native:ensure` when the toolchain is there), Biome's lint, the typecheck,
-the build, the unit tests, the pack test, `plugin-kit record --check` (the redacted conformance fixture is current) and
-`plugin-kit check` (T0, T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns and the no-bundled-kit check).
+the brand guard, the build, the unit tests, the pack test, `plugin-kit record --check` (the redacted conformance fixture
+is current) and `plugin-kit check` (T0, T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns and the
+no-bundled-kit check).
 Host and pack tests read and write an isolated home, but run one repository's check at a time.
 
 Smaller loops:
@@ -62,14 +63,14 @@ same parser and caches it under `<cacheRoot>/native/<tag>/native.json`. A 404, a
 clean `NATIVE_FILES_MISSING`/`CONTRACT_MISMATCH` refusal with the install next step.
 
 The `native` workflow runs on every push to master (and manually), so the tagged commit has a native run. The release
-workflow's `native` job, after the reusable release has created the Release, finds that successful run, downloads its
-`native-manifest` artifact, checks it names this tag, repository and commit, and uploads it as `native.json` with the
-native programs from that run's artifacts, verified against the SHA-256 pins in `manifest/native.json`. A tag whose
-commit has no successful native run attaches only the tarball, `release/conformance.json` and `release/SHA256SUMS`.
+workflow's `native` job stages the files before any Release exists: it finds that successful run, downloads its
+`native-manifest` artifact, checks it names this tag, repository and commit, and verifies every native program against
+the SHA-256 pins in `manifest/native.json`. The reusable `release` job creates the Release, and `attach` uploads
+`native.json` plus every native file by its exact manifest name, never a directory, `release/*` or a `find` listing. A
+tag whose commit has no successful native run publishes only the tarball, `release/conformance.json` and
+`release/SHA256SUMS`.
 
 Speech files are not attached by the release workflow. The release owner's bot carries the pinned `utilities-speech`
 engines and model files across a re-cut, verified against `manifest/speech-assets.json`; the native run still builds and
 attests them for its own checks, but the release job ignores those artifacts. `scripts/release-assets.mjs` names only the
-native and manifest files. The reusable release creates the Release with `release/*.tgz`, `release/conformance.json` and
-`release/SHA256SUMS`; the native job then uploads `release/native.json` plus every native file by its exact manifest
-name, never a directory, `release/*` or a `find` listing. `SHA256SUMS` covers the tarball and the report.
+native and manifest files. `SHA256SUMS` covers the tarball and the report.

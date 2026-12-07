@@ -36,21 +36,23 @@ as `GB`, needs its `region` so the count skips the right days.
 ## A timer
 
 ```js
-await tools.utilities.timer_set({
+const preview = await tools.utilities.plan_timer_set({
   name: "review the release",
   deadline: "2026-12-01T09:00:00Z",
   tags: ["release"],
 })
+await tools.utilities.timer_set({ planId: preview.planId })
 ```
 
-A timer belongs to the current project and never alerts on its own. An OpenCode automation calls `timer_check` on a
-cadence and does the notifying:
+The preview names the timer that will be written and writes nothing. A timer belongs to the current project and never
+alerts on its own. An OpenCode automation calls `timer_check` on a cadence and does the notifying:
 
 ```js
 await tools.utilities.timer_check({ limit: 20 })
 ```
 
-`timer_get`, `timer_list` and `timer_delete` read and remove one. [Automations](../automations.md) has the whole recipe.
+`timer_get` and `timer_list` read one or many; `plan_timer_delete` previews a removal and `timer_delete` commits it.
+[Automations](../automations.md) has the whole recipe.
 
 ## Weather
 
@@ -67,12 +69,13 @@ tier is for non-commercial use only.
 
 ```js
 await tools.utilities.speech_transcribe({ path: "notes.wav" })
-await tools.utilities.speech_synthesize({ text: "The build is green.", voice: "Luna", path: "build.wav" })
+const preview = await tools.utilities.plan_speech_synthesize({ text: "The build is green.", voice: "Luna", path: "build.wav" })
+await tools.utilities.speech_synthesize({ planId: preview.planId })
 ```
 
 Transcription takes a 16-bit PCM WAV of up to 20 MiB and ten minutes and answers `text`, `language`, `duration_secs` and
-timed segments. Synthesis writes a WAV in one of eight voices, Luna by default. Both run on this machine, with the engine
-and models that `speech_install` put there.
+timed segments. The preview names the text, voice and file, and the commit writes the WAV in one of eight voices, Luna by
+default. Both run on this machine, with the engine and models that `speech_install` put there.
 
 ## Past sessions
 
@@ -88,7 +91,7 @@ outputs and file touches, read-only. Both are stopgaps: to find or read a sessio
 
 Reads always run. A change runs under `all`, asks under `ask-changes`, and is off under `read-only`; a later rule may
 narrow that, and a `deny` is final. `timer_set`, `timer_delete`, `speech_synthesize`, `native_install` and `speech_install`
-are the changes.
+are the changes; their `plan_*` previews are reads, so they run under every level and write nothing.
 
 | `access` | Reads | `timer_set`, `timer_delete`, `speech_synthesize` | `native_install`, `speech_install` |
 |---|---|---|---|

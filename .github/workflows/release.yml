@@ -4,10 +4,11 @@ name: Release
 # release workflow: the tarball `npm pack` builds, `conformance.json`, and bare-filename `SHA256SUMS`, from the committed
 # `dist/` as it is. Nothing is published to npm; the Release is the publication.
 #
-# The reusable release carries the package files only. This plugin also ships the native programs its `native_install`
-# method downloads, so `native` attaches those after the Release exists: the manifest from the successful `native.yml`
-# run on the tagged commit, and every program it pins, each checked against the manifest and attested by that run.
-# Speech files are not attached: the release owner's bot carries them across a re-cut.
+# The reusable release has no input for extra assets. This plugin also ships the native programs its `native_install`
+# method downloads, so `native` stages them before any Release exists, from the successful `native.yml` run on the
+# tagged commit, and checks every program against the manifest that run attested. `release` creates the GitHub Release
+# through the reusable workflow, and `attach` adds exactly the staged files to it. Speech files are not staged: the
+# release owner's bot carries them across a re-cut.
 #
 # Only the owner decides a release; an agent never pushes a tag on its own.
 
@@ -24,22 +25,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: release
-    permissions:
-      contents: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
-    with:
-      runner: boxd-public
-
   native:
-    name: attach the native files
-    needs: release
+    name: stage the native files
     runs-on: boxd-public
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
       actions: read
+    outputs:
+      present: ${{ steps.native.outputs.present }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,17 +64,75 @@ jobs:
       # The native programs `manifest/native.json` pins, verified against it and attested by the native run. Speech is
       # not staged here: the release owner's bot carries the pinned speech bytes across a re-cut. A tag whose commit has
       # no native run has nothing to attach; `native_install` then reports the file missing with the install step.
-      - name: Attach the pinned native files to the Release
+      - name: Stage the pinned native files
         if: steps.native.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          node scripts/attach-native.mjs --out release/native
-          cp manifest/native.json release/native.json
-          # Written to a file first, so a failed name check stops the upload instead of sending a partial list.
-          node scripts/release-assets.mjs release/native > "$RUNNER_TEMP/native-files.txt"
-          mapfile -t files < "$RUNNER_TEMP/native-files.txt"
-          gh release upload "$TAG" release/native.json "${files[@]}" --repo "$REPO"
+          mkdir -p "$RUNNER_TEMP/native-files/native"
+          node scripts/attach-native.mjs --out "$RUNNER_TEMP/native-files/native"
+          cp manifest/native.json "$RUNNER_TEMP/native-files/native.json"
+          # Checked here, so a missing or unnamed file stops the staging before the artifact is uploaded.
+          node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native" > "$RUNNER_TEMP/native-files/assets.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.native.outputs.present == 'true'
+        with:
+          name: native-files
+          path: ${{ runner.temp }}/native-files
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: native
+    permissions:
+      contents: write
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public
+
+  verify:
+    name: verify the sums
+    needs: release
+    runs-on: boxd-public
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Download the published package files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --pattern '*.tgz' --pattern conformance.json --dir "$RUNNER_TEMP/release"
+      - name: Check the files against SHA256SUMS
+        working-directory: ${{ runner.temp }}/release
+        run: sha256sum -c SHA256SUMS
+
+  attach:
+    name: attach the native files
+    needs: [release, native]
+    if: needs.native.outputs.present == 'true'
+    runs-on: boxd-public
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-files
+          path: ${{ runner.temp }}/native-files
+      - name: Upload the native files to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/native-files/native.json" manifest/native.json
+          # The exact staged files the manifest names, never a directory glob.
+          mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/native-files/native.json" "${files[@]}" --repo "$GITHUB_REPOSITORY"

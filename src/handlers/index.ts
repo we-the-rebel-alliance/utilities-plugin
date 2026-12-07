@@ -1,11 +1,11 @@
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { Provider } from "../provider/index.js"
+import { nativeInstall, speechInstall, speechSynthesize, timerDelete, timerSet } from "./commit.js"
 import { diagnose } from "./diagnose.js"
-import { nativeInstall } from "./native_install.js"
+import { planNativeInstall, planSpeechInstall, planSpeechSynthesize, planTimerDelete, planTimerSet } from "./plan.js"
 import { sessions } from "./sessions.js"
 import { sessionsGrep } from "./sessions_grep.js"
-import { speechInstall } from "./speech_install.js"
 import { status } from "./status.js"
 import { timeAdd } from "./time_add.js"
 import { timeBetween } from "./time_between.js"
@@ -18,17 +18,14 @@ import { timeNow } from "./time_now.js"
 import { timeZoneInfo } from "./time_zone_info.js"
 import { timeZones } from "./time_zones.js"
 import { timerCheck } from "./timer_check.js"
-import { timerDelete } from "./timer_delete.js"
 import { timerGet } from "./timer_get.js"
 import { timerList } from "./timer_list.js"
-import { timerSet } from "./timer_set.js"
 import { weatherCurrent } from "./weather_current.js"
 import { weatherDaily } from "./weather_daily.js"
 import { weatherDemandSignal } from "./weather_demand_signal.js"
 import { weatherGeocode } from "./weather_geocode.js"
 import { weatherHourly } from "./weather_hourly.js"
 import { weatherSummary } from "./weather_summary.js"
-import { speechSynthesize } from "./speech_synthesize.js"
 import { speechTranscribe } from "./speech_transcribe.js"
 
 export interface HandlerDeps {
@@ -64,11 +61,14 @@ export function createHandlers(deps: HandlerDeps): HandlerTable {
     time_holidays: timeHolidays(provider),
     time_business_days: timeBusinessDays(provider),
     timer_set: timerSet(provider),
+    plan_timer_set: planTimerSet(provider),
     timer_get: timerGet(provider),
     timer_list: timerList(provider),
     timer_check: timerCheck(provider),
     timer_delete: timerDelete(provider),
+    plan_timer_delete: planTimerDelete(provider),
     native_install: nativeInstall(provider),
+    plan_native_install: planNativeInstall(provider),
     weather_geocode: weatherGeocode(provider),
     weather_current: weatherCurrent(provider),
     weather_daily: weatherDaily(provider),
@@ -77,6 +77,8 @@ export function createHandlers(deps: HandlerDeps): HandlerTable {
     weather_summary: weatherSummary(provider),
     speech_transcribe: speechTranscribe(provider),
     speech_synthesize: speechSynthesize(provider),
+    plan_speech_synthesize: planSpeechSynthesize(provider),
     speech_install: speechInstall(provider),
+    plan_speech_install: planSpeechInstall(provider),
   }
 }

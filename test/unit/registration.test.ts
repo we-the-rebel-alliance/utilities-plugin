@@ -12,7 +12,7 @@ const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.4
 describe("the manifest and the handler table", () => {
   test("declare the same methods, and nothing else", () => {
     expect(Object.keys(handlers).sort()).toEqual(Object.keys(manifest.methods).sort())
-    expect(Object.keys(manifest.methods)).toHaveLength(29)
+    expect(Object.keys(manifest.methods)).toHaveLength(34)
   })
   test("every method is accounts: none, and no handler input declares an account", () => {
     for (const [name, item] of Object.entries(manifest.methods)) {
@@ -54,10 +54,10 @@ describe("the manifest and the handler table", () => {
       expect(patterns(handler.output), name).toBe(0)
     }
   })
-  test("the manifest declares no accounts, sources or actions, and only changed", () => {
+  test("the manifest declares no accounts and no sources, five actions, and only changed", () => {
     expect(manifest.accounts).toBeUndefined()
     expect(manifest.sources).toEqual([])
-    expect(manifest.actions).toEqual([])
+    expect(manifest.actions).toHaveLength(5)
     expect(Object.keys(manifest.events)).toEqual(["changed"])
   })
 })

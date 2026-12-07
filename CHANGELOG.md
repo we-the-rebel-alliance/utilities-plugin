@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.0 (2026-12-07)
+
+The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.
+
+- The release workflow calls the organisation's reusable plugin release, with bare-filename `SHA256SUMS` and no npm
+  publish. The native programs are staged before the Release exists and attached by exact name afterwards.
+- Every write is a declared action with a planning read and a commit: `plan_timer_set` and `timer_set`,
+  `plan_timer_delete` and `timer_delete`, `plan_speech_synthesize` and `speech_synthesize`, `plan_native_install` and
+  `native_install`, `plan_speech_install` and `speech_install`. Every action input property has a title.
+- The manifest declares 34 methods, no sources and five actions.
+- The docs site sets code in self-hosted OpenMono, with the four faces, the licence and its SHA-256 attribution.
+- No product brand appears in the repository text, and a brand guard with a self-test runs in CI.
+- The handler table and error hints name the planning read before the commit, and the changed text uses no
+  contractions.
+
 ## 0.0.8 (2026-12-02)
 
 No method, option or behaviour changes.
@@ -43,7 +58,7 @@ No method, option or behaviour changes.
 
 - `README.md`: states the repository's contract and the standard sections, and pins `v0.0.1` in the install line.
 
-## 0.0.0 (2026-11-25)
+## 0.0.0 (2026-11-25, first 0.0.0)
 
 - Utilities for an OpenCode agent, on plugin-contract v0: 29 methods with no accounts, no sources and no actions.
 - Exact times and time zones, dates, holidays, working days and project timers through the local `time-keep` program.

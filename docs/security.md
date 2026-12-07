@@ -5,7 +5,7 @@
 | Destination | What | When |
 |---|---|---|
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`, and their `customer-` hosts with a key) | the place or query the call asks about, over HTTPS | a `weather_*` call |
-| This repository's GitHub release (`github.com`) | nothing; a download, not an upload | `native_install`, `speech_install` |
+| This repository's GitHub release (`github.com`) | nothing; a download, not an upload | `native_install`, `speech_install`, after their planning read |
 | The model provider | tool descriptions and every tool answer the agent reads, including transcripts, weather and timer text | as OpenCode sends them |
 
 Nothing else leaves the machine. Transcription and synthesis run locally. The plugin has no telemetry and does not read
@@ -27,7 +27,8 @@ a regular file, executable, and the pinned bytes. A symbolic link inside the plu
 
 A read never downloads. With the programs or speech files missing, the read refuses `NATIVE_FILES_MISSING` or
 `SPEECH_ASSETS_MISSING` and names `native_install` or `speech_install`, so `read-only` stays read-only and a download is
-always a person's decision under `ask-changes`.
+always a person's decision under `ask-changes`. The planning reads (`plan_native_install`, `plan_speech_install`) list
+what would be fetched and write nothing.
 
 ## Files
 

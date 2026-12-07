@@ -13,10 +13,10 @@
 ## Install
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0
 ```
 
-`v0.0.8` is the latest release. Restart OpenCode so the plugin's setup runs. Nothing is built at install time: the
+`v0.0.0` is the latest release. Restart OpenCode so the plugin's setup runs. Nothing is built at install time: the
 committed `dist/index.js` is the whole plugin.
 
 ## Install the programs
@@ -24,20 +24,21 @@ committed `dist/index.js` is the whole plugin.
 The time, date, holiday and timer methods need the `time-keep` program, and the weather methods need `weather-signal`.
 Both are attached to the plugin's GitHub release and downloaded by `native_install`, which checks each file against the
 size and SHA-256 that `manifest/native.json` pins and caches it for this release. Nothing downloads until it runs, and a
-read with the files missing refuses `NATIVE_FILES_MISSING` and names this method.
+read with the files missing refuses `NATIVE_FILES_MISSING` and names the planning read and the commit.
 
-Ask the agent to run `tools.utilities.native_install`. Then ask for `tools.utilities.diagnose`: it names each module,
-whether its program is cached, the weather tier and the speech files, with one next step.
+Ask the agent to preview the download with `tools.utilities.plan_native_install`, then commit it with
+`tools.utilities.native_install`. Then ask for `tools.utilities.diagnose`: it names each module, whether its program is
+cached, the weather tier and the speech files, with one next step.
 
 ## Install the speech files
 
 Speech needs a local engine and models, which the release does not carry. `speech_install` downloads them from the
 plugin's release and checks every file against `manifest/speech-assets.json`; a speech call with the files missing
-refuses `SPEECH_ASSETS_MISSING` and names that method.
+refuses `SPEECH_ASSETS_MISSING` and names the planning read and the commit.
 
-Ask the agent to run `tools.utilities.speech_install`. An offline machine can pre-seed the files instead: point the
-`speech.assetsDir` option at copies already on disk, and the same hashes are checked with no download. See
-[configuration](../configuration.md).
+Ask the agent to preview it with `tools.utilities.plan_speech_install`, then commit it with
+`tools.utilities.speech_install`. An offline machine can pre-seed the files instead: point the `speech.assetsDir` option
+at copies already on disk, and the same hashes are checked with no download. See [configuration](../configuration.md).
 
 ## The weather key
 
@@ -65,7 +66,7 @@ weather tier, the speech files and the due timers.
 
 ## Uninstall
 
-1. Run `opencode plugin remove github:we-the-rebel-alliance/utilities-plugin#v0.0.8`, or remove the entry from
+1. Run `opencode plugin remove github:we-the-rebel-alliance/utilities-plugin#v0.0.0`, or remove the entry from
    `opencode.json`, and restart OpenCode.
 2. The plugin keeps no data of its own beyond what it caches: the verified programs and speech files under
    `$XDG_CACHE_HOME/utilities`, and the project's timers and default WAVs under `$XDG_DATA_HOME/utilities`. Delete those

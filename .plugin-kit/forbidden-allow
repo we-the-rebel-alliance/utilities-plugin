@@ -1,5 +1,1 @@
-# The kit's one denylist, narrowed only where this repository must name the thing it is about.
-
-# The repository-style test holds the standard's legacy-word list, so the words in that list are what it refuses. One
-# suppression, for that file only.
-test/unit/repository-style.test.ts:app-name the style's legacy-word list, which the repository-style test compares the prose with
+# The kit's one denylist. This repository names no app, so it holds no allowance.

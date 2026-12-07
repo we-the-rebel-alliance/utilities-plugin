@@ -45,10 +45,11 @@ beforeAll(async () => {
 afterAll(async () => { await runtime?.close(); if (root) await rm(root, { recursive: true, force: true }) })
 const call = (tool: Parameters<Runtime["invoke"]>[0], input: object) => runtime.invoke(tool, input, signal())
 
-/** A MethodCall for a handler's run: no accounts, and a bus that accepts the write event. */
-const handlerCall = () => ({
+/** A MethodCall for a handler's run: no accounts, a bus that accepts the write event, and the plan a commit reads. */
+const handlerCall = (plan?: unknown) => ({
   account: "default",
   signal: signal(),
+  ...(plan === undefined ? {} : { plan }),
   unguardedAgents: async () => ({ ok: true as const, agents: [] }),
   bus: { name: "utilities", emit: async (event: string) => ({ ok: true as const, event }) },
 }) as unknown as MethodCall
@@ -69,17 +70,23 @@ test("every offline time and timer answer parses with the output schema its hand
     ["time_zones", {}],
     ["time_calendar", { date: "2026-10-30" }],
     ["time_format", { input: "2026-10-30T12:00:00Z", output_format: "epoch" }],
-    ["timer_set", { name: "schema-check", deadline: "2027-01-01T00:00:00Z" }],
-    ["timer_get", { name: "schema-check" }],
-    ["timer_list", {}],
-    ["timer_check", {}],
-    ["timer_delete", { name: "schema-check" }],
   ]
   for (const [method, input] of cases) {
     const answer = await handlers[method]!.run(input, handlerCall())
     const parser = z.fromJSONSchema(handlers[method]!.output as never)
     expect(parser.safeParse(answer).success, method).toBe(true)
   }
+  // A write is a plan, then a commit that takes only the planId. Both parse with the commit's published output.
+  const setPlan = await handlers["plan_timer_set"]!.run({ name: "schema-check", deadline: "2027-01-01T00:00:00Z" }, handlerCall())
+  const setAnswer = await handlers["timer_set"]!.run({}, handlerCall(setPlan))
+  expect(z.fromJSONSchema(handlers["timer_set"]!.output as never).safeParse(setAnswer).success, "timer_set").toBe(true)
+  for (const [method, input] of [["timer_get", { name: "schema-check" }], ["timer_list", {}], ["timer_check", {}]] as const) {
+    const answer = await handlers[method]!.run(input, handlerCall())
+    expect(z.fromJSONSchema(handlers[method]!.output as never).safeParse(answer).success, method).toBe(true)
+  }
+  const deletePlan = await handlers["plan_timer_delete"]!.run({ name: "schema-check" }, handlerCall())
+  const deleteAnswer = await handlers["timer_delete"]!.run({}, handlerCall(deletePlan))
+  expect(z.fromJSONSchema(handlers["timer_delete"]!.output as never).safeParse(deleteAnswer).success, "timer_delete").toBe(true)
 })
 
 describe("daylight-saving changes and coverage get their own codes (UTIL-3, LIVE-4)", () => {
@@ -107,7 +114,7 @@ describe("daylight-saving changes and coverage get their own codes (UTIL-3, LIVE
   })
   test("a business day past the holiday data is HOLIDAY_COVERAGE, not BACKEND_FAILED", async () => {
     const error = await call("time_business_days", { mode: "next", date: "2030-12-31", country: "GB" }).catch((e: any) => e)
-    expect(error).toMatchObject({ code: "HOLIDAY_COVERAGE", message: "Holiday data covers 2000–2030, and this call needs a year outside it.", hint: "Use dates from 2000 to 2030, or leave out country to count weekends only." })
+    expect(error).toMatchObject({ code: "HOLIDAY_COVERAGE", message: "Holiday data covers 2000 to 2030, and this call needs a year outside it.", hint: "Use dates from 2000 to 2030, or leave out country to count weekends only." })
     await expect(call("time_business_days", { mode: "next", date: "2030-12-31" })).resolves.toMatchObject({ business_date: "2031-01-01" } )
   })
 })

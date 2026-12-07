@@ -13,12 +13,14 @@ message names the option.
 ## `NATIVE_FILES_MISSING`
 
 The time or weather program is not downloaded for this platform, or this copy of the plugin has no release manifest.
-Run `tools.utilities.native_install` once. In a checkout, run `npm run native:ensure` and build instead.
+Preview it with `tools.utilities.plan_native_install`, then commit with `tools.utilities.native_install` and its planId.
+In a checkout, run `npm run native:ensure` and build instead.
 
 ## `SPEECH_ASSETS_MISSING`
 
-The speech engine or its models are not installed. Run `tools.utilities.speech_install`, or pre-seed the files through
-the `speech.assetsDir` option, which checks the same hashes and downloads nothing.
+The speech engine or its models are not installed. Preview it with `tools.utilities.plan_speech_install`, then commit
+with `tools.utilities.speech_install` and its planId, or pre-seed the files through the `speech.assetsDir` option, which
+checks the same hashes and downloads nothing.
 
 ## `HOST_UNTESTED`
 
@@ -60,9 +62,10 @@ when it is not empty.
 
 ## A timer will not be set
 
-`TIMER_EXISTS` means the name is taken: ask the person before overwriting it with `replace: true`, or choose another
-name. `TIMER_QUOTA` and `TIMER_BYTE_QUOTA` mean the project's store is full, and `timer_delete` frees room.
-`TIMER_STATE_UNKNOWN` means the write may or may not have landed: read the timer before you retry.
+`TIMER_EXISTS` means the name is taken: ask the person before previewing it again with `replace: true` and committing
+with `timer_set`, or choose another name. `TIMER_QUOTA` and `TIMER_BYTE_QUOTA` mean the project's store is full, and
+`plan_timer_delete` and `timer_delete` free room. `TIMER_STATE_UNKNOWN` means the write may or may not have landed:
+read the timer before you retry.
 
 ## A recording is refused
 
