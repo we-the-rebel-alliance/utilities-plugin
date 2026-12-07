@@ -53,9 +53,10 @@ build or check step writes it.
 
 ## The contract pin
 
-`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1`, and
-`package-lock.json` resolves it over the same `git+https`, so a runner with no SSH key installs it. Move the pin to the
-contract's next release tag; never follow a branch, and never copy a contract module into this repository.
+`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.4.0`, and
+`package-lock.json` resolves it to `842ab9885458dc39c6264066802e19542062bbd2` over the same `git+https`, so a runner
+with no SSH key installs it. Move the pin to the contract's next release tag; never follow a branch, and never copy a
+contract module into this repository.
 
 ## Contributing
 

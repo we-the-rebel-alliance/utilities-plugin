@@ -48,6 +48,12 @@ npm run kit:check
 Do not skip, weaken or delete a test to get green. The only skip is automatic when the native build is absent; CI's
 `native` job always builds it.
 
+## The contract pin
+
+`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.4.0`, and
+`package-lock.json` resolves it to `842ab9885458dc39c6264066802e19542062bbd2`. Move the pin to the contract's next
+release tag; never follow a branch.
+
 ## Pull requests
 
 Conventional commits, one topic per pull request, `npx plugin-kit docs` run when the manifest changes. The release is the

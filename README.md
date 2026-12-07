@@ -49,8 +49,8 @@ who wants those answers to be right without a web search or a second service.
   successful native run. The release owner's bot adds the `utilities-speech` engines and the four speech files, each
   pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed `dist/index.js`, whose manifest is
   at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.1.1`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
-  by commit `a6d5e94509995a05c24724564a5beebfc176fad0`; OpenCode's plugin API and SDK 2.4.1, pinned by version and `sha512`
+- **Consumes:** plugin-contract at `v0.4.0`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
+  by commit `842ab9885458dc39c6264066802e19542062bbd2`; OpenCode's plugin API and SDK 2.4.1, pinned by version and `sha512`
   integrity; `time-keep` at commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` and `weather-signal` at commit
   `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5`, pinned in `native/sources.json`; the speech bridge's `aurum-core` at
   revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
