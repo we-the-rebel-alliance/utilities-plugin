@@ -16,8 +16,9 @@ The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.4.0.
   contractions.
 - The contract pin moves to `plugin-contract` v0.4.0, commit `842ab9885458dc39c6264066802e19542062bbd2`, over
   `git+https`: `package.json` names the tag, `package-lock.json` names the tag and the commit, `NOTICE` names the version,
-  and `README.md`, `docs/reference/contract.md`, `docs/development/testing.md` and `CONTRIBUTING.md` name the tag and the
-  commit. `dist/index.js` is rebuilt from it.
+  and `README.md` and `docs/reference/contract.md` name the tag and the commit. `docs/development/testing.md` keeps the
+  tag and links to the contract page. `test/unit/contract-pin.test.ts` holds the tag, the `git+https` lockfile and the
+  `NOTICE` heading.
 
 ## 0.0.8 (2026-12-02)
 
