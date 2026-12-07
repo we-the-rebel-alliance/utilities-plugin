@@ -23,7 +23,12 @@ Builds the `time-keep` and `weather-signal` programs, the speech engine, and the
 `master` and on a manual run. Each row builds on `boxd-public`, except macOS: Linux x64 and arm64 in an Ubuntu 22.04
 container for the programs and Ubuntu 24.04 for the speech engine, and macOS on `macos-26` and `macos-15-intel`. The
 arm64 rows cross-build with the containers' aarch64 cross compiler, which links against that release's glibc, so each
-binary keeps its floor; the job needs no emulation on the runner. One merge job then checks every Linux binary's
+binary keeps its floor; the job needs no emulation on the runner.
+
+The runner's egress signs `github.com` with a certificate the runner trusts and a fresh image does not, so every Linux
+row mounts the runner's trust store and the prerequisites step appends it to the image's bundle before `checkout` runs.
+Without that, `checkout` and every later fetch inside the container fail with `server certificate verification failed.
+CAfile: none CRLfile: none`. One merge job then checks every Linux binary's
 machine and glibc floor, gzips the programs, writes `manifest/native.json` from the same bytes, attests the files and
 uploads them. It publishes nothing: the release job reads this run's artifacts.
 
