@@ -7,8 +7,8 @@ Every method and bus event the manifest declares.
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
-| `diagnose` | read | none | — |
+| `status` | read | none | none |
+| `diagnose` | read | none | none |
 | `sessions` | read | none | `sessions.list` |
 | `sessions_grep` | read | none | `sessions.database` |
 | `time_now` | read | none | `time.local` |
@@ -36,11 +36,11 @@ Every method and bus event the manifest declares.
 | `speech_transcribe` | read | none | `speech.transcribe` |
 | `speech_synthesize` | export | none | `speech.synthesize` |
 | `speech_install` | admin | none | `speech.files` |
-| `plan_timer_set` | read | none | — |
-| `plan_timer_delete` | read | none | — |
-| `plan_speech_synthesize` | read | none | — |
-| `plan_native_install` | read | none | — |
-| `plan_speech_install` | read | none | — |
+| `plan_timer_set` | read | none | none |
+| `plan_timer_delete` | read | none | none |
+| `plan_speech_synthesize` | read | none | none |
+| `plan_native_install` | read | none | none |
+| `plan_speech_install` | read | none | none |
 
 ### Sources
 

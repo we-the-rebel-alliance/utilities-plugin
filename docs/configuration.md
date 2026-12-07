@@ -9,9 +9,9 @@ option is optional, and the defaults are the narrowest that work for a fresh ins
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: reads always run; a change runs under all, asks under ask-changes, and is off under read-only. |
 | `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the tested range, instead of refusing with HOST_UNTESTED. |
 | `modules` | object | `{"time":true,"weather":true,"speech":true}` | Turn a module off; its methods refuse with DISABLED and its programs are never inspected. |
-| `stateRoot` | string | — | Where timers and default speech files are kept. Default: $XDG_DATA_HOME/utilities. |
-| `speech` | object | — | Speech file options. |
-| `sessionsDatabasePath` | string | — | OpenCode's SQLite database, opened read-only by sessions_grep. Default: $XDG_DATA_HOME/opencode/opencode.db. |
+| `stateRoot` | string | none | Where timers and default speech files are kept. Default: $XDG_DATA_HOME/utilities. |
+| `speech` | object | none | Speech file options. |
+| `sessionsDatabasePath` | string | none | OpenCode's SQLite database, opened read-only by sessions_grep. Default: $XDG_DATA_HOME/opencode/opencode.db. |
 <!-- /generated:configuration -->
 
 ## Examples
