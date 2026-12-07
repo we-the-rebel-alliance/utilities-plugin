@@ -18,7 +18,8 @@ type Row = {
   readonly platform: string
   readonly part: string
   readonly runner?: string
-  readonly container?: string
+  /** A pinned image string, or the image and its options; an empty string means the row runs on the runner itself. */
+  readonly container?: string | { readonly image?: string; readonly options?: string }
   readonly flags?: string
   readonly artifact?: string
 }
@@ -55,11 +56,27 @@ describe("the native workflow's arm64 rows", () => {
   test("cross-builds each arm64 part in the same pinned container as its x64 part", () => {
     for (const part of ["programs", "speech"]) {
       const arm64 = row("linux-arm64-gnu", part), x64 = row("linux-x64-gnu", part)
-      expect(arm64.container, `the arm64 ${part} row builds outside a container`).toMatch(/^ubuntu@sha256:[0-9a-f]{64}$/u)
-      expect(arm64.container, `the arm64 ${part} row does not use the x64 ${part} container`).toBe(x64.container)
+      const image = typeof arm64.container === "object" ? arm64.container.image : arm64.container
+      expect(image, `the arm64 ${part} row builds outside a container`).toMatch(/^ubuntu@sha256:[0-9a-f]{64}$/u)
+      expect(arm64.container, `the arm64 ${part} row does not use the x64 ${part} container`).toEqual(x64.container)
       expect(arm64.flags).toContain("--floors")
     }
     expect(read(WORKFLOW)).not.toContain("0026")
+  })
+
+  // The runner's egress signs github.com with a certificate of its own, and a fresh image does not trust it, so
+  // checkout and every fetch inside the container failed with "CAfile: none". Each Linux row mounts the runner's trust
+  // store, and each macOS row names an empty container so it runs on the image it asks for, not in one.
+  test("mounts the runner's trust store into every Linux row, and no container for macOS", () => {
+    for (const row of rows) {
+      if (row.platform.startsWith("linux-")) {
+        expect(typeof row.container, `${row.platform} ${row.part} does not name an image and its options`).toBe("object")
+        expect((row.container as { options?: string }).options, `${row.platform} ${row.part} mounts no trust store`)
+          .toContain("/etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro")
+      } else {
+        expect(row.container, `${row.platform} ${row.part} would run in a container`).toBe("")
+      }
+    }
   })
 
   test("installs the aarch64 cross compiler for the arm64 rows only", () => {
@@ -75,16 +92,23 @@ describe("the native workflow's arm64 rows", () => {
       stub("sha256sum", "cat >/dev/null\n")
       stub("curl", 'out=""\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "-o" ]; then out="$2"; shift 2; else shift; fi\ndone\nprintf "#!/bin/sh\\nexit 0\\n" > "$out"\n')
       const script = join(work, "step.sh")
+      // The step appends the runner's trust store to the image's bundle. The sandbox runs without root, so it names
+      // both files, as the step's CI_HOST_CA and CI_CA_BUNDLE hooks allow.
+      const bundle = join(work, "ca-certificates.crt"), hostCa = join(work, "host-ca.crt")
+      writeFileSync(bundle, "image certificate\n")
+      writeFileSync(hostCa, "runner certificate\n")
       // The workflow's own expression, filled in as GitHub would for this row.
       writeFileSync(script, step!.run!.replaceAll(/\$\{\{\s*matrix\.platform\s*\}\}/gu, platform))
       const result = spawnSync("/bin/bash", ["-e", script], {
-        env: { PATH: `${bin}:/usr/bin:/bin`, RUNNER_TEMP: work, GITHUB_PATH: join(work, "github-path"), HOME: directory, LOG: log },
+        env: { PATH: `${bin}:/usr/bin:/bin`, RUNNER_TEMP: work, GITHUB_PATH: join(work, "github-path"), HOME: directory, LOG: log, CI_HOST_CA: hostCa, CI_CA_BUNDLE: bundle },
         encoding: "utf8",
       })
       expect(result.status, result.stderr).toBe(0)
       const installed = readFileSync(join(log, "apt-get"), "utf8")
       const cross = /gcc-aarch64-linux-gnu g\+\+-aarch64-linux-gnu libc6-dev-arm64-cross/u
       expect(cross.test(installed), `${platform} installs the wrong compilers:\n${installed}`).toBe(platform.startsWith("linux-arm64-"))
+      // The step appended the runner's certificate to the image's bundle, so a fetch inside the container can verify it.
+      expect(readFileSync(bundle, "utf8")).toBe("image certificate\nrunner certificate\n")
     }
   })
 

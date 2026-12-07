@@ -37,13 +37,17 @@ jobs:
           - platform: linux-x64-gnu
             part: programs
             runner: boxd-public
-            container: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
+            container:
+              image: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
+              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --no-speech --floors
             artifact: build-linux-x64-gnu
           - platform: linux-x64-gnu
             part: speech
             runner: boxd-public
-            container: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
+            container:
+              image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
+              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --speech-only --floors
             artifact: speech-linux-x64-gnu
           # The arm64 rows cross-build in the same containers as the x64 ones: the aarch64 cross compiler the
@@ -51,23 +55,29 @@ jobs:
           - platform: linux-arm64-gnu
             part: programs
             runner: boxd-public
-            container: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
+            container:
+              image: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
+              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --no-speech --floors
             artifact: build-linux-arm64-gnu
           - platform: linux-arm64-gnu
             part: speech
             runner: boxd-public
-            container: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
+            container:
+              image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
+              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --speech-only --floors
             artifact: speech-linux-arm64-gnu
           - platform: darwin-arm64
             part: all
             runner: macos-26
+            container: ""
             flags: ""
             artifact: build-darwin-arm64
           - platform: darwin-x64
             part: all
             runner: macos-15-intel
+            container: ""
             flags: ""
             artifact: build-darwin-x64
     runs-on: ${{ matrix.runner }}
@@ -86,6 +96,11 @@ jobs:
           set -euo pipefail
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config xz-utils python3 cmake clang libclang-dev
+          # The runner's egress signs github.com with a certificate of its own, and its trust store holds that
+          # certificate while a fresh image's store does not. Until the runner's store is appended, every fetch here
+          # fails with "CAfile: none", and checkout, below, runs inside this container and needs it first.
+          # CI_HOST_CA and CI_CA_BUNDLE name the two files, so a test can run this step without root.
+          cat "${CI_HOST_CA:-/tmp/ci-host-ca.crt}" >> "${CI_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}"
           case "${{ matrix.platform }}" in
             linux-arm64-*)
               apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu g++-aarch64-linux-gnu libc6-dev-arm64-cross
