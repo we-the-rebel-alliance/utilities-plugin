@@ -1,13 +1,32 @@
 // The one contract pin: the tag in package.json must be the installed contract release, the lockfile must resolve that
 // tag to one commit over git+https, and every page that names the pin must agree. A stale copy is otherwise invisible
 // until a release fails, and npm can quietly write git+ssh back into the lockfile on some machines.
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
 const read = (path: string) => readFileSync(`${root}/${path}`, "utf8")
 const json = <T>(path: string) => JSON.parse(read(path)) as T
+
+/** Every Markdown page under a folder, at any depth. */
+function markdownFiles(folder: string): string[] {
+  const found: string[] = []
+  for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
+    const path = `${folder}/${entry.name}`
+    if (entry.isDirectory()) found.push(...markdownFiles(path))
+    else if (entry.name.endsWith(".md")) found.push(path)
+  }
+  return found
+}
+
+/** The brands this repository must never carry, in pieces so this test does not write them either. */
+const BRANDS = [["jel", "ly"].join(""), ["to", "qan"].join(""), ["ru", "ne"].join("")]
+/** The first two brands at a word start; the third needs both edges, so `prune` stays out. */
+const BRAND = new RegExp(`(?:^|[^a-z0-9])(?:${BRANDS[0]}|${BRANDS[1]})`, "iu")
+const THIRD = new RegExp(`(?:^|[^a-z0-9])${BRANDS[2]}(?:s|[^a-z0-9]|$)`, "iu")
+const brandIn = (text: string) => BRAND.exec(text) ?? THIRD.exec(text)
 const PIN = /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v(\d+\.\d+\.\d+)$/u
 const RESOLVED = /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#([a-f0-9]{40})$/u
 
@@ -58,5 +77,18 @@ describe("the plugin-contract pin", () => {
 
   test("NOTICE carries the installed release's heading", () => {
     expect(read("NOTICE")).toContain(`## @we-the-rebel-alliance/plugin-contract ${installed.version} (MIT), in dist/index.js`)
+  })
+
+  test("the built entry carries no product brand, and the brand matcher catches one", () => {
+    expect(brandIn(read("dist/index.js")), "dist/index.js carries a product brand").toBeNull()
+    expect(brandIn("function prune() {}"), "an ordinary word containing the third brand").toBeNull()
+    expect(brandIn(`var brand = "${BRANDS[0]}"`)).not.toBeNull()
+    expect(brandIn(`var brand = "${BRANDS[1]}"`)).not.toBeNull()
+    expect(brandIn(`var brand = "${BRANDS[2]}"`)).not.toBeNull()
+  })
+
+  test("README and every docs page carry no em or en dash", () => {
+    const found = ["README.md", ...markdownFiles("docs")].filter(path => /[\u2013\u2014]/u.test(read(path)))
+    expect(found).toEqual([])
   })
 })

@@ -17,8 +17,9 @@ The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.4.1.
 - The contract pin moves to `plugin-contract` v0.4.1, commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`, over
   `git+https`: `package.json` names the tag, `package-lock.json` names the tag and the commit, `NOTICE` names the version,
   and `README.md` and `docs/reference/contract.md` name the tag and the commit. `docs/development/testing.md` keeps the
-  tag and links to the contract page. `test/unit/contract-pin.test.ts` holds the tag, the `git+https` lockfile and the
-  `NOTICE` heading.
+  tag and links to the contract page. `test/unit/contract-pin.test.ts` holds the tag, the `git+https` lockfile, the
+  `NOTICE` heading, the absence of a product brand from `dist/index.js` and the absence of an em or en dash from
+  `README.md` and the docs pages.
 - plugin-contract v0.4.1 trusts an RPC method's output schema on OpenCode 2.4.1, removes the contract's default sign-in
   brand from the shipped bundle, and writes `none` rather than an em dash in the generated tables.
 
