@@ -7,8 +7,16 @@ name: Release
 # The reusable release has no input for extra assets. This plugin also ships the native programs its `native_install`
 # method downloads, so `native` stages them before any Release exists, from the successful `native.yml` run on the
 # tagged commit, and checks every program against the manifest that run attested. `release` creates the GitHub Release
-# through the reusable workflow, and `attach` adds exactly the staged files to it. Speech files are not staged: the
-# release owner's bot carries them across a re-cut.
+# through the reusable workflow, and `attach` adds exactly the staged files to it.
+#
+# The reusable workflow's `SHA256SUMS` names only the files it publishes. A host that keeps nothing when a release
+# carries a file its sums does not name refuses such a Release (metal#452, utilities-plugin#67), so `attach` rewrites
+# `SHA256SUMS` over every asset the Release then carries, by bare file name. `verify` then reads the Release back the way
+# a host reads it: every asset is downloaded, `sha256sum -c SHA256SUMS` passes over all of them, and every file but
+# `SHA256SUMS` and its signature is named in `SHA256SUMS`.
+#
+# Speech files are not staged: the release owner's bot carries them across a re-cut, and it rewrites `SHA256SUMS` over
+# them with the same script (`docs/development/release.md`).
 #
 # Only the owner decides a release; an agent never pushes a tag on its own.
 
@@ -92,25 +100,6 @@ jobs:
     with:
       runner: boxd-public
 
-  verify:
-    name: verify the sums
-    needs: release
-    runs-on: boxd-public
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Download the published package files
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/release"
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --pattern '*.tgz' --pattern conformance.json --dir "$RUNNER_TEMP/release"
-      - name: Check the files against SHA256SUMS
-        working-directory: ${{ runner.temp }}/release
-        run: sha256sum -c SHA256SUMS
-
   attach:
     name: attach the native files
     needs: [release, native]
@@ -123,16 +112,95 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: native-files
           path: ${{ runner.temp }}/native-files
-      - name: Upload the native files to the Release
+      # One folder holds exactly the files the Release carries, so the rewritten sums can name all of them by bare name:
+      # the files the Release already has, `native.json`, and the native programs the manifest pins.
+      - name: Stage every release file in one folder
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          stage="$RUNNER_TEMP/release"
+          mkdir -p "$stage"
+          # The files the reusable workflow published, by the patterns it published them under.
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS --pattern '*.tgz' --pattern conformance.json --dir "$stage"
+          # Its list is checked before this job rewrites it. A re-run replaces a list that already names the native files,
+          # and those files are not fetched yet, so this checks the files that are here rather than the whole list.
+          node scripts/release-sums.mjs --check-present "$stage"
           cp "$RUNNER_TEMP/native-files/native.json" manifest/native.json
-          # The exact staged files the manifest names, never a directory glob.
+          # The exact staged files the manifest names, never a directory glob, each copied in by its bare name.
           mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/native-files/native.json" "${files[@]}" --repo "$GITHUB_REPOSITORY"
+          cp "$RUNNER_TEMP/native-files/native.json" "$stage/native.json"
+          cp "${files[@]}" "$stage/"
+          node scripts/release-sums.mjs "$stage"
+          node scripts/release-sums.mjs --check "$stage"
+          # The same check a host makes, by GNU sha256sum rather than by this repository's code.
+          (cd "$stage" && sha256sum -c SHA256SUMS)
+          find "$stage" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort
+      - name: Upload the complete SHA256SUMS, then the native files it names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/release"
+          # The sums goes first and the files it names follow. A host reads the Release between the two uploads, and it
+          # refuses a file the sums leaves out; a sums that names a file not yet uploaded is only an extra name. So the
+          # uploaded set is named at every moment, and --clobber replaces the two-file sums the reusable workflow wrote
+          # rather than adding a second asset.
+          mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")
+          gh release upload "$GITHUB_REF_NAME" "$stage/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --clobber
+          upload=("$stage/native.json")
+          for file in "${files[@]}"; do upload+=("$stage/$(basename "$file")"); done
+          gh release upload "$GITHUB_REF_NAME" "${upload[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+  verify:
+    name: verify the published sums
+    needs: [release, native, attach]
+    # `attach` is skipped when the tagged commit has no native run; the sums then covers the files that released.
+    if: needs.release.result == 'success' && (needs.attach.result == 'success' || needs.attach.result == 'skipped')
+    runs-on: boxd-public
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # Every asset the Release carries, read back the way a host reads it.
+      - name: Download every published asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release"
+          find "$RUNNER_TEMP/release" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort
+      - name: Check every asset against SHA256SUMS
+        env:
+          PRESENT: ${{ needs.native.outputs.present }}
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          node "$GITHUB_WORKSPACE/scripts/release-sums.mjs" --check .
+          # Twelve files when the tag has a native run: the sums, the tarball, conformance.json, native.json, and the
+          # four platforms of each of the two programs. Three when it has none.
+          expected=3
+          if [ "$PRESENT" = "true" ]; then expected=12; fi
+          count="$(find . -maxdepth 1 -type f | wc -l)"
+          if [ "$count" -ne "$expected" ]; then
+            echo "::error::the Release carries $count files; $expected were expected"
+            exit 1
+          fi

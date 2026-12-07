@@ -31,11 +31,14 @@ uploads them. It publishes nothing: the release job reads this run's artifacts.
 
 Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml`, which checks that the tag is on `master` and names
 `package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, writes bare-name
-`SHA256SUMS`, checks the files against it and creates the GitHub Release. `verify` downloads the published tarball,
-report and sums and runs `sha256sum -c SHA256SUMS` on them. `native`, which runs before the Release exists, stages the
-successful `native.yml` run on the tagged commit, its `native.json` and the programs it pins, each verified against the
-manifest and attested by the run; `attach` adds exactly those staged files after the Release exists. A tag whose commit
-has no successful native run publishes the tarball, the conformance report and `SHA256SUMS` only.
+`SHA256SUMS` over the tarball and `conformance.json` only, checks the files against it and creates the GitHub Release.
+`native`, which runs before the Release exists, stages the successful `native.yml` run on the tagged commit, its
+`native.json` and the programs it pins, each verified against the manifest and attested by the run; `attach` downloads
+the published files into one folder, adds exactly those staged files by bare name, and rewrites `SHA256SUMS` over every
+asset with `scripts/release-sums.mjs`, uploading the new sums first and the files it names after. `verify` then downloads
+every published asset and holds it to the rule a host applies: each file but `SHA256SUMS` and `SHA256SUMS.minisig` is
+named in the sums, `sha256sum -c SHA256SUMS` passes over all of them, and the count is twelve, or three. A tag whose
+commit has no successful native run publishes the tarball, the conformance report and `SHA256SUMS` only.
 [Release](release.md) has the steps a person runs.
 
 ## `docs.yml`

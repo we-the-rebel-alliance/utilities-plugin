@@ -44,11 +44,11 @@ who wants those answers to be right without a web search or a second service.
   it; web search is [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin)'s. `sessions` and
   `sessions_grep` are read-only stopgaps, and each names the OpenCode feature that deletes it.
 - **Publishes:** the tag `v<version>` on the 0.0.x line and its GitHub Release, carrying the packed npm tarball of
-  `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` on plugin-contract v0 and `SHA256SUMS`, plus `native.json`
-  at schema 1 with the `time-keep` and `weather-signal` programs it pins by SHA-256 when the tagged commit has a
-  successful native run. The release owner's bot adds the `utilities-speech` engines and the four speech files, each
-  pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed `dist/index.js`, whose manifest is
-  at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
+  `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` on plugin-contract v0 and a `SHA256SUMS` that names every
+  asset by bare file name, plus `native.json` at schema 1 with the `time-keep` and `weather-signal` programs it pins by
+  SHA-256 when the tagged commit has a successful native run. The release owner's bot adds the `utilities-speech` engines
+  and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
+  `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
 - **Consumes:** plugin-contract at `v0.4.1`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
   by commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`; OpenCode's plugin API and SDK 2.4.1, pinned by version and `sha512`
   integrity; `time-keep` at commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` and `weather-signal` at commit
@@ -75,7 +75,7 @@ who wants those answers to be right without a web search or a second service.
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.8
 opencode
 ```
 
@@ -128,8 +128,8 @@ prepared in a `chore(release): prepare vX.Y.Z` pull request. The owner then runs
 that `master` commit, which checks the gate and cuts the tag locally, and pushes it; only the 0.0.x line releases. The
 release workflow checks the tag again, runs `plugin-kit check` against the committed `dist/`, packs the tarball with the
 conformance report and `SHA256SUMS`, and attaches the native programs and `native.json` from the tagged commit's native
-run when that run exists. Nothing is published to npm: a consumer pins the tag, and the committed `dist/index.js` is what
-the tag installs.
+run when that run exists, then rewrites `SHA256SUMS` over every asset so a host installs the Release. Nothing is published
+to npm: a consumer pins the tag, and the committed `dist/index.js` is what the tag installs.
 
 ## Licence
 
