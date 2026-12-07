@@ -34,8 +34,10 @@ Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml`, which checks 
 `SHA256SUMS`, checks the files against it and creates the GitHub Release. `verify` downloads the published tarball,
 report and sums and runs `sha256sum -c SHA256SUMS` on them. `native`, which runs before the Release exists, stages the
 successful `native.yml` run on the tagged commit, its `native.json` and the programs it pins, each verified against the
-manifest and attested by the run; `attach` adds exactly those staged files after the Release exists. A tag whose commit
-has no successful native run publishes the tarball, the conformance report and `SHA256SUMS` only.
+manifest and attested by the run; `attach` adds exactly those staged files after the Release exists, then rewrites
+`SHA256SUMS` over every asset the Release carries, so a host that refuses a file the sums leaves out installs it. `verify`
+downloads every published asset and holds it to that rule. A tag whose commit has no successful native run publishes the
+tarball, the conformance report and `SHA256SUMS` only.
 [Release](release.md) has the steps a person runs.
 
 ## `docs.yml`

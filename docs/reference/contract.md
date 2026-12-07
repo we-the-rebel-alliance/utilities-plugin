@@ -36,7 +36,7 @@ that the tag creates. The Release carries:
 |---|---|
 | the packed tarball of `@we-the-rebel-alliance/utilities-plugin` | the package at the tag's version, with its committed `dist/index.js`, skills, assets and manifest |
 | `conformance.json` | the plugin-kit conformance report, on plugin-contract v0 |
-| `SHA256SUMS` | the SHA-256 digest of the tarball and the report |
+| `SHA256SUMS` | every asset's SHA-256 digest, by bare file name, except its own and its signature's; a file the release carries and the sums omits is a release a host refuses |
 | `native.json` and the programs it pins | the native manifest at schema 1, and `time-keep` and `weather-signal` for each platform, each pinned by SHA-256; present when the tagged commit has a successful native run |
 | `utilities-speech-*` and the four speech files | the on-device speech engines and speech files, each pinned by SHA-256 in `manifest/speech-assets.json`; placed by the release owner's bot, not the release workflow |
 

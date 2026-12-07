@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.8 (2026-12-07)
+
+No method, option or behaviour changes. A Release now installs on a host.
+
+- `SHA256SUMS` names every asset the Release carries. The reusable release workflow writes it over the packed tarball
+  and `conformance.json` only, and the `attach` job then added `native.json` and the eight native programs without
+  touching it, so a host that keeps nothing when a release carries a file its sums does not name refused the Release
+  (metal#452, utilities-plugin#67). `attach` now downloads the published files into one folder, checks them against the
+  sums it finds, adds `native.json` and the native programs by bare name, and rewrites `SHA256SUMS` over all twelve
+  files, sorted, one bare name each, with no entry for `SHA256SUMS` itself or its signature. `gh release upload
+  --clobber` replaces the two-file list, so the sums atomically grows to cover every asset.
+- `scripts/release-sums.mjs` is the one writer and the one checker of that list: `sumsText` writes it, `sumsProblems`
+  reports a file the folder lacks, a digest that does not match, a self-entry and a name that is not bare, and the
+  `--check` flag applies it to a folder. `test/unit/release-sums.test.ts` holds the rules on a twelve-file release.
+- A new `verify` job downloads every asset of the finished Release and holds it to the rule a host applies: each file
+  but `SHA256SUMS` and `SHA256SUMS.minisig` is named in the sums, `sha256sum -c SHA256SUMS` passes over all of them, and
+  the count is the twelve a native tag publishes, or the three a tag without a native run publishes.
+- The install line pins `v0.0.8`.
+
 ## 0.0.0 (2026-12-07)
 
 The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.4.1.
@@ -23,9 +42,10 @@ The v0.0.0 wave: the plugin is reset to 0.0.0 on plugin-contract v0.4.1.
 - plugin-contract v0.4.1 trusts an RPC method's output schema on OpenCode 2.4.1, removes the contract's default sign-in
   brand from the shipped bundle, and writes `none` rather than an em dash in the generated tables.
 
-## 0.0.8 (2026-12-02)
+## 0.0.8 (2026-12-02, prepared before the 0.0.0 reset)
 
-No method, option or behaviour changes.
+No method, option or behaviour changes. This version was prepared and never tagged; the 0.0.0 wave started the line
+again.
 
 - CI calls the org's reusable plugin CI, with the strict native build and the real-program tests in this repository's own
   `native` job, and the required `ci` check needs both. Release and docs call the org's reusable workflows too, pinned to

@@ -280,7 +280,7 @@ describe("the repository style", () => {
     expect(attach?.needs).toEqual(expect.arrayContaining(["release", "native"]))
     expect(attach?.permissions).toMatchObject({ contents: "write" })
     const verify = jobs["verify"]
-    expect(verify?.needs).toBe("release")
+    expect(verify?.needs).toEqual(expect.arrayContaining(["release"]))
     expect((verify?.steps ?? []).map(step => step.run ?? "").join("\n")).toContain("sha256sum -c SHA256SUMS")
     for (const [name, job] of Object.entries(jobs)) {
       const runs = (job.steps ?? []).map(step => step.run ?? "").join("\n")
@@ -326,8 +326,49 @@ describe("the repository style", () => {
     const attach = (jobs["attach"]?.steps ?? []).map(step => step.run ?? "").join("\n")
     expect(attach).toContain('cp "$RUNNER_TEMP/native-files/native.json" manifest/native.json')
     expect(attach).toContain('mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")')
-    expect(attach).toContain(`gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/native-files/native.json" "\${files[@]}"`)
+    expect(attach).toContain(`cp "\${files[@]}" "$stage/"`)
     expect(attach).not.toContain("native-files/*")
+  })
+
+  test("the attach job rewrites SHA256SUMS over every asset, and uploads it before the files it names", () => {
+    // metal keeps nothing when a release carries a file its SHA256SUMS does not name (metal#452, utilities-plugin#67).
+    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
+    const attach = (jobs["attach"]?.steps ?? []).map(step => step.run ?? "").join("\n")
+    // The files the reusable workflow published come back into one folder first, and are checked before the rewrite. The
+    // check covers the files that are there, because a re-run's sums already names the native files this attempt fetches.
+    expect(attach).toContain("--pattern SHA256SUMS --pattern '*.tgz' --pattern conformance.json")
+    expect(attach).toContain('node scripts/release-sums.mjs --check-present "$stage"')
+    // Then the native files join them, and the sums is written over the whole folder and checked by sha256sum.
+    expect(attach).toContain('cp "$RUNNER_TEMP/native-files/native.json" "$stage/native.json"')
+    expect(attach).toContain(`cp "\${files[@]}" "$stage/"`)
+    expect(attach).toContain('node scripts/release-sums.mjs "$stage"')
+    expect(attach).toContain('node scripts/release-sums.mjs --check "$stage"')
+    expect(attach).toContain('(cd "$stage" && sha256sum -c SHA256SUMS)')
+    // --clobber replaces the sums the reusable workflow wrote rather than adding a second asset.
+    expect(attach).toContain('--repo "$GITHUB_REPOSITORY" --clobber')
+    // The sums goes up first and the files it names follow: a host refuses a file its sums omits, and tolerates a name
+    // with no file yet, so the Release is named at every moment of the upload.
+    const sumsAt = attach.indexOf('gh release upload "$GITHUB_REF_NAME" "$stage/SHA256SUMS"')
+    const filesAt = attach.indexOf(`gh release upload "$GITHUB_REF_NAME" "\${upload[@]}"`)
+    expect(sumsAt).toBeGreaterThanOrEqual(0)
+    expect(filesAt).toBeGreaterThan(sumsAt)
+    expect(attach).toContain('upload=("$stage/native.json")')
+  })
+
+  test("the sums helper is the one writer and the one checker of the release's list", () => {
+    expect(JSON.parse(read("package.json")).files).toContain("dist")
+    expect(read("scripts/release-sums.mjs")).toContain("export function sumsProblems")
+    expect(existsSync(join(root, "test/unit/release-sums.test.ts"))).toBe(true)
+  })
+
+  test("a verification job reads the finished Release back the way a host reads it", () => {
+    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
+    const verify = (jobs["verify"]?.steps ?? []).map(step => step.run ?? "").join("\n")
+    expect(jobs["verify"]?.needs).toEqual(expect.arrayContaining(["release", "attach"]))
+    expect(verify).toContain("gh release download \"$GITHUB_REF_NAME\" --repo \"$GITHUB_REPOSITORY\" --dir")
+    expect(verify).toContain("sha256sum -c SHA256SUMS")
+    expect(verify).toContain('scripts/release-sums.mjs" --check .')
+    expect(verify).toContain('if [ "$PRESENT" = "true" ]; then expected=12; fi')
   })
 
   test("every org reusable workflow is pinned to the reviewed commit", () => {
