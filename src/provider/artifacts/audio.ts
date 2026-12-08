@@ -18,7 +18,7 @@ export async function identifySource(path: string): Promise<Identity> {
   return identity(s)
 }
 /** Reads the approved source and checks that it is a WAV the engine takes, failing if it is not the file that was approved. */
-export async function readSource(path: string, source: Identity, signal: AbortSignal) {
+async function readSource(path: string, source: Identity, signal: AbortSignal) {
   // Any change since approval (replaced, relinked, resized, removed) is SOURCE_CHANGED; cancellation stays itself.
   const bytes = await readRegular(path, MAX_SOURCE, signal, source).catch(error => {
     if (error instanceof UtilitiesError && (error.code === "CANCELLED" || error.code === "DEADLINE_EXCEEDED")) throw error

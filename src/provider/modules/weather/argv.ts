@@ -8,11 +8,6 @@ const ENDPOINTS = {
   free: { forecast: "https://api.open-meteo.com/v1/forecast", geocode: "https://geocoding-api.open-meteo.com/v1/search", historical: "https://archive-api.open-meteo.com/v1/archive" },
   commercial: { forecast: "https://customer-api.open-meteo.com/v1/forecast", geocode: "https://customer-geocoding-api.open-meteo.com/v1/search", historical: "https://customer-archive-api.open-meteo.com/v1/archive" },
 } as const
-/** The hosts a call contacts: geocoding alone, or geocoding plus the forecast. */
-export const weatherHosts = (op: WeatherOperation, commercial: boolean) => {
-  const urls = ENDPOINTS[commercial ? "commercial" : "free"]
-  return (op === "geocode" ? [urls.geocode] : [urls.forecast, urls.geocode]).map(url => new URL(url).host)
-}
 export function weatherArgv<K extends WeatherOperation>(op: K, input: WeatherInput[K], config: string, commercial = false) {
   const i = input as WeatherInput[WeatherOperation], urls = ENDPOINTS[commercial ? "commercial" : "free"]
   const args = ["--output=json", `--config=${config}`, "--timeout=10s", `--forecast-base-url=${urls.forecast}`, `--geocode-base-url=${urls.geocode}`, `--historical-base-url=${urls.historical}`, op === "demand_signal" ? "signal" : op]

@@ -14,10 +14,10 @@ const ISO = z.string().max(80).refine(
  * An instant: epoch milliseconds, or an ISO 8601 date or date-time. The calendar check is `date`'s: an impossible day
  * such as 2026-02-30 or month 2026-13-01 fails HERE, never rolled over by `new Date`.
  */
-export const instant = z.union([z.number().int().safe(), ISO])
+const instant = z.union([z.number().int().safe(), ISO])
 
 /** A window: an explicit from/to, or a length ending now. The three forms are exclusive. */
-export const windowInput = z.union([
+const windowInput = z.union([
   z.strictObject({
     from: instant.describe("the window's start: an ISO 8601 date or date-time, or epoch milliseconds").optional(),
     to: instant.describe("the window's end: an ISO 8601 date or date-time, or epoch milliseconds").optional(),

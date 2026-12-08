@@ -29,7 +29,7 @@ export const zone = z.string().max(80).regex(/^(?:UTC|[A-Za-z_+-]+(?:\/[A-Za-z0-
 }, ZONE)
 
 /** What happened and the user's next step, per code. Messages never contain private input values. */
-export const FAILURES: { readonly [C in FailureCode]: readonly [message: string, hint?: string] } = {
+const FAILURES: { readonly [C in FailureCode]: readonly [message: string, hint?: string] } = {
   DISABLED: ["This module is turned off in the plugin options.", "Set modules.<name> to true in the Utilities plugin options in opencode.json."],
   CLOSED: ["The Utilities plugin is shutting down.", "Retry after OpenCode has reloaded the plugin."],
   UNSUPPORTED_PLATFORM: ["This module has no build for this platform.", "Call tools.utilities.diagnose to see which modules work here."],

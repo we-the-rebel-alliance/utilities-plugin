@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# This workflow runs no action of its own: its one job calls the reusable docs-publish workflow, and every step that
+# needs TLS, `actions/configure-pages`, `upload-pages-artifact` and `deploy-pages` included, runs inside it. A caller's
+# `env` never reaches a called workflow, so a `NODE_EXTRA_CA_CERTS` here would do nothing. The called workflow carries
+# the runner's CA bundle for its own jobs, and that is what makes the Pages actions trust `boxd-public`'s TLS.
+
 jobs:
   pages:
     name: pages

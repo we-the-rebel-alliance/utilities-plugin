@@ -7,7 +7,7 @@ export interface Window {
 }
 
 /** The window shapes `windowInput` accepts: an explicit range, or a length ending now. */
-export type WindowValue =
+type WindowValue =
   | { readonly from?: number | string | undefined; readonly to?: number | string | undefined }
   | { readonly days: number }
   | { readonly hours: number }
@@ -38,8 +38,6 @@ export function windowOf(window: WindowValue | undefined, now: number): Window {
 
 /** Whether an instant is inside the window. Open ends accept everything. */
 export const within = (at: number, window: Window) => (window.from === null || at >= window.from) && (window.to === null || at <= window.to)
-
-/** An ISO 8601 instant, for rendered text. */
 
 /** An error a caller can report unchanged: its code, message and next step. */
 export const isUtilitiesFailure = (error: unknown): error is UtilitiesError => error instanceof UtilitiesError

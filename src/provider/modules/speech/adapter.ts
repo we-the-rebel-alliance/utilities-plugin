@@ -20,7 +20,7 @@ const BRIDGE: Readonly<Record<string, FailureCode>> = {
 }
 /** The operations the speech engine runs. */
 export type EngineOperation = "transcribe" | "synthesize"
-export interface EngineInputs { transcribe: TranscriptionInput; synthesize: SynthesisInput }
+interface EngineInputs { transcribe: TranscriptionInput; synthesize: SynthesisInput }
 /** What the runtime resolved for this call: verified asset paths, the approved source, and the approved output target. */
 export interface SpeechJob {
   readonly assets: ReadonlyMap<SpeechAssetRole, string>

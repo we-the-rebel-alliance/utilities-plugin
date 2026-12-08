@@ -264,6 +264,51 @@ describe("the repository style", () => {
     expect(read(".github/workflows/docs.yml")).toMatch(/workflow_dispatch:/u)
   })
 
+  test("a workflow that runs an action on our runners carries the runner's CA bundle", () => {
+    // The runner intercepts TLS and Node trusts only its bundled roots, so setup-node and every Pages action fail with
+    // SELF_SIGNED_CERT_IN_CHAIN until NODE_EXTRA_CA_CERTS names the Ubuntu bundle. A caller's `env` never reaches a
+    // called workflow, so each workflow that runs an action states it for itself, at workflow level or per job.
+    //
+    // `docs.yml` runs no action at all: it only calls `reusable-docs-publish.yml`, which carries the bundle for the
+    // Pages actions it runs itself. So a `docs.yml` with no `env` is correct, and a `docs.yml` that grows an action
+    // without the bundle fails here.
+    const missing: string[] = []
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/native.yml", ".github/workflows/release.yml"]) {
+      const document = parseYaml(read(path)) as { env?: Record<string, string>; jobs?: Record<string, WorkflowJob> }
+      for (const [name, job] of Object.entries(document.jobs ?? {})) {
+        const actions = (job.steps ?? []).map(step => step.uses ?? "").filter(target => target !== "" && !target.startsWith("./") && !target.endsWith(".yml"))
+        if (actions.length === 0) continue
+        const held = document.env?.["NODE_EXTRA_CA_CERTS"] ?? job.env?.["NODE_EXTRA_CA_CERTS"]
+        if (held !== "/etc/ssl/certs/ca-certificates.crt") missing.push(`${path}: ${name} runs ${actions[0]}`)
+      }
+    }
+    expect(missing).toEqual([])
+    // The claim is symmetric: the Pages workflow runs no action, and the workflow it calls carries the bundle.
+    const pages = workflow(".github/workflows/docs.yml").jobs?.["pages"]
+    expect(pages?.steps ?? [], "docs.yml runs a step of its own").toEqual([])
+    expect(pages?.uses).toBe(reusable("reusable-docs-publish.yml"))
+  })
+
+  test("every job runs on our runner, named directly, apart from the two hosted macOS jobs", () => {
+    // Decision 0025: a workflow names its scale set, never a variable that could fall back to GitHub's Linux runners.
+    // A macOS job names its hosted image the same way, one label per job.
+    const found: string[] = []
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/native.yml", ".github/workflows/release.yml"]) {
+      for (const [name, job] of Object.entries(workflow(path).jobs ?? {})) {
+        if (job.uses) continue
+        const runner = job["runs-on"] ?? ""
+        const ours = ["boxd", "boxd-public", "boxd-windows", "boxd-deploy"].includes(runner)
+        const hosted = /^macos-/u.test(runner)
+        if (!ours && !hosted) found.push(`${path}: ${name} runs on ${JSON.stringify(runner)}`)
+      }
+    }
+    expect(found).toEqual([])
+    // No job anywhere names its runner through a variable.
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/native.yml", ".github/workflows/release.yml"]) {
+      expect(read(path), `${path} names a runner through a variable`).not.toContain("runs-on: $")
+    }
+  })
+
   test("no workflow that calls a reusable one repeats the concurrency group the callee holds", () => {
     // `reusable-docs-publish.yml` declares `concurrency: group: pages`, and the Pages call deadlocks when its caller
     // declares the same group: GitHub cancels the run at once. A calling workflow leaves concurrency to the callee.

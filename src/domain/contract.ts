@@ -1,7 +1,5 @@
 // Shared contract for the provider, the handlers and the native packaging: types, constant tables and the routing rule.
 
-/** The plugin's one name (contract §3): plugin id, tool namespace, RPC id and bus prefix. */
-export const NAME = "utilities"
 /** The Open-Meteo integration that holds the optional commercial API key. */
 export const WEATHER_INTEGRATION = "open-meteo"
 export const WEATHER_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"
@@ -95,7 +93,7 @@ export type GeocodeOutput<L> = WeatherOutput<{ readonly locations: readonly L[] 
  * enabled module failed, or every module is off.
  */
 export const STATES = ["ready", "failed", "disabled"] as const
-export type StatusState = typeof STATES[number]
+type StatusState = typeof STATES[number]
 
 /** The diagnose method's answer: what this machine can do, and why not, with one next step per item that needs one. */
 export interface DiagnoseView {

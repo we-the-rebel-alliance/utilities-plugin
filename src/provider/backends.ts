@@ -113,7 +113,7 @@ function refuse(error: unknown): never {
 }
 
 /** A verified executable: its path, and the sha256 every spawn checks it against. */
-export interface NativeExecutable { readonly path: string; readonly sha256: string }
+interface NativeExecutable { readonly path: string; readonly sha256: string }
 
 /**
  * The time and weather programs, from the release manifest (manifest/native.json) and the plugin's cache. A program

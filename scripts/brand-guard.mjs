@@ -27,7 +27,7 @@ const TOKEN = new RegExp(`(?:\\b(?:${BRANDS[0]}|${BRANDS[1]})[-\\w.+]*|\\b${BRAN
 const VERSION = /^\d+\.\d+\.\d+$/u
 
 /** Every tracked runtime file, in sorted order, including a new file not yet committed. */
-export function runtimeFiles(root = ROOT) {
+function runtimeFiles(root = ROOT) {
   return execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" })
     .split("\0")
     .filter(Boolean)
@@ -143,7 +143,7 @@ function stripHash(text) {
 }
 
 /** Drop comments from one file, leaving strings alone, as its language writes them. */
-export function withoutComments(file, text) {
+function withoutComments(file, text) {
   const extension = path.extname(file)
   if (extension === ".html") return text.replace(/<!--[\s\S]*?-->/gu, " ")
   if (extension === ".rs") return stripRust(text)
@@ -227,7 +227,7 @@ export function namesIn(file, text) {
 }
 
 /** The allowlist, flattened to `file -> Set(names)`. */
-export function readAllowlist(file = ALLOWLIST) {
+function readAllowlist(file = ALLOWLIST) {
   const document = JSON.parse(readFileSync(file, "utf8"))
   const allowed = new Map()
   for (const files of Object.values(document.allowed ?? {})) {

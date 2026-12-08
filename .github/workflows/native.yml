@@ -7,6 +7,8 @@ name: native
 # 24.04, because the ONNX Runtime library it links needs glibc 2.38 and GCC 13's libstdc++ (GLIBC_FLOORS in
 # src/domain/contract.ts). The arm64 rows cross-build inside the same pinned container as the x64 ones: its aarch64
 # cross compiler links against that release's glibc, so the floor holds, and the build needs no emulation on the host.
+# The Linux rows ask for `boxd-public` by name in their job, never through a matrix variable; the macOS rows are a job
+# of their own, because the two hosted images are two labels (decision 0025).
 # One job then merges every build, checks each Linux binary against its floor, gzips the programs, writes
 # manifest/native.json from the same bytes, checks every platform, attests the gzips and uploads them. It publishes
 # nothing: the release job reads this run's artifacts and checks them against the pins.
@@ -25,9 +27,19 @@ on:
 permissions:
   contents: read
 
+# The `boxd` and `boxd-public` runners intercept TLS, and Node trusts only its bundled roots, so setup-node, the
+# artifact actions and the attestation fail with SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's CA bundle carries the intercepting
+# CA. Only an Ubuntu runner has that file; a macOS row names a path Node cannot read and Node ignores it. Inside a
+# Linux row's container the prerequisites step has already appended the runner's certificate to this same file.
+env:
+  NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
+
 jobs:
+  # Every Linux row runs on our public runner, named directly: a matrix variable is never a runner, so the job says
+  # `boxd-public` itself and the matrix carries only what the row builds.
   build:
     name: build (${{ matrix.platform }}, ${{ matrix.part }})
+    runs-on: boxd-public
     strategy:
       fail-fast: false
       matrix:
@@ -36,52 +48,35 @@ jobs:
         include:
           - platform: linux-x64-gnu
             part: programs
-            runner: boxd-public
-            container:
-              image: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
-              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
+            image: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
+            options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --no-speech --floors
             artifact: build-linux-x64-gnu
           - platform: linux-x64-gnu
             part: speech
-            runner: boxd-public
-            container:
-              image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
-              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
+            image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
+            options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --speech-only --floors
             artifact: speech-linux-x64-gnu
           # The arm64 rows cross-build in the same containers as the x64 ones: the aarch64 cross compiler the
           # prerequisites install links against that release's glibc, so the binary keeps the same floor.
           - platform: linux-arm64-gnu
             part: programs
-            runner: boxd-public
-            container:
-              image: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
-              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
+            image: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb # 22.04, for the glibc floor
+            options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --no-speech --floors
             artifact: build-linux-arm64-gnu
           - platform: linux-arm64-gnu
             part: speech
-            runner: boxd-public
-            container:
-              image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
-              options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
+            image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b # 24.04, as before
+            options: --volume /etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro
             flags: --speech-only --floors
             artifact: speech-linux-arm64-gnu
-          - platform: darwin-arm64
-            part: all
-            runner: macos-26
-            container: ""
-            flags: ""
-            artifact: build-darwin-arm64
-          - platform: darwin-x64
-            part: all
-            runner: macos-15-intel
-            container: ""
-            flags: ""
-            artifact: build-darwin-x64
-    runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.container }}
+    # Each row's pinned image and its options, both strings: a template over an object is not an expression GitHub
+    # evaluates as a container.
+    container:
+      image: ${{ matrix.image }}
+      options: ${{ matrix.options }}
     defaults:
       run:
         shell: bash
@@ -91,7 +86,6 @@ jobs:
       # there has no root. So the Linux builds run in a pinned Ubuntu container, where this step installs them, together
       # with the aarch64 cross compiler the arm64 rows link with (native-build.sh sets the target and its compiler).
       - name: Build prerequisites
-        if: matrix.container
         run: |
           set -euo pipefail
           apt-get update
@@ -160,9 +154,116 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  # The two macOS builds, on GitHub's hosted images: our fleet has no macOS host (decision 0025). Each names its own
+  # label directly, because the arm64 image and the Intel one are different machines and a matrix variable is never a
+  # runner. darwin-x64 has no speech engine (native/onnx-provenance.json), so its staging guards the copy.
+  build-darwin-arm64:
+    name: build (darwin-arm64)
+    runs-on: macos-26
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false # no caches in release builds
+
+      - name: Rust toolchain
+        run: rustup toolchain install 1.96.0 --profile minimal
+
+      - name: Native build for this platform
+        env:
+          PLATFORM: darwin-arm64
+          NATIVE_BUILD_ROOT: ${{ runner.temp }}/native-build
+        run: bash scripts/native-build.sh "$PLATFORM"
+
+      # The programs are always there; the speech engine is staged only where the platform has one, because ONNX
+      # Runtime has no prebuilt static library for x86_64-apple-darwin (native/onnx-provenance.json).
+      - name: Stage this runner's files
+        env:
+          PLATFORM: darwin-arm64
+          ARTIFACT: build-darwin-arm64
+        run: |
+          set -euo pipefail
+          staged="$RUNNER_TEMP/staged/$ARTIFACT"
+          mkdir -p "$staged/native" "$staged/speech"
+          cp "build/native/$PLATFORM/time-keep" "build/native/$PLATFORM/weather-signal" "$staged/native/"
+          if [ -f "build/speech-assets/utilities-speech-$PLATFORM" ]; then
+            cp "build/speech-assets/utilities-speech-$PLATFORM" "$staged/speech/"
+          fi
+          find "$staged" -type f | sort
+
+      - name: Upload this runner's files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-darwin-arm64
+          path: ${{ runner.temp }}/staged/build-darwin-arm64
+          retention-days: 30
+          if-no-files-found: error
+
+  build-darwin-x64:
+    name: build (darwin-x64)
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false # no caches in release builds
+
+      - name: Rust toolchain
+        run: rustup toolchain install 1.96.0 --profile minimal
+
+      - name: Native build for this platform
+        env:
+          PLATFORM: darwin-x64
+          NATIVE_BUILD_ROOT: ${{ runner.temp }}/native-build
+        run: bash scripts/native-build.sh "$PLATFORM"
+
+      # The programs are always there; the speech engine is staged only where the platform has one, because ONNX
+      # Runtime has no prebuilt static library for x86_64-apple-darwin (native/onnx-provenance.json).
+      - name: Stage this runner's files
+        env:
+          PLATFORM: darwin-x64
+          ARTIFACT: build-darwin-x64
+        run: |
+          set -euo pipefail
+          staged="$RUNNER_TEMP/staged/$ARTIFACT"
+          mkdir -p "$staged/native" "$staged/speech"
+          cp "build/native/$PLATFORM/time-keep" "build/native/$PLATFORM/weather-signal" "$staged/native/"
+          if [ -f "build/speech-assets/utilities-speech-$PLATFORM" ]; then
+            cp "build/speech-assets/utilities-speech-$PLATFORM" "$staged/speech/"
+          fi
+          find "$staged" -type f | sort
+
+      - name: Upload this runner's files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-darwin-x64
+          path: ${{ runner.temp }}/staged/build-darwin-x64
+          retention-days: 30
+          if-no-files-found: error
+
   release-files:
     name: release files
-    needs: build
+    needs: [build, build-darwin-arm64, build-darwin-x64]
     runs-on: boxd-public
     timeout-minutes: 30
     permissions:
@@ -172,9 +273,6 @@ jobs:
       attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
-      # The runner intercepts TLS, and Node trusts only its bundled roots, so setup-node and the attestation fail with a
-      # self-signed certificate in the chain. The runner's CA bundle carries the intercepting CA.
-      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

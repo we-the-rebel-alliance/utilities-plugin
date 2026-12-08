@@ -11,11 +11,11 @@ import { InstallOutputSchema } from "./install-output.js"
 
 /** `utilities.timer.set`: the timer the person is about to write. */
 export const timerSetPreview = timeInputs.timer_set
-export const timerSetActionOutput = z.union([timerSetPreview, timeOutputs.timer_set])
+const timerSetActionOutput = z.union([timerSetPreview, timeOutputs.timer_set])
 
 /** `utilities.timer.delete`: the timer the person is about to delete. */
 export const timerDeletePreview = z.strictObject({ name: timeInputs.timer_delete.shape.name })
-export const timerDeleteActionOutput = z.union([timerDeletePreview, timeOutputs.timer_delete])
+const timerDeleteActionOutput = z.union([timerDeletePreview, timeOutputs.timer_delete])
 
 /** `utilities.speech.synthesize`: the text and voice the person is about to speak, and the file it writes. */
 export const speechSynthesizePreview = z.strictObject({
@@ -23,14 +23,14 @@ export const speechSynthesizePreview = z.strictObject({
   voice: speechOutputs.synthesize.shape.voice,
   path: speechInputs.synthesize.shape.path,
 })
-export const speechSynthesizeActionOutput = z.union([speechSynthesizePreview, speechOutputs.synthesize])
+const speechSynthesizeActionOutput = z.union([speechSynthesizePreview, speechOutputs.synthesize])
 
 /** `utilities.native.install`: the platform and the programs the person is about to download. */
 export const nativeInstallPreview = z.strictObject({
   platform: z.string().max(64),
   modules: z.array(z.string().max(64)).min(1).max(8),
 })
-export const nativeInstallActionOutput = z.union([nativeInstallPreview, InstallOutputSchema])
+const nativeInstallActionOutput = z.union([nativeInstallPreview, InstallOutputSchema])
 
 /** `utilities.speech.install`: the platform and the speech files the person is about to download. */
 export const speechInstallPreview = z.strictObject({
@@ -41,10 +41,10 @@ export const speechInstallPreview = z.strictObject({
     state: z.string().max(32),
   })).max(16),
 })
-export const speechInstallActionOutput = z.union([speechInstallPreview, InstallOutputSchema])
+const speechInstallActionOutput = z.union([speechInstallPreview, InstallOutputSchema])
 
 /** One declared action: its manifest id, the two methods and the schemas both are checked against. */
-export interface ActionSchema {
+interface ActionSchema {
   readonly id: string
   readonly effect: "local"
   readonly preview: string
