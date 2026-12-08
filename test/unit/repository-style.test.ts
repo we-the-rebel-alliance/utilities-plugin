@@ -346,6 +346,20 @@ describe("the repository style", () => {
     expect(upload?.["with"]).toMatchObject({ name: "native-files", path: `${expression("runner.temp")}/native-files` })
   })
 
+  test("the native-files artifact holds only native.json and the staged programs", () => {
+    // Every regular file under the artifact becomes a Release asset, because the reusable release copies each one into
+    // `release/` before the sums is written. A stray file here is a thirteenth asset and a failed `verify`.
+    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
+    const stage = (jobs["native"]?.steps ?? []).find(step => step.run?.includes("attach-native.mjs"))
+    const script = stage?.run ?? ""
+    // Nothing is written inside the artifact folder but the two things the Release carries.
+    for (const line of script.split("\n").filter(line => line.includes(">"))) {
+      expect(line, `the staging step writes inside native-files: ${line}`).not.toMatch(/>\s*"?\$RUNNER_TEMP\/native-files/u)
+    }
+    // Anything else under the folder stops the job before the artifact is uploaded.
+    expect(script).toContain('find "$RUNNER_TEMP/native-files" -type f ! -path "$RUNNER_TEMP/native-files/native.json"')
+  })
+
   test("the sums helper is the one checker of the release's list", () => {
     expect(JSON.parse(read("package.json")).files).toContain("dist")
     expect(read("scripts/release-sums.mjs")).toContain("export function sumsProblems")

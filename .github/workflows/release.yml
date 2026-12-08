@@ -87,8 +87,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/native-files/native"
           node scripts/attach-native.mjs --out "$RUNNER_TEMP/native-files/native"
           cp manifest/native.json "$RUNNER_TEMP/native-files/native.json"
-          # Checked here, so a missing or unnamed file stops the staging before the artifact is uploaded.
-          node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native" > "$RUNNER_TEMP/native-files/assets.txt"
+          # Checked here, so a missing or unnamed file stops the staging before the artifact is uploaded. The listing
+          # goes outside `native-files`: every file in that folder becomes a Release asset, so nothing else may live
+          # there.
+          node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native" > "$RUNNER_TEMP/assets.txt"
+          # The artifact holds exactly `native.json` and the programs under `native/`. One more file would be published
+          # as an extra asset and the sums would name it.
+          extra="$(find "$RUNNER_TEMP/native-files" -type f ! -path "$RUNNER_TEMP/native-files/native.json" ! -path "$RUNNER_TEMP/native-files/native/*")"
+          if [ -n "$extra" ]; then
+            echo "::error::the native-files artifact would carry an unnamed file: $extra"
+            exit 1
+          fi
+          find "$RUNNER_TEMP/native-files" -type f | LC_ALL=C sort
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.native.outputs.present == 'true'
         with:

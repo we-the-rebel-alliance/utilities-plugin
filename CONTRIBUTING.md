@@ -68,8 +68,10 @@ workflow's `native` job stages the files before any Release exists: it finds tha
 the SHA-256 pins in `manifest/native.json`. The `native` job uploads those files as the `native-files` artifact, and the
 reusable `release` job takes that name as its `extra-artifact`: every file joins `release/` before `SHA256SUMS` is
 written, so the Release carries one sums over every asset and is created once, with no `--clobber` and no second upload.
-`scripts/release-assets.mjs` names only the native and manifest files, never a directory or a glob. A tag whose commit has
-no successful native run publishes only the tarball, `release/conformance.json` and `release/SHA256SUMS`.
+`scripts/release-assets.mjs` validates the staged `native/` folder before `upload-artifact` packages
+`$RUNNER_TEMP/native-files`, so the artifact holds only `native.json` and the programs the manifest names, never a
+directory or a glob. A tag whose commit has no successful native run publishes only the tarball,
+`release/conformance.json` and `release/SHA256SUMS`.
 
 Speech files are not staged by the release workflow. The release owner's bot carries the pinned `utilities-speech`
 engines and model files across a re-cut, verified against `manifest/speech-assets.json`; the native run still builds and
