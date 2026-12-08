@@ -39,10 +39,10 @@ who wants those answers to be right without a web search or a second service.
 - **Not for:** a scheduler, an account or sign-in, a plugin runtime, a weather service or a general web search. OpenCode
   holds the automation, credential and session surfaces: an automation calls `timer_check` on a cadence,
   `opencode.session.search` finds and reads a session, and OpenCode keeps the optional Open-Meteo key. The plugin
-  protocol is [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract)'s; the forecast is Open-Meteo's
-  and [weather-signal](https://github.com/joe-broadhead/weather-signal) is the program this plugin runs to reach
-  it; web search is [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin)'s. `sessions` and
-  `sessions_grep` are read-only stopgaps, and each names the OpenCode feature that deletes it.
+  protocol is [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract)'s; the forecast is Open-Meteo's,
+  and the `weather-signal` program in this repository reaches it; web search is
+  [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin)'s. `sessions` and `sessions_grep` are read-only
+  stopgaps, and each names the OpenCode feature that deletes it.
 - **Publishes:** the tag `v<version>` on the 0.0.x line and its GitHub Release, carrying the packed npm tarball of
   `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` on plugin-contract v0 and a `SHA256SUMS` that names every
   asset by bare file name, plus `native.json` at schema 1 with the `time-keep` and `weather-signal` programs it pins by
@@ -51,9 +51,9 @@ who wants those answers to be right without a web search or a second service.
   `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
 - **Consumes:** plugin-contract at `v0.4.3`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
   by commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`; OpenCode's plugin API and SDK 2.4.5, pinned by version and `sha512`
-  integrity; `time-keep` at commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` and `weather-signal` at commit
-  `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5`, pinned in `native/sources.json`; the speech bridge's `aurum-core` at
-  revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
+  integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and `native/weather-signal` in this
+  repository by `scripts/native-build.sh` with `--locked`; the speech bridge's `aurum-core` at revision
+  `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and the host a product builds; not `deploy`.
 
 ## Highlights

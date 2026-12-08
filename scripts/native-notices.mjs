@@ -2,7 +2,7 @@
 // Deliberately conservative: includes build and development dependencies.
 //   build/native/<platform>/NOTICE                         time-keep and weather-signal, for that platform's target
 //   build/speech-assets/utilities-speech-NOTICE.txt        (--speech) the speech engine, for every engine target
-// Usage: node scripts/native-notices.mjs <platform> <directory with the time-keep and weather-signal checkouts> [--speech]
+// Usage: node scripts/native-notices.mjs <platform> [--speech]
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -10,9 +10,9 @@ import { dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLATFORMS } from '../src/domain/contract.ts';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const [platform,checkouts,flag]=process.argv.slice(2);
+const [platform,flag]=process.argv.slice(2);
 const TARGETS=Object.fromEntries(Object.entries(PLATFORMS).map(([platform,p])=>[platform,p.triple]));
-if(!TARGETS[platform] || !checkouts || ![undefined,'--speech'].includes(flag))throw new Error('usage: native-notices.mjs <platform> <checkouts> [--speech]');
+if(!TARGETS[platform] || ![undefined,'--speech'].includes(flag))throw new Error('usage: native-notices.mjs <platform> [--speech]');
 const sources=JSON.parse(await readFile(resolve(root,'native/sources.json'),'utf8'));
 const onnx=JSON.parse(await readFile(resolve(root,'native/onnx-provenance.json'),'utf8'));
 const sha256=text=>createHash('sha256').update(text).digest('hex');
@@ -94,11 +94,13 @@ const upstream=async name=>(await readFile(resolve(root,'licenses/upstream',name
 const section=(title,text)=>`\n${'='.repeat(72)}\n${title}\n\n${text}\n`;
 
 const names=Object.keys(sources.binaries);
-let notice=`@we-the-rebel-alliance/utilities-plugin native files for ${platform}\n\nThis release contains programs built from pinned sources:\n`;
-for(const [name,{repo,commit}] of Object.entries(sources.binaries))notice+=`  bin/${name}  ${repo} at ${commit} (MIT)\n`;
+/** The crate's folder, its manifest relative to the repository root. */
+const crate=name=>dirname(sources.binaries[name]);
+let notice=`@we-the-rebel-alliance/utilities-plugin native files for ${platform}\n\nThis release contains programs built from this repository (https://github.com/we-the-rebel-alliance/utilities-plugin):\n`;
+for(const name of names)notice+=`  bin/${name}  ${crate(name)} (MIT)\n`;
 notice+=`\nTheir licenses follow, then the license files of every crate in their locked Cargo graphs for\n${TARGETS[platform]}, including build and development dependencies.\n`;
 for(const name of names)notice+=section(`bin/${name}`,await upstream(`${name}-MIT.txt`));
-notice+=await crates(graph(names.map(name=>resolve(checkouts,name,'Cargo.toml')),[TARGETS[platform]],names));
+notice+=await crates(graph(names.map(name=>resolve(root,sources.binaries[name])),[TARGETS[platform]],names));
 await mkdir(resolve(root,'build','native',platform),{recursive:true});
 await writeFile(resolve(root,'build','native',platform,'NOTICE'),notice);
 

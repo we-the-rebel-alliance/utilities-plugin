@@ -4,9 +4,11 @@ Software licences for the native programs are separate from Open-Meteo data term
 
 ## Committed texts
 
-`upstream/` holds the licence texts for the pinned sources. The commits are in `native/sources.json` and `native/speech-bridge/Cargo.toml`, not in a hash manifest.
+`upstream/` holds the licence texts for the native programs' sources. Each program's text is committed beside its crate,
+in `native/time-keep/LICENSE` and `native/weather-signal/LICENSE`, and the build refuses a crate whose text does not
+match; `native/speech-bridge/Cargo.toml` names the `aurum-core` revision.
 
-Links in the copied model card and README name `HEAD` or the repository root instead of a moving branch, and the roadmap heading is labelled Planned, so the release scan finds no branch links or unfinished-task markers; the licence texts are otherwise unchanged. The time and weather programs come from their public sources, `joe-broadhead/time-keep` and `joe-broadhead/weather-signal`, at the commits `native/sources.json` pins, and the speech bridge's `aurum-core` from its public source, `joe-broadhead/aurum`; the pinned commits are unchanged in `native/sources.json` and `native/speech-bridge/Cargo.toml`/`Cargo.lock`.
+Links in the copied model card and README name `HEAD` or the repository root instead of a moving branch, and the roadmap heading is labelled Planned, so the release scan finds no branch links or unfinished-task markers; the licence texts are otherwise unchanged. The time and weather programs are built from the crates in this repository, `native/time-keep` and `native/weather-signal`, and the speech bridge's `aurum-core` from its public source, `joe-broadhead/aurum`; the pinned `aurum` revision is unchanged in `native/speech-bridge/Cargo.toml`/`Cargo.lock`.
 
 | Text | What it covers |
 | --- | --- |
