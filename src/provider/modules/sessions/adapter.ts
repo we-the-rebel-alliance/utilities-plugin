@@ -60,7 +60,6 @@ export interface SessionSource {
 export interface GrepSource {
   readonly databasePath: string
   readonly open?: OpenDatabase
-  readonly now?: () => number
 }
 
 const PAGE = 100

@@ -6,8 +6,8 @@ No method, option or behaviour changes. A Release is created once, and none of i
 
 - `native.yml` names its runner directly in every job: the Linux job says `boxd-public` instead of passing it through the
   matrix, and the two macOS builds are two jobs of their own, `macos-26` and `macos-15-intel`, because a matrix value is
-  never one of our runners and a hosted label is a runner. The job states `NODE_EXTRA_CA_CERTS` once at workflow level,
-  and its `container` is two strings rather than a template over an object.
+  never one of our runners and a hosted label is a runner. The workflow states `NODE_EXTRA_CA_CERTS` once at workflow
+  level, and its `container` is two strings rather than a template over an object.
 - darwin-x64 stages the programs and takes a speech engine only if the build produced one: ONNX Runtime ships no
   prebuilt static library for x86_64-apple-darwin, so the unconditional copy failed the job under `set -euo pipefail`.
 - `docs.yml` states why it sets no `NODE_EXTRA_CA_CERTS`: it runs no action of its own, and the Pages actions run inside

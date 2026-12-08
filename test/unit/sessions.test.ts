@@ -258,25 +258,25 @@ const at = Date.UTC(2026, 10, 20, 12, 0, 0)
 
 describe("utilities_sessions_grep", () => {
   test("searches tool names, inputs, outputs and messages, and marks a matching input path as a file touch", async () => {
-    const output = await grep({ text: "needle-4" }, { databasePath: fixture(), open, now: () => at })
+    const output = await grep({ text: "needle-4" }, { databasePath: fixture(), open })
     expect(output.trust).toBe("untrusted")
     expect(output.truncated).toBe(false)
     expect(output.rows).toHaveLength(1)
     expect(output.rows[0]).toMatchObject({ session: "ses_fixture", message: "msg_1", part: "tool", tool: "read", field: "input.filePath", file: "/project/needle-4.md", time: at + 600 })
-    const each = async (text: string) => (await grep({ text }, { databasePath: fixture(), open, now: () => at })).rows.map(row => row.field)
+    const each = async (text: string) => (await grep({ text }, { databasePath: fixture(), open })).rows.map(row => row.field)
     expect(await each("needle-2")).toEqual(["input.command"])
     expect(await each("needle-3")).toEqual(["content[0].text"])
     expect(await each("needle-1")).toEqual(["message.text"])
   })
 
   test("matches literal text only: a regular expression is a string", async () => {
-    const output = await grep({ text: "(a+)+$" }, { databasePath: fixture(), open, now: () => at })
+    const output = await grep({ text: "(a+)+$" }, { databasePath: fixture(), open })
     expect(output.rows).toEqual([])
     expect(output.scanned).toBeGreaterThan(0)
   })
 
   test("masks credentials in every field and in the rendered text, and in the echoed query", async () => {
-    const result = await grep({ text: "needle" }, { databasePath: fixture({ secrets: true }), open, now: () => at })
+    const result = await grep({ text: "needle" }, { databasePath: fixture({ secrets: true }), open })
     const json = JSON.stringify(result)
     const secrets = [
       SECRETS.github, SECRETS.pat,
@@ -296,7 +296,7 @@ describe("utilities_sessions_grep", () => {
     expect(result.rows.some(row => row.field === "input.command" && row.snippet.includes("ghp_[redacted]"))).toBe(true)
     expect(result.rows.some(row => row.field === "message.text" && row.snippet.includes('{"password":"[redacted]"} {"api_key":"[redacted]"}'))).toBe(true)
     // A search for a GitHub token echoes the query masked, still finds the rows, and names the masked file path.
-    const token = await grep({ text: SECRETS.github }, { databasePath: fixture({ secrets: true }), open, now: () => at })
+    const token = await grep({ text: SECRETS.github }, { databasePath: fixture({ secrets: true }), open })
     expect(token.query).toBe("ghp_[redacted]")
     expect(token.rows.length).toBeGreaterThan(0)
     expect(token.rows.some(row => row.file === "/project/ghp_[redacted].md")).toBe(true)
@@ -304,54 +304,54 @@ describe("utilities_sessions_grep", () => {
   })
 
   test("filters by the window, the session and the directory, and caps rows at limit", async () => {
-    const later = await grep({ text: "needle", from: at + 10_000 }, { databasePath: fixture(), open, now: () => at })
+    const later = await grep({ text: "needle", from: at + 10_000 }, { databasePath: fixture(), open })
     expect(later.rows).toEqual([])
-    const inside = await grep({ text: "needle", from: at, to: at + 5_000, session: "ses_fixture", directory: "/project" }, { databasePath: fixture(), open, now: () => at })
+    const inside = await grep({ text: "needle", from: at, to: at + 5_000, session: "ses_fixture", directory: "/project" }, { databasePath: fixture(), open })
     expect(inside.rows).toHaveLength(3)
-    const other = await grep({ text: "needle", session: "ses_other" }, { databasePath: fixture(), open, now: () => at })
+    const other = await grep({ text: "needle", session: "ses_other" }, { databasePath: fixture(), open })
     expect(other.rows).toEqual([])
-    const limited = await grep({ text: "needle", limit: 2 }, { databasePath: fixture(), open, now: () => at })
+    const limited = await grep({ text: "needle", limit: 2 }, { databasePath: fixture(), open })
     expect(limited.rows).toHaveLength(2)
     expect(limited.more).toBe(true)
   })
 
   test("refuses an answer over 64 KiB with a next step, and cuts each snippet in bytes", async () => {
-    await expect(grep({ text: "needle-bulk", limit: 100 }, { databasePath: fixture({ rows: 150 }), open, now: () => at }))
+    await expect(grep({ text: "needle-bulk", limit: 100 }, { databasePath: fixture({ rows: 150 }), open }))
       .rejects.toMatchObject({ code: "OUTPUT_LIMIT", hint: expect.stringContaining("Lower limit") })
-    const one = await grep({ text: "needle-bulk", limit: 1 }, { databasePath: fixture({ rows: 1 }), open, now: () => at })
+    const one = await grep({ text: "needle-bulk", limit: 1 }, { databasePath: fixture({ rows: 1 }), open })
     expect(byteLength(one.rows[0]!.snippet)).toBeLessThanOrEqual(512)
     expect(one.rows[0]!.snippet.endsWith(" …")).toBe(true)
   })
 
   test("reports a row time it could not read as unknown, never as zero", async () => {
-    const output = await grep({ text: "needle-time" }, { databasePath: fixture({ unknownTime: true }), open, now: () => at })
+    const output = await grep({ text: "needle-time" }, { databasePath: fixture({ unknownTime: true }), open })
     expect(output.rows).toHaveLength(1)
     expect("time" in output.rows[0]!).toBe(false)
     expect(JSON.stringify(output)).not.toContain("1970")
   })
 
   test("a walk that stops at its cap is truncated, never a clean no-match", async () => {
-    const output = await grep({ text: "needle-deep" }, { databasePath: fixture({ manyInputs: true }), open, now: () => at })
+    const output = await grep({ text: "needle-deep" }, { databasePath: fixture({ manyInputs: true }), open })
     expect(output.rows).toEqual([])
     expect(output.truncated).toBe(true)
     expect(output.more).toBe(true)
   })
 
   test("refuses an unknown schema with the schema it found, and an unreadable database without a stack trace", async () => {
-    const missing = await grep({ text: "needle" }, { databasePath: fixture({ omit: "session_message.data" }), open, now: () => at }).catch(error => error)
+    const missing = await grep({ text: "needle" }, { databasePath: fixture({ omit: "session_message.data" }), open }).catch(error => error)
     expect(missing).toMatchObject({ code: "CONTRACT_MISMATCH" })
     expect(missing.message).toContain("session_message.data")
     expect(missing.message).toContain("Found")
-    await expect(grep({ text: "needle" }, { databasePath: join(temp(), "absent.db"), open, now: () => at }))
+    await expect(grep({ text: "needle" }, { databasePath: join(temp(), "absent.db"), open }))
       .rejects.toMatchObject({ code: "OPERATION_FAILED", hint: expect.stringContaining("sessionsDatabasePath") })
   })
 
   test("refuses a changed data shape, not only changed columns", async () => {
-    const part = await grep({ text: "needle" }, { databasePath: fixture({ badPart: true }), open, now: () => at }).catch(error => error)
+    const part = await grep({ text: "needle" }, { databasePath: fixture({ badPart: true }), open }).catch(error => error)
     expect(part).toMatchObject({ code: "CONTRACT_MISMATCH" })
     expect(part.message).toContain("session_part.data")
     expect(part.message).toContain("text")
-    const message = await grep({ text: "needle" }, { databasePath: fixture({ badMessage: true }), open, now: () => at }).catch(error => error)
+    const message = await grep({ text: "needle" }, { databasePath: fixture({ badMessage: true }), open }).catch(error => error)
     expect(message).toMatchObject({ code: "CONTRACT_MISMATCH" })
     expect(message.message).toContain("session_message.data")
     expect(message.message).toContain("time.created")

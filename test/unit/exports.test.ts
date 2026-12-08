@@ -59,13 +59,15 @@ function bound(clause: string): Set<string> {
 /** Every module specifier a file names in an import, static or dynamic, with the names it brings from it. */
 function imports(text: string): { specifier: string; names: Set<string> }[] {
   const found: { specifier: string; names: Set<string> }[] = []
-  // `import x from "m"`, `import { a, b as c } from "m"`, `import type { a } from "m"`.
-  for (const match of text.matchAll(/^\s*import\s+(?:type\s+)?([\s\S]*?)\s*from\s*["']([^"']+)["']/gmu)) {
+  // A string import names no symbol, but it is still a use of the module, and an empty set says so. Matched first, so
+  // it is consumed before any `from` clause can start on the same statement.
+  for (const match of text.matchAll(/^\s*import\s*["']([^"']+)["']\s*;?[ \t]*$/gmu)) found.push({ specifier: match[1] ?? "", names: new Set() })
+  // A `from` clause: the text between `import` and `from` is one statement's specifiers, so it never spans a newline
+  // that begins another import. A braced list may wrap, so it is allowed lines of its own, up to the closing brace.
+  for (const match of text.matchAll(/^\s*import\s+(?:type\s+)?(\{[^}]*\}|[^;\n]*?)\s*from\s*["']([^"']+)["']/gmu)) {
     found.push({ specifier: match[2] ?? "", names: bound(match[1] ?? "") })
   }
   for (const match of text.matchAll(/import\(\s*["']([^"']+)["']\s*\)/gu)) found.push({ specifier: match[1] ?? "", names: new Set() })
-  // A side-effect import names no symbol, but it is still a use of the module, and an empty set says so.
-  for (const match of text.matchAll(/^\s*import\s*["']([^"']+)["']/gmu)) found.push({ specifier: match[1] ?? "", names: new Set(["*"]) })
   return found
 }
 
@@ -92,6 +94,17 @@ describe("the tree carries no dead export", () => {
       }
     }
     expect(unused).toEqual([])
+  })
+
+  test("a side-effect import reaches its module but binds nothing, and does not swallow the next import", () => {
+    const both = 'import "./side.js"\nimport Foo from "./other.js"\nexport const x = Foo\n'
+    const entries = imports(both)
+    const side = entries.find(entry => entry.specifier === "./side.js")
+    // It is a use of `./side.js` (so that module is reached), but it names no symbol: it keeps no export alive.
+    expect(side, "the side-effect import was not read").toBeDefined()
+    expect(side!.names).toEqual(new Set())
+    // The `from` clause after it still binds its own default, which a spanning match would have lost.
+    expect(entries.find(entry => entry.specifier === "./other.js")?.names).toEqual(new Set(["Foo"]))
   })
 
   test("the check reads imports, not mentions, so a comment or a same-named local does not keep an export alive", () => {
