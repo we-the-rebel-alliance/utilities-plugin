@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+No method, option or behaviour changes. A Release is created once, and none of its assets is ever replaced.
+
+- `release.yml` passes the staged native files to the reusable release workflow as `extra-artifact`, which joins them to
+  `release/` before `SHA256SUMS` is written. The `attach` job is gone, so nothing uploads an asset after the Release
+  exists and no `--clobber` appears.
+- The reusable release workflow is pinned at `d4ae29804df00b27eacbb1acc3490d5416725e0d`, the commit that accepts
+  `extra-artifact`.
+- `scripts/release-sums.mjs` is the checker only: `sumsProblems` holds a finished Release to the rule a host applies,
+  and `sumsText` and the `--check-present` weaker check went with the second write they served.
+- `verify` keeps reading the Release back: every asset is downloaded, `sha256sum -c SHA256SUMS` passes over all twelve
+  or three, and each file but the sums and its signature is named in it.
+
 ## 0.0.9 (2026-12-08)
 
 The OpenCode 2.4.5 baseline: the host API, the contract and the reusable workflows move up together, and no method,

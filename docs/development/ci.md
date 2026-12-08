@@ -40,15 +40,16 @@ uploads them. It publishes nothing: the release job reads this run's artifacts.
 ## `release.yml`
 
 Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml`, which checks that the tag is on `master` and names
-`package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, writes bare-name
-`SHA256SUMS` over the tarball and `conformance.json` only, checks the files against it and creates the GitHub Release.
-`native`, which runs before the Release exists, stages the successful `native.yml` run on the tagged commit, its
-`native.json` and the programs it pins, each verified against the manifest and attested by the run; `attach` downloads
-the published files into one folder, adds exactly those staged files by bare name, and rewrites `SHA256SUMS` over every
-asset with `scripts/release-sums.mjs`, uploading the new sums first and the files it names after. `verify` then downloads
-every published asset and holds it to the rule a host applies: each file but `SHA256SUMS` and `SHA256SUMS.minisig` is
-named in the sums, `sha256sum -c SHA256SUMS` passes over all of them, and the count is twelve, or three. A tag whose
-commit has no successful native run publishes the tarball, the conformance report and `SHA256SUMS` only.
+`package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, copies in the files of
+the `extra-artifact` the caller names, writes bare-name `SHA256SUMS` once over every file in `release/`, checks them
+against it and creates the GitHub Release. `native`, which runs before the Release exists, stages the successful
+`native.yml` run on the tagged commit, its `native.json` and the programs it pins, each verified against the manifest and
+attested by the run, and uploads them as `native-files`; the `release` job passes that name on when the run exists.
+Nothing uploads an asset after the Release exists, so no published file is ever replaced and there is no `--clobber`.
+`verify` then downloads every published asset and holds it to the rule a host applies: each file but `SHA256SUMS` and
+`SHA256SUMS.minisig` is named in the sums, `sha256sum -c SHA256SUMS` passes over all of them, and the count is twelve, or
+three. A tag whose commit has no successful native run publishes the tarball, the conformance report and `SHA256SUMS`
+only.
 [Release](release.md) has the steps a person runs.
 
 ## `docs.yml`

@@ -127,9 +127,10 @@ A release is the tag `v<version>` on a `master` commit whose CI passed. The vers
 prepared in a `chore(release): prepare vX.Y.Z` pull request. The owner then runs `npx plugin-kit release <version>` on
 that `master` commit, which checks the gate and cuts the tag locally, and pushes it; only the 0.0.x line releases. The
 release workflow checks the tag again, runs `plugin-kit check` against the committed `dist/`, packs the tarball with the
-conformance report and `SHA256SUMS`, and attaches the native programs and `native.json` from the tagged commit's native
-run when that run exists, then rewrites `SHA256SUMS` over every asset so a host installs the Release. Nothing is published
-to npm: a consumer pins the tag, and the committed `dist/index.js` is what the tag installs.
+conformance report and `SHA256SUMS`, and includes the native programs and `native.json` from the tagged commit's native
+run when that run exists, in the one `SHA256SUMS` it writes, so a host installs the Release. Nothing is published to npm
+and no published asset is ever replaced: a consumer pins the tag, and the committed `dist/index.js` is what the tag
+installs.
 
 ## Licence
 

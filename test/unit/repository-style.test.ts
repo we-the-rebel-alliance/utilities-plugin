@@ -92,6 +92,7 @@ type WorkflowJob = {
   readonly steps?: readonly {
     readonly run?: string
     readonly uses?: string
+    readonly "with"?: Readonly<Record<string, unknown>>
     readonly env?: Readonly<Record<string, string>>
   }[]
 }
@@ -101,10 +102,13 @@ type Workflow = {
   readonly concurrency?: string | { readonly group?: string }
 }
 
+/** A GitHub Actions expression. The `$` is concatenated so no string holds a template placeholder. */
+const expression = (body: string) => `$${`{{ ${body} }}`}`
+
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
 
 /** The org's reusable workflows, pinned to the commit this repository reviewed. */
-const REUSABLE = "9845d9676dc7424f09171cec82ebefa97e77b88a"
+const REUSABLE = "d4ae29804df00b27eacbb1acc3490d5416725e0d"
 const reusable = (name: string) => `we-the-rebel-alliance/.github/.github/workflows/${name}@${REUSABLE}`
 
 describe("the repository style", () => {
@@ -273,12 +277,13 @@ describe("the repository style", () => {
     const release = jobs["release"]
     expect(release?.uses).toBe(reusable("reusable-plugin-release.yml"))
     expect(release?.permissions).toMatchObject({ contents: "write" })
-    expect(release?.["with"]).toMatchObject({ runner: "boxd-public" })
-    // The reusable workflow creates the Release. The other jobs only stage and attach extra assets, and never run a
-    // release command of their own.
-    const attach = jobs["attach"]
-    expect(attach?.needs).toEqual(expect.arrayContaining(["release", "native"]))
-    expect(attach?.permissions).toMatchObject({ contents: "write" })
+    expect(release?.["with"]).toMatchObject({
+      runner: "boxd-public",
+      // The native files the `native` job staged join `release/` before the sums is written.
+      "extra-artifact": expression("needs.native.outputs.present == 'true' && 'native-files' || ''"),
+    })
+    // The reusable workflow creates the Release. No other job runs a release command of its own, and nothing uploads an
+    // asset after the Release exists.
     const verify = jobs["verify"]
     expect(verify?.needs).toEqual(expect.arrayContaining(["release"]))
     expect((verify?.steps ?? []).map(step => step.run ?? "").join("\n")).toContain("sha256sum -c SHA256SUMS")
@@ -286,6 +291,19 @@ describe("the repository style", () => {
       const runs = (job.steps ?? []).map(step => step.run ?? "").join("\n")
       expect(runs, `${name} creates the Release itself`).not.toMatch(/gh release create|npm publish/u)
     }
+  })
+
+  test("the Release creates its assets once: no attach job, no --clobber, no asset upload after it", () => {
+    // A published asset is never replaced (how-we-work/repository-style.md). The `extra-artifact` input is why there is
+    // no second upload at all: the native files are part of the one sums and the one `gh release create`.
+    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
+    expect(jobs["attach"], "release.yml still has an `attach` job").toBeUndefined()
+    for (const [name, job] of Object.entries(jobs)) {
+      const runs = (job.steps ?? []).map(step => step.run ?? "").join("\n")
+      expect(runs, `${name} rewrites a published asset`).not.toMatch(/--clobber/u)
+      expect(runs, `${name} uploads an asset after the Release exists`).not.toMatch(/gh release upload/u)
+    }
+    expect(read(".github/workflows/release.yml")).not.toMatch(/--clobber/u)
   })
 
   test("the brand job runs the guard and its self-test", () => {
@@ -316,46 +334,33 @@ describe("the repository style", () => {
     expect(read("docs/fonts/openmono/OFL.txt")).toContain("SIL Open Font License")
   })
 
-  test("native staging and attach use the same exact-file directory and verify it", () => {
+  test("native staging passes exactly the manifest's files to the release, never a directory", () => {
     const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
     const stage = (jobs["native"]?.steps ?? []).find(step => step.run?.includes("attach-native.mjs"))
     expect(stage?.env?.["GH_TOKEN"]).toBeDefined()
     expect(stage?.run).toContain('--out "$RUNNER_TEMP/native-files/native"')
     expect(stage?.run).toContain('cp manifest/native.json "$RUNNER_TEMP/native-files/native.json"')
     expect(stage?.run).toContain('scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native"')
-    const attach = (jobs["attach"]?.steps ?? []).map(step => step.run ?? "").join("\n")
-    expect(attach).toContain('cp "$RUNNER_TEMP/native-files/native.json" manifest/native.json')
-    expect(attach).toContain('mapfile -t files < <(node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native")')
-    expect(attach).toContain(`cp "\${files[@]}" "$stage/"`)
-    expect(attach).not.toContain("native-files/*")
+    expect(stage?.run).not.toContain("native-files/*")
+    const upload = (jobs["native"]?.steps ?? []).find(step => step.uses?.includes("actions/upload-artifact"))
+    expect(upload?.["with"]).toMatchObject({ name: "native-files", path: `${expression("runner.temp")}/native-files` })
   })
 
-  test("the attach job rewrites SHA256SUMS over every asset, and uploads it before the files it names", () => {
-    // metal keeps nothing when a release carries a file its SHA256SUMS does not name (metal#452, utilities-plugin#67).
+  test("the native-files artifact holds only native.json and the staged programs", () => {
+    // Every regular file under the artifact becomes a Release asset, because the reusable release copies each one into
+    // `release/` before the sums is written. A stray file here is a thirteenth asset and a failed `verify`.
     const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
-    const attach = (jobs["attach"]?.steps ?? []).map(step => step.run ?? "").join("\n")
-    // The files the reusable workflow published come back into one folder first, and are checked before the rewrite. The
-    // check covers the files that are there, because a re-run's sums already names the native files this attempt fetches.
-    expect(attach).toContain("--pattern SHA256SUMS --pattern '*.tgz' --pattern conformance.json")
-    expect(attach).toContain('node scripts/release-sums.mjs --check-present "$stage"')
-    // Then the native files join them, and the sums is written over the whole folder and checked by sha256sum.
-    expect(attach).toContain('cp "$RUNNER_TEMP/native-files/native.json" "$stage/native.json"')
-    expect(attach).toContain(`cp "\${files[@]}" "$stage/"`)
-    expect(attach).toContain('node scripts/release-sums.mjs "$stage"')
-    expect(attach).toContain('node scripts/release-sums.mjs --check "$stage"')
-    expect(attach).toContain('(cd "$stage" && sha256sum -c SHA256SUMS)')
-    // --clobber replaces the sums the reusable workflow wrote rather than adding a second asset.
-    expect(attach).toContain('--repo "$GITHUB_REPOSITORY" --clobber')
-    // The sums goes up first and the files it names follow: a host refuses a file its sums omits, and tolerates a name
-    // with no file yet, so the Release is named at every moment of the upload.
-    const sumsAt = attach.indexOf('gh release upload "$GITHUB_REF_NAME" "$stage/SHA256SUMS"')
-    const filesAt = attach.indexOf(`gh release upload "$GITHUB_REF_NAME" "\${upload[@]}"`)
-    expect(sumsAt).toBeGreaterThanOrEqual(0)
-    expect(filesAt).toBeGreaterThan(sumsAt)
-    expect(attach).toContain('upload=("$stage/native.json")')
+    const stage = (jobs["native"]?.steps ?? []).find(step => step.run?.includes("attach-native.mjs"))
+    const script = stage?.run ?? ""
+    // Nothing is written inside the artifact folder but the two things the Release carries.
+    for (const line of script.split("\n").filter(line => line.includes(">"))) {
+      expect(line, `the staging step writes inside native-files: ${line}`).not.toMatch(/>\s*"?\$RUNNER_TEMP\/native-files/u)
+    }
+    // Anything else under the folder stops the job before the artifact is uploaded.
+    expect(script).toContain('find "$RUNNER_TEMP/native-files" -type f ! -path "$RUNNER_TEMP/native-files/native.json"')
   })
 
-  test("the sums helper is the one writer and the one checker of the release's list", () => {
+  test("the sums helper is the one checker of the release's list", () => {
     expect(JSON.parse(read("package.json")).files).toContain("dist")
     expect(read("scripts/release-sums.mjs")).toContain("export function sumsProblems")
     expect(existsSync(join(root, "test/unit/release-sums.test.ts"))).toBe(true)
@@ -364,7 +369,7 @@ describe("the repository style", () => {
   test("a verification job reads the finished Release back the way a host reads it", () => {
     const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
     const verify = (jobs["verify"]?.steps ?? []).map(step => step.run ?? "").join("\n")
-    expect(jobs["verify"]?.needs).toEqual(expect.arrayContaining(["release", "attach"]))
+    expect(jobs["verify"]?.needs).toEqual(expect.arrayContaining(["release", "native"]))
     expect(verify).toContain("gh release download \"$GITHUB_REF_NAME\" --repo \"$GITHUB_REPOSITORY\" --dir")
     expect(verify).toContain("sha256sum -c SHA256SUMS")
     expect(verify).toContain('scripts/release-sums.mjs" --check .')
