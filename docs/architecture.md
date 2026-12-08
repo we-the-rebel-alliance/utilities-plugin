@@ -21,7 +21,7 @@ program names (`time-keep`, `weather-signal`, `utilities-speech`) also sit in th
 
 ## Skills
 
-The package ships five skills (`skills/utilities`, `-time`, `-weather`, `-speech`, `-sessions`). OpenCode 2.4.1 does not
+The package ships five skills (`skills/utilities`, `-time`, `-weather`, `-speech`, `-sessions`). OpenCode 2.4.5 does not
 scan an installed plugin package's `skills/` folder: its skill roots are the config and agent directories, and
 `ctx.skill.transform` is the only loader a plugin has. `readSkills` reads every directory under `skills/` before
 anything registers, parses each `SKILL.md` front matter with the `yaml` package, and checks the name, the description
@@ -66,7 +66,7 @@ manifest has no skills key, so this is the plugin's own code.
 
 ## OpenCode APIs
 
-Only the public `@opencode/plugin` 2.4.1 context: `ctx.app.version`, `ctx.options`, `ctx.location`, `ctx.session.list`
+Only the public `@opencode/plugin` 2.4.5 context: `ctx.app.version`, `ctx.options`, `ctx.location`, `ctx.session.list`
 and `ctx.session.get`, `ctx.integration` (the `open-meteo` connection), `ctx.skill.transform` for the skills, and what
 `register` uses (`agent`, `tool`, `rpc`, `permission`). The bundle keeps `@opencode/plugin` external and inlines everything else, so a hot reload cannot mix a
 new entry with an old sibling module.

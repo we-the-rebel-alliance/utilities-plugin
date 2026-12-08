@@ -57,7 +57,7 @@ const handlerCall = (plan?: unknown) => ({
 test("every offline time and timer answer parses with the output schema its handler publishes", async () => {
   const handlers = createHandlers({
     provider: { invoke: (tool: Parameters<Runtime["invoke"]>[0], input: unknown, callSignal: AbortSignal) => runtime.invoke(tool, input, callSignal) } as unknown as Provider,
-    manifest, version, hostVersion: "2.4.1", access: "all",
+    manifest, version, hostVersion: "2.4.5", access: "all",
   }) as unknown as Record<string, { output: unknown; run: (input: unknown, call: MethodCall) => Promise<unknown> }>
   const cases: Array<[Parameters<Runtime["invoke"]>[0], object]> = [
     ["time_now", { format: "rfc3339", timezones: ["UTC"] }],

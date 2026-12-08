@@ -24,7 +24,7 @@ export interface SqliteDatabase {
 export type OpenDatabase = (path: string) => Promise<SqliteDatabase>
 
 /**
- * The tables and columns this stopgap reads, from OpenCode 2.4.1's schema (`session_v2`, `session_message`,
+ * The tables and columns this stopgap reads, from OpenCode 2.4.5's schema (`session_v2`, `session_message`,
  * `session_part`). A missing table or column is refused with the schema that was found, never a stack trace.
  */
 export const SCHEMA = {
@@ -63,7 +63,7 @@ export const openDatabase: OpenDatabase = async path => {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
-/** A parsed data column, or undefined when the text is not a JSON object. `data` columns are JSON text in 2.4.1. */
+/** A parsed data column, or undefined when the text is not a JSON object. `data` columns are JSON text in 2.4.5. */
 const object = (value: unknown): Readonly<Record<string, unknown>> | undefined => {
   if (typeof value !== "string") return undefined
   try {

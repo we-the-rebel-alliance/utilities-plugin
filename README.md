@@ -49,8 +49,8 @@ who wants those answers to be right without a web search or a second service.
   SHA-256 when the tagged commit has a successful native run. The release owner's bot adds the `utilities-speech` engines
   and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
   `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.4.1`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
-  by commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`; OpenCode's plugin API and SDK 2.4.1, pinned by version and `sha512`
+- **Consumes:** plugin-contract at `v0.4.3`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
+  by commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`; OpenCode's plugin API and SDK 2.4.5, pinned by version and `sha512`
   integrity; `time-keep` at commit `0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8` and `weather-signal` at commit
   `ae1dc3b644a37bc566e7d1d0de56576aa6ff45c5`, pinned in `native/sources.json`; the speech bridge's `aurum-core` at
   revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
@@ -75,7 +75,7 @@ who wants those answers to be right without a web search or a second service.
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.9
 opencode
 ```
 
@@ -219,7 +219,7 @@ sentence, so a tool can say `INPUT_INVALID: TIME_AMBIGUOUS: …` while the envel
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
-| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
 | `PLAN_USED` | the plan was already used by an earlier commit |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |

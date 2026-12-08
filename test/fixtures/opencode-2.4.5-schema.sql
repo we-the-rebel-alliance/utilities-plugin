@@ -1,4 +1,4 @@
--- The OpenCode 2.4.1 session schema, captured read-only from a real database on 2026-11-24.
+-- The OpenCode 2.4.5 session schema, captured read-only from a real database on 2026-12-08.
 -- Tables only, with their indexes: no data, no personal information. Fixtures build from this file.
 CREATE TABLE `project` (
           `id` text PRIMARY KEY,
@@ -56,10 +56,10 @@ CREATE TABLE `session_v2` (
           `resume_attempts` integer DEFAULT 0 NOT NULL,
           CONSTRAINT `fk_session_v2_project_id_project_id_fk` FOREIGN KEY (`project_id`) REFERENCES `project`(`id`) ON DELETE CASCADE
         );
+CREATE INDEX `session_v2_parent_time_updated_idx` ON `session_v2` (`parent_id`,`time_updated`);
 CREATE INDEX `session_v2_project_idx` ON `session_v2` (`project_id`);
-CREATE INDEX `session_v2_workspace_idx` ON `session_v2` (`workspace_id`);
-CREATE INDEX `session_v2_parent_idx` ON `session_v2` (`parent_id`);
 CREATE INDEX `session_v2_time_suspended_idx` ON `session_v2` (`time_suspended`) WHERE "session_v2"."time_suspended" is not null;
+CREATE INDEX `session_v2_workspace_idx` ON `session_v2` (`workspace_id`);
 CREATE TABLE `session_message` (
           `id` text PRIMARY KEY,
           `session_id` text NOT NULL,
@@ -71,8 +71,8 @@ CREATE TABLE `session_message` (
           CONSTRAINT `fk_session_message_session_id_session_v2_id_fk` FOREIGN KEY (`session_id`) REFERENCES `session_v2`(`id`) ON DELETE CASCADE
         );
 CREATE UNIQUE INDEX `session_message_session_seq_idx` ON `session_message` (`session_id`,`seq`);
-CREATE INDEX `session_message_session_type_seq_idx` ON `session_message` (`session_id`,`type`,`seq`);
 CREATE INDEX `session_message_session_time_created_id_idx` ON `session_message` (`session_id`,`time_created`,`id`);
+CREATE INDEX `session_message_session_type_seq_idx` ON `session_message` (`session_id`,`type`,`seq`);
 CREATE INDEX `session_message_time_created_idx` ON `session_message` (`time_created`);
 CREATE TABLE `session_part` (
           `message_id` text NOT NULL,

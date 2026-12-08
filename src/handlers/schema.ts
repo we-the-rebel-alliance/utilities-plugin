@@ -5,7 +5,7 @@ import type { JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest
  * A zod schema as the JSON Schema the register checks with. `io: "input"` keeps a defaulted field optional, so the
  * provider applies its default when it parses; `io: "output"` marks it required, as the handler's answer always has it.
  *
- * `pattern` and `format` are dropped as schema keywords: OpenCode 2.4.1 disables JSON Schema patterns unless a schema
+ * `pattern` and `format` are dropped as schema keywords: OpenCode 2.4.5 disables JSON Schema patterns unless a schema
  * is trusted, so the register's own checks and the provider's zod parse are what enforce them. A property NAMED
  * `format` or `pattern` is not a keyword: names inside `properties`, `patternProperties`, `$defs` and `definitions`
  * stay. Descriptions stay.

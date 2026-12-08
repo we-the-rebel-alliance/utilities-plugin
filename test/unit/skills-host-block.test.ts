@@ -1,5 +1,5 @@
 // Block-scalar descriptions are read as their text, not as `>`, `|`, `>-` or `|-`, on the real embedded OpenCode
-// 2.4.1 host. The host runs on an empty temporary project in a fresh process, so the answer comes from the plugin's
+// 2.4.5 host. The host runs on an empty temporary project in a fresh process, so the answer comes from the plugin's
 // registration alone.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"

@@ -30,7 +30,7 @@ and `native_install` pair and the `plan_speech_install` and `speech_install` pai
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
 | `npm run check` | everything: native files, lint, typecheck, the brand guard and its self-test, build, unit, pack, `plugin-kit check` |
-| `npm run kit:check` | T0, T1 on 2.4.1, the docs sections, forbidden patterns, no bundled kit |
+| `npm run kit:check` | T0, T1 on 2.4.5, the docs sections, forbidden patterns, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npm run typecheck`, `npm run lint`, `npm test`, `npm run bundle`, `npm run test:pack` | the smaller loops |
 | `npm run native:build`, `npm run native:ensure`, `npm run speech:manifest` | the native and speech build (specific to this plugin) |
@@ -51,7 +51,7 @@ scripts/                 only this plugin's native and speech build and its one 
 skills/                  utilities (main), utilities-time, utilities-weather, utilities-speech, utilities-sessions
 docs/                    the MkDocs site: index, getting-started/, guides/, development/, and the standard's
                          capabilities, configuration, accounts, automations, architecture and security pages
-test/unit                handlers, provider mapping, the mask, the stopgaps, and the real 2.4.1 host tests
+test/unit                handlers, provider mapping, the mask, the stopgaps, and the real 2.4.5 host tests
 test/pack                the packed tarball installs and its entry loads
 fixtures/                conformance evidence
 ```
@@ -60,7 +60,7 @@ fixtures/                conformance evidence
 
 1. **The manifest is the source of truth.** Add or change a method in `package.json` `capabilities.methods` first, then
    its handler in `src/handlers/`, then its test. Never register a tool or an RPC method by hand: `register` does it.
-2. **Register the skills.** OpenCode 2.4.1 does not scan an installed plugin package's `skills/` folder: its roots are
+2. **Register the skills.** OpenCode 2.4.5 does not scan an installed plugin package's `skills/` folder: its roots are
    the config and agent directories, and `ctx.skill.transform` is the only loader. `src/skills.ts` reads every
    `skills/*/SKILL.md`, parses the front matter with YAML (so `>` and `|` block descriptions fold to their text) and
    registers each after `register`. Every skill is checked before anything registers, so a missing or malformed file
@@ -86,7 +86,7 @@ fixtures/                conformance evidence
     than deprecate. The one documented exception is `sessions_grep`'s read-only SQLite connection (standard §4 rule 1).
 12. **One endpoint list**, in `src/provider/`: the Open-Meteo hosts in `provider/modules/weather/argv.ts` and the release
     URL in `provider/process/install.ts`.
-13. **Public OpenCode API only** (`@opencode/plugin` 2.4.1); the kit's forbidden list is final.
+13. **Public OpenCode API only** (`@opencode/plugin` 2.4.5); the kit's forbidden list is final.
 
 ## Adding a capability
 

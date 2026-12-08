@@ -24,7 +24,7 @@ it is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-a
 
 ## Requirements
 
-- OpenCode `>=2.4.1 <2.5.0`, tested on `2.4.1`.
+- OpenCode `>=2.4.1 <2.5.0`, tested on `2.4.5`.
 - Node 24 to build it. An install needs no build, because `dist/index.js` is committed.
 - An Open-Meteo commercial key only for commercial weather use. The free tier needs no key and is for non-commercial use.
 

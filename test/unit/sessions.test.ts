@@ -1,7 +1,7 @@
 // The two session stopgaps' logic: the schemas and dates, the public-session totals, and the read-only search's SQL,
 // schema and data-shape refusal, masking and byte caps. The bundle's one dynamic import, `bun:sqlite`, is asserted in
 // test/pack/install.spec.ts; here the opener is injected with `node:sqlite`, so the same SQL runs against a synthetic
-// database under vitest's Node. Every fixture builds from the recorded 2.4.1 schema in test/fixtures/, never from the
+// database under vitest's Node. Every fixture builds from the recorded 2.4.5 schema in test/fixtures/, never from the
 // production column list, so a fixture cannot silently drift from the host's own DDL.
 import { afterEach, describe, expect, test } from "vitest"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -24,7 +24,7 @@ const SECRETS = {
   password: ["hunt", "er2"].join(""),
 }
 
-const SCHEMA_SQL = readFileSync(fileURLToPath(new URL("../fixtures/opencode-2.4.1-schema.sql", import.meta.url)), "utf8")
+const SCHEMA_SQL = readFileSync(fileURLToPath(new URL("../fixtures/opencode-2.4.5-schema.sql", import.meta.url)), "utf8")
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
 const temp = () => { const root = mkdtempSync(join(tmpdir(), "utilities-sessions-unit-")); roots.push(root); return root }
@@ -164,9 +164,9 @@ interface FixtureOptions {
   readonly omit?: string
   /** Extra bulk parts whose text matches `needle-bulk`. */
   readonly rows?: number
-  /** A text part whose data is not the 2.4.1 envelope. */
+  /** A text part whose data is not the 2.4.5 envelope. */
   readonly badPart?: boolean
-  /** A message whose data is not the 2.4.1 envelope. */
+  /** A message whose data is not the 2.4.5 envelope. */
   readonly badMessage?: boolean
   /** A tool part with credentials in its input. */
   readonly secrets?: boolean
@@ -176,7 +176,7 @@ interface FixtureOptions {
   readonly unknownTime?: boolean
 }
 
-/** A synthetic database built from the recorded 2.4.1 DDL, with rows written here. */
+/** A synthetic database built from the recorded 2.4.5 DDL, with rows written here. */
 function fixture(options: FixtureOptions = {}) {
   const path = join(temp(), "opencode.db")
   const database = new DatabaseSync(path, { enableForeignKeyConstraints: false })
@@ -197,7 +197,7 @@ function fixture(options: FixtureOptions = {}) {
     id: "ses_fixture", project_id: "project-fixture", parent_id: null, slug: "fixture", title: `Fixture ${SECRETS.github}`,
     cost: 1, tokens_input: 1, tokens_output: 1, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0,
     time_created: now, time_updated: now + 1_000, time_busy: null, time_idle: null, time_archived: null,
-    directory: "/project", version: "2.4.1", agent: "build", model: "{}",
+    directory: "/project", version: "2.4.5", agent: "build", model: "{}",
   })
   const messageData = options.badMessage ? { body: "x" } : { type: "user", time: { created: now }, text: "please review needle-1" }
   insert("session_message", { id: "msg_1", session_id: "ses_fixture", type: "user", seq: 1, time_created: now, time_updated: now, data: JSON.stringify(messageData) })
