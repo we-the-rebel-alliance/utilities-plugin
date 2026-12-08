@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Downloads the artifacts of the native run the release manifest pins, verifies every NATIVE file against the manifest,
 // and stages those files for the GitHub Release (NATIVE-DESIGN §4, step 4). It never builds a binary: the release
-// re-verifies the bytes that were pinned. Speech files are not staged here: the release owner's bot carries the pinned
-// speech engine/model bytes across a re-cut, verified against `manifest/speech-assets.json`.
+// re-verifies the bytes that were pinned. The staged files make up the `native-files` artifact the release workflow
+// passes to the reusable release as `extra-artifact`. Speech files are not staged here: the release owner's bot carries
+// the pinned speech engine/model bytes across a re-cut, verified against `manifest/speech-assets.json`.
 //
 //   node scripts/attach-native.mjs --out <dir> [--repo owner/name] [--manifest manifest/native.json]
 //

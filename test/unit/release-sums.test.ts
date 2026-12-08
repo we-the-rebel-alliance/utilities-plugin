@@ -1,13 +1,13 @@
-// The release's SHA256SUMS covers every asset the Release carries. The reusable release workflow writes it over the
-// tarball and `conformance.json`; `attach` adds `native.json` and the native programs, so it rewrites the sums over all
-// of them with this script. A host refuses a Release that carries a file its sums does not name (metal#452,
+// The release's SHA256SUMS covers every asset the Release carries. The reusable release workflow writes it once, in
+// `build`, over the tarball, `conformance.json` and the native files the caller's `extra-artifact` names; nothing uploads
+// after the Release exists. A host refuses a Release that carries a file its sums does not name (metal#452,
 // utilities-plugin#67), so the rule is held here as well as in the workflow.
 import { createHash } from "node:crypto"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test } from "vitest"
-import { NOT_SUMMED, releaseNames, sumsProblems, sumsText } from "../../scripts/release-sums.mjs"
+import { NOT_SUMMED, releaseNames, sumsProblems } from "../../scripts/release-sums.mjs"
 
 const cleanups: string[] = []
 afterEach(() => {
@@ -22,6 +22,14 @@ function staged(names: readonly string[]): string {
   cleanups.push(directory)
   for (const name of names) writeFileSync(join(directory, name), `${name}\n`)
   return directory
+}
+
+/** `sha256sum` output over the folder's files, written the way the reusable release workflow writes it. */
+function writeSums(directory: string, names: readonly string[]): void {
+  const lines = names
+    .map(name => `${digest(readFileSync(join(directory, name), "utf8"))}  ${name}`)
+    .sort((a, b) => (a.slice(66) < b.slice(66) ? -1 : a.slice(66) > b.slice(66) ? 1 : 0))
+  writeFileSync(join(directory, "SHA256SUMS"), `${lines.join("\n")}\n`)
 }
 
 /** The twelve files a Release with a native run carries. */
@@ -44,7 +52,8 @@ describe("the release's SHA256SUMS", () => {
     expect(NOT_SUMMED).toEqual(["SHA256SUMS", "SHA256SUMS.minisig"])
     const directory = staged([...TWELVE, "SHA256SUMS", "SHA256SUMS.minisig"])
     expect(releaseNames(directory)).toEqual([...TWELVE].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)))
-    const lines = sumsText(directory).trimEnd().split("\n")
+    writeSums(directory, TWELVE)
+    const lines = readFileSync(join(directory, "SHA256SUMS"), "utf8").trimEnd().split("\n")
     expect(lines).toHaveLength(11)
     for (const line of lines) {
       const match = /^([0-9a-f]{64}) {2}(\S+)$/u.exec(line)
@@ -55,43 +64,36 @@ describe("the release's SHA256SUMS", () => {
     }
   })
 
-  test("is sorted, so two runs over the same bytes write the same file", () => {
-    const directory = staged([...TWELVE, "SHA256SUMS"])
-    const text = sumsText(directory)
-    const names = text.trimEnd().split("\n").map(line => line.slice(66))
-    expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)))
-    repeat(directory, text)
-    expect(sumsText(directory)).toBe(text)
-  })
-
   test("passes the check when it names every file, once, with its digest", () => {
     const directory = staged([...TWELVE])
-    writeFileSync(join(directory, "SHA256SUMS"), sumsText(directory))
+    writeSums(directory, TWELVE)
     expect(sumsProblems(directory)).toEqual([])
   })
 
   test("reports a file the sums leaves out, which is the defect a host refuses", () => {
     const directory = staged([...TWELVE])
-    const lines = sumsText(directory).trimEnd().split("\n")
-    writeFileSync(join(directory, "SHA256SUMS"), `${lines.filter(line => !line.endsWith("native.json")).join("\n")}\n`)
+    writeSums(directory, TWELVE.filter(name => name !== "native.json"))
     expect(sumsProblems(directory)).toEqual(["native.json is in the folder and not in SHA256SUMS"])
   })
 
   test("reports a wrong digest, a self-entry, a directory and a file the sums names but the folder lacks", () => {
     const directory = staged([...TWELVE])
-    const lines = sumsText(directory).trimEnd().split("\n")
-    const wrong = lines.map(line => (line.endsWith("native.json") ? `${"0".repeat(64)}  native.json` : line))
-    writeFileSync(join(directory, "SHA256SUMS"), `${wrong.join("\n")}\n${"0".repeat(64)}  SHA256SUMS\n`)
+    writeSums(directory, TWELVE)
+    const sums = readFileSync(join(directory, "SHA256SUMS"), "utf8")
+    const wrong = sums.replace(/^[0-9a-f]{64} {2}native\.json$/mu, `${"0".repeat(64)}  native.json`)
+    writeFileSync(join(directory, "SHA256SUMS"), `${wrong}${"0".repeat(64)}  SHA256SUMS\n`)
     const problems = sumsProblems(directory)
     expect(problems).toContain("native.json does not match its digest")
     expect(problems).toContain("SHA256SUMS names the sums file itself")
 
     const nested = staged([...TWELVE])
-    writeFileSync(join(nested, "SHA256SUMS"), `${sumsText(nested).trimEnd()}\n${"0".repeat(64)}  ./binary\n`)
+    writeSums(nested, TWELVE)
+    writeFileSync(join(nested, "SHA256SUMS"), `${readFileSync(join(nested, "SHA256SUMS"), "utf8")}${"0".repeat(64)}  ./binary\n`)
     expect(sumsProblems(nested)).toContain("./binary is not a bare name")
 
     const missing = staged([...TWELVE])
-    writeFileSync(join(missing, "SHA256SUMS"), `${sumsText(missing).trimEnd()}\n${"0".repeat(64)}  absent.gz\n`)
+    writeSums(missing, TWELVE)
+    writeFileSync(join(missing, "SHA256SUMS"), `${readFileSync(join(missing, "SHA256SUMS"), "utf8")}${"0".repeat(64)}  absent.gz\n`)
     expect(sumsProblems(missing)).toContain("absent.gz is in SHA256SUMS and not in the folder")
   })
 
@@ -100,10 +102,3 @@ describe("the release's SHA256SUMS", () => {
     expect(() => releaseNames(staged([]))).toThrow(/holds no release file/u)
   })
 })
-
-/** Writes the sums again, so the sorted-order test compares a second run to the first. */
-function repeat(directory: string, text: string) {
-  mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, "SHA256SUMS"), text)
-  expect(readFileSync(join(directory, "SHA256SUMS"), "utf8")).toBe(text)
-}

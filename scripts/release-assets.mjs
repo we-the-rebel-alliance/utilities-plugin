@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Prints the exact asset paths `gh release create` must upload for the pinned native files, one per line: every `name`
-// in `manifest/native.json` (each module platform and each licence). The release never passes `release/native`,
-// `release/native/*` or a `find` listing, so a directory can never reach `gh release create` as an asset. Every listed
-// file must be staged, and a staged file no manifest names is refused: the release carries exactly what the pins
-// describe. Speech files are not listed: the release owner's bot carries the pinned speech bytes across a re-cut.
+// Prints the exact asset paths the release carries for the pinned native files, one per line: every `name` in
+// `manifest/native.json` (each module platform and each licence). The staging step passes this list around rather than
+// `native-files/native`, `native-files/native/*` or a `find` listing, so a directory can never reach the release as an
+// asset. Every listed file must be staged, and a staged file no manifest names is refused: the release carries exactly
+// what the pins describe. Speech files are not listed: the release owner's bot carries the pinned speech bytes across a
+// re-cut.
 //
 //   node scripts/release-assets.mjs <staging directory>
 //
