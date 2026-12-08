@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds the native files for one platform from pinned sources. Developer and release use only; nothing runs on install.
+# Builds the native files for one platform from this repository's own crates. Developer and release use only; nothing
+# runs on install.
 #   time-keep, weather-signal -> build/native/<platform>/, with its NOTICE
 #   the speech engine         -> build/speech-assets/utilities-speech-<platform>, where ONNX Runtime allows one
 #   the pinned models         -> build/speech-assets/, on every platform
@@ -12,8 +13,8 @@
 # Ubuntu 22.04 and the engine on Ubuntu 24.04, and its assemble job merges them (GLIBC_FLOORS in src/domain/contract.ts).
 # --speech-only stops after the engine's closure check: the notices, the manifests and the input record need the
 # programs too. --floors refuses a Linux binary that requires a newer glibc than its floor.
-# NATIVE_BUILD_ROOT holds the source checkouts and cargo's target directory, so later builds are incremental. It
-# defaults to a folder in the user cache and must be outside the repository.
+# NATIVE_BUILD_ROOT holds cargo's target directory, so later builds are incremental. It defaults to a folder in the
+# user cache and must be outside the repository.
 # <platform> defaults to this machine. Building for another platform adds its Rust target and needs a cross linker: on
 # x86-64, linux-arm64-gnu builds with Ubuntu's aarch64-linux-gnu cross compiler (gcc-aarch64-linux-gnu,
 # g++-aarch64-linux-gnu and libc6-dev-arm64-cross). NATIVE_CARGO=zigbuild with cargo-zigbuild sets its own. darwin-x64
@@ -98,20 +99,10 @@ cargo_build() { cargo "+$RUST" "$CARGO" --locked --release --target "$TARGET" --
 built=()
 for name in time-keep weather-signal; do
   (( PROGRAMS )) || break
-  repo="$(json "$ROOT/native/sources.json" ".binaries['$name'].repo")"
-  commit="$(json "$ROOT/native/sources.json" ".binaries['$name'].commit")"
-  dir="$NATIVE_BUILD_ROOT/src/$name"
-  if [[ ! -d "$dir/.git" ]]; then
-    git init -q "$dir"
-    git -C "$dir" remote add origin "$repo"
-    git -C "$dir" fetch -q --depth=1 origin "$commit"
-    git -C "$dir" checkout -q --detach FETCH_HEAD
-  fi
-  [[ "$(git -C "$dir" rev-parse HEAD)" == "$commit" ]] || { echo "$name: the checkout is not at $commit" >&2; exit 1; }
-  [[ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ]] || { echo "$name: the checkout has local changes" >&2; exit 1; }
-  cmp -s "$dir/Cargo.lock" "$ROOT/native/locks/$name.Cargo.lock" || { echo "$name: Cargo.lock differs from native/locks/$name.Cargo.lock" >&2; exit 1; }
-  cmp -s "$dir/LICENSE" "$ROOT/licenses/upstream/$name-MIT.txt" || { echo "$name: LICENSE differs from licenses/upstream/$name-MIT.txt" >&2; exit 1; }
-  cargo_build "$dir/Cargo.toml"
+  manifest="$(json "$ROOT/native/sources.json" ".binaries['$name']")"
+  [[ -f "$ROOT/$manifest" ]] || { echo "$name: no $manifest in this repository" >&2; exit 1; }
+  cmp -s "$ROOT/$(dirname "$manifest")/LICENSE" "$ROOT/licenses/upstream/$name-MIT.txt" || { echo "$name: LICENSE differs from licenses/upstream/$name-MIT.txt" >&2; exit 1; }
+  cargo_build "$ROOT/$manifest"
   mkdir -p "$PKG"
   install -m 0755 "$CARGO_TARGET_DIR/$TARGET/release/$name" "$PKG/$name"
   built+=("$PKG/$name")
@@ -138,6 +129,6 @@ fi
 node "$ROOT/scripts/native-models.mjs"
 
 node "$ROOT/scripts/native-closure.mjs" ${FLOORS[@]+"${FLOORS[@]}"} "$PLATFORM" "${built[@]}"
-node "$ROOT/scripts/native-notices.mjs" "$PLATFORM" "$NATIVE_BUILD_ROOT/src" ${speech[@]+"${speech[@]}"}
+node "$ROOT/scripts/native-notices.mjs" "$PLATFORM" ${speech[@]+"${speech[@]}"}
 node "$ROOT/scripts/native-files.mjs"
 node "$ROOT/scripts/native-ensure.mjs" --record "$PLATFORM"
