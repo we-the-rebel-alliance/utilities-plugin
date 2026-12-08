@@ -7,7 +7,7 @@ site/
 # Native build outputs (npm run native:build): binaries, speech engine and models, notices, provenance and manifests.
 build/
 manifest/native.json
-# The folded crate's own cargo target, from running its suite with this crate as the manifest.
-native/time-keep/target/
+# Cargo's output for a crate vendored to native/ (npm run native:build keeps its own target under NATIVE_BUILD_ROOT).
+native/*/target/
 test/.skills-host-*
 opencode-probe.db
