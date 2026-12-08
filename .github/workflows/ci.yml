@@ -163,6 +163,13 @@ jobs:
       # Strict: CI has Rust 1.96.0 and the native prerequisites, so the full native gate runs and nothing skips.
       - name: Build the native files (strict)
         run: npm run native:ensure
+      # The folded crate's own suite, from this repository alone: it proves the program the build just produced came from
+      # a source that passes its tests here, not from a repository that no longer exists. It shares the build's target
+      # directory, so its dependencies are not compiled twice.
+      - name: The folded time-keep crate's suite
+        run: cargo test --locked --manifest-path native/time-keep/Cargo.toml
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/native-build/target
       - run: npm run check
 
   ci:
