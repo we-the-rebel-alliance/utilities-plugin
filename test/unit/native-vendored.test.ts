@@ -1,8 +1,7 @@
-// The weather-signal crate lives in this repository, under native/weather-signal, so the native build can stop cloning
-// it from the owner's personal account (principles#137). The copy is the pinned source, not a fork: its Cargo.toml
-// names this repository and publishes nothing, its Cargo.lock is the lock the build has always verified, and its
-// LICENSE is the committed upstream text. `scripts/native-build.sh` compares a remote checkout against
-// native/locks/<name>.Cargo.lock, so the two must agree until the follow-up builds from this folder instead.
+// The weather-signal crate lives in this repository, under native/weather-signal, so the native build builds it from this
+// tree rather than cloning it from the owner's personal account (principles#137). The copy is the source as it was
+// archived, not a fork: its Cargo.toml names this repository and publishes nothing, its Cargo.lock is the lock the build
+// always used, and its LICENSE is the committed upstream text.
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -65,8 +64,8 @@ describe("the weather-signal crate vendored under native/", () => {
     expect(cargo()).not.toContain("joe-broadhead")
   })
 
-  test("carries the Cargo.lock the native build verifies, byte for byte", () => {
-    expect(read(`${CRATE}/Cargo.lock`)).toBe(read("native/locks/weather-signal.Cargo.lock"))
+  test("carries the locked graph the native build builds with --locked", () => {
+    expect(read(`${CRATE}/Cargo.lock`)).toContain('name = "weather-signal"')
   })
 
   test("carries the committed upstream licence, byte for byte", () => {

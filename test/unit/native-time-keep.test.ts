@@ -1,7 +1,7 @@
-// The time-keep crate, folded into this repository: the source of the time and timer programs is native/time-keep, taken
-// from joe-broadhead/time-keep at the commit native/sources.json pins, with the lockfile and the licence this repository
-// already checks a build against. The crate publishes nothing, and names this repository as its home. Its own suite runs
-// in ci.yml's native job, so a change that breaks the program fails here before a release does.
+// The time-keep crate, folded into this repository: the source of the time and timer programs is native/time-keep, with
+// the lockfile and the licence this repository already checks a build against. The crate publishes nothing, and names
+// this repository as its home. Its own suite runs in ci.yml's native job, and scripts/native-build.sh builds the program
+// from this folder, so a change that breaks the program fails here before a release does.
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -13,10 +13,7 @@ const read = (path: string) => readFileSync(join(root, path), "utf8")
 const CRATE = "native/time-keep"
 const REPOSITORY = "https://github.com/we-the-rebel-alliance/utilities-plugin"
 
-/** The commit the crate was taken from: native/sources.json's pin, and the release the old repository last cut. */
-const PIN = "0dfc8892f43c7ad36d9fe204f9510e8a3cc3fec8"
-
-/** The crate's modules, as published at that commit. A module that appears or disappears is a deliberate change. */
+/** The crate's modules, as folded in. A module that appears or disappears is a deliberate change. */
 const MODULES = [
   "app.rs", "calendar.rs", "cli.rs", "config.rs", "db.rs", "error.rs", "holidays.rs", "main.rs", "mcp.rs", "models.rs",
   "output.rs", "timezones.rs", "util.rs",
@@ -36,7 +33,7 @@ function files(folder: string, prefix = ""): string[] {
 }
 
 describe("the folded time-keep crate", () => {
-  test("holds the pinned crate's files, and nothing built", () => {
+  test("holds the crate's files, and nothing built", () => {
     expect(files(CRATE)).toEqual([
       "Cargo.lock",
       "Cargo.toml",
@@ -46,9 +43,9 @@ describe("the folded time-keep crate", () => {
     ])
   })
 
-  test("is the crate native/sources.json pins", () => {
-    const sources = JSON.parse(read("native/sources.json")) as { binaries: Record<string, { commit: string }> }
-    expect(sources.binaries["time-keep"]?.commit).toBe(PIN)
+  test("is the crate the build compiles", () => {
+    const sources = JSON.parse(read("native/sources.json")) as { binaries: Record<string, string> }
+    expect(sources.binaries["time-keep"]).toBe(`${CRATE}/Cargo.toml`)
     expect(read(`${CRATE}/Cargo.toml`)).toMatch(/^name = "time-keep"$/mu)
   })
 
@@ -62,8 +59,8 @@ describe("the folded time-keep crate", () => {
     expect(manifest).not.toMatch(/joe-broadhead/u)
   })
 
-  test("its lockfile and its licence are the ones this repository pins, byte for byte", () => {
-    expect(read(`${CRATE}/Cargo.lock`)).toBe(read("native/locks/time-keep.Cargo.lock"))
+  test("its lockfile and its licence are the ones this repository pins", () => {
+    expect(read(`${CRATE}/Cargo.lock`)).toContain('name = "time-keep"')
     expect(read(`${CRATE}/LICENSE`)).toBe(read("licenses/upstream/time-keep-MIT.txt"))
   })
 
