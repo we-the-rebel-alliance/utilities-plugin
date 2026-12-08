@@ -38,7 +38,7 @@ export class NativeError extends Error {
   }
 }
 
-export interface NativeExecutable {
+interface NativeExecutable {
   readonly name: string
   readonly bytes: number
   readonly sha256: string

@@ -11,7 +11,7 @@ const SHA256 = /^[0-9a-f]{64}$/
 const SHA1 = /^[0-9a-f]{40}$/
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 /** The platform names a native plugin ships, exactly: the four the native repositories build (UPDATED-6). Any other name is refused. */
-export const PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-x64-gnu", "linux-arm64-gnu"]
+const PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-x64-gnu", "linux-arm64-gnu"]
 
 const isBytes = (value) => Number.isSafeInteger(value) && value > 0
 

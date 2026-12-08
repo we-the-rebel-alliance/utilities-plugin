@@ -11,7 +11,7 @@ type Region = typeof GB_REGIONS[number]
 const TAGGED: ReadonlySet<string> = new Set(["GB", "IM"])
 
 interface NativeHoliday { readonly country_code: string; readonly country: string; readonly date: string; readonly name: string }
-export interface Holiday extends NativeHoliday { readonly nationwide: boolean; readonly regions: Region[] }
+interface Holiday extends NativeHoliday { readonly nationwide: boolean; readonly regions: Region[] }
 
 export function mark(holiday: NativeHoliday): Holiday {
   if (!TAGGED.has(holiday.country_code)) return { ...holiday, nationwide: true, regions: [] }

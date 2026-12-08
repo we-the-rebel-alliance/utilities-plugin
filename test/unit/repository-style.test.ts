@@ -264,10 +264,14 @@ describe("the repository style", () => {
     expect(read(".github/workflows/docs.yml")).toMatch(/workflow_dispatch:/u)
   })
 
-  test("every workflow that runs an action on our runners carries the runner's CA bundle", () => {
+  test("a workflow that runs an action on our runners carries the runner's CA bundle", () => {
     // The runner intercepts TLS and Node trusts only its bundled roots, so setup-node and every Pages action fail with
     // SELF_SIGNED_CERT_IN_CHAIN until NODE_EXTRA_CA_CERTS names the Ubuntu bundle. A caller's `env` never reaches a
     // called workflow, so each workflow that runs an action states it for itself, at workflow level or per job.
+    //
+    // `docs.yml` runs no action at all: it only calls `reusable-docs-publish.yml`, which carries the bundle for the
+    // Pages actions it runs itself. So a `docs.yml` with no `env` is correct, and a `docs.yml` that grows an action
+    // without the bundle fails here.
     const missing: string[] = []
     for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/native.yml", ".github/workflows/release.yml"]) {
       const document = parseYaml(read(path)) as { env?: Record<string, string>; jobs?: Record<string, WorkflowJob> }
@@ -279,26 +283,30 @@ describe("the repository style", () => {
       }
     }
     expect(missing).toEqual([])
+    // The claim is symmetric: the Pages workflow runs no action, and the workflow it calls carries the bundle.
+    const pages = workflow(".github/workflows/docs.yml").jobs?.["pages"]
+    expect(pages?.steps ?? [], "docs.yml runs a step of its own").toEqual([])
+    expect(pages?.uses).toBe(reusable("reusable-docs-publish.yml"))
   })
 
-  test("every job runs on our runner, named directly, apart from the two hosted macOS rows", () => {
+  test("every job runs on our runner, named directly, apart from the two hosted macOS jobs", () => {
     // Decision 0025: a workflow names its scale set, never a variable that could fall back to GitHub's Linux runners.
-    // The one exception is a macOS job, which has two hosted labels and so names the matrix value.
+    // A macOS job names its hosted image the same way, one label per job.
     const found: string[] = []
     for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/native.yml", ".github/workflows/release.yml"]) {
       for (const [name, job] of Object.entries(workflow(path).jobs ?? {})) {
         if (job.uses) continue
         const runner = job["runs-on"] ?? ""
-        const hosted = runner === expression("matrix.runner")
-        if (!hosted && !["boxd", "boxd-public", "boxd-windows", "boxd-deploy"].includes(runner)) found.push(`${path}: ${name} runs on ${JSON.stringify(runner)}`)
+        const ours = ["boxd", "boxd-public", "boxd-windows", "boxd-deploy"].includes(runner)
+        const hosted = /^macos-/u.test(runner)
+        if (!ours && !hosted) found.push(`${path}: ${name} runs on ${JSON.stringify(runner)}`)
       }
     }
     expect(found).toEqual([])
-    // The only matrix runner is the macOS job, and both of its rows are hosted macOS images.
-    const native = parseYaml(read(".github/workflows/native.yml")) as { jobs?: Record<string, { strategy?: { matrix?: { include?: { runner?: string }[] } } }> }
-    const hosts = (native.jobs?.["build-macos"]?.strategy?.matrix?.include ?? []).map(row => row.runner ?? "")
-    expect(hosts.length).toBeGreaterThan(0)
-    for (const host of hosts) expect(host).toMatch(/^macos-/u)
+    // No job anywhere names its runner through a variable.
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/native.yml", ".github/workflows/release.yml"]) {
+      expect(read(path), `${path} names a runner through a variable`).not.toContain("runs-on: $")
+    }
   })
 
   test("no workflow that calls a reusable one repeats the concurrency group the callee holds", () => {

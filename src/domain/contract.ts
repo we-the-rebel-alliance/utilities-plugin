@@ -1,7 +1,5 @@
 // Shared contract for the provider, the handlers and the native packaging: types, constant tables and the routing rule.
 
-/** The plugin's one name (contract §3): plugin id, tool namespace, RPC id and bus prefix. */
-export const NAME = "utilities"
 /** The Open-Meteo integration that holds the optional commercial API key. */
 export const WEATHER_INTEGRATION = "open-meteo"
 export const WEATHER_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"

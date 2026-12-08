@@ -211,7 +211,6 @@ function capRows(rows: readonly SessionRow[], skeleton: Pick<SessionsOutput, "wi
 export async function grep(raw: unknown, source: GrepSource): Promise<GrepOutput> {
   bounded(raw, LIMITS.input, "INPUT_LIMIT")
   const input: GrepInput = parse(grepInput, raw, "INPUT_INVALID")
-  const _now = source.now?.() ?? Date.now()
   const from = input.from === undefined ? null : epoch(input.from)
   const to = input.to === undefined ? null : epoch(input.to)
   if (from !== null && to !== null && from > to) fail("INPUT_INVALID", { message: "The tool input is invalid. from is after to." })

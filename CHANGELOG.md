@@ -4,19 +4,23 @@
 
 No method, option or behaviour changes. A Release is created once, and none of its assets is ever replaced.
 
-- `docs.yml` sets `NODE_EXTRA_CA_CERTS` to the runner's CA bundle, as `ci.yml` and `release.yml` already do, so the Pages
-  actions trust `boxd-public`'s TLS instead of failing with `self-signed certificate in certificate chain`. A caller's
-  `env` never reaches a called workflow, so the file states it for itself.
-- `native.yml` states the same bundle once at workflow level, and its Linux job names `boxd-public` directly instead of
-  passing it through the matrix: the two macOS builds move into a job of their own, because the organisation's rules
-  read every `runs-on` and a matrix value is never one of our runners.
+- `native.yml` names its runner directly in every job: the Linux job says `boxd-public` instead of passing it through the
+  matrix, and the two macOS builds are two jobs of their own, `macos-26` and `macos-15-intel`, because a matrix value is
+  never one of our runners and a hosted label is a runner. The job states `NODE_EXTRA_CA_CERTS` once at workflow level,
+  and its `container` is two strings rather than a template over an object.
+- darwin-x64 stages the programs and takes a speech engine only if the build produced one: ONNX Runtime ships no
+  prebuilt static library for x86_64-apple-darwin, so the unconditional copy failed the job under `set -euo pipefail`.
+- `docs.yml` states why it sets no `NODE_EXTRA_CA_CERTS`: it runs no action of its own, and the Pages actions run inside
+  `reusable-docs-publish.yml`, which carries the runner's CA bundle for its own jobs. A caller's `env` never reaches a
+  called workflow, so an `env` here would be a no-op.
 - `@opencode/client` is no longer a dev dependency: no file imports it, and `@opencode/plugin` and `@opencode/sdk`
   resolve it themselves. The lockfile is otherwise unchanged.
-- The dead code is gone: `cachedNative`, `weatherHosts`, `DEFAULT_VOICE` and the `WeatherKey` alias reached nothing, and
-  the helpers only their own file used are no longer exported. `test/unit/exports.test.ts` fails on the next one.
-- The docs say what the tree is: the Pages workflow's TLS setting, the two macOS builds as their own job, the speech
-  files' size on each platform, and the organisation's security policy instead of a repository file that is not there.
-
+- The dead code is gone: `NAME`, `FAILURES`, `cachedNative`, `weatherHosts`, `DEFAULT_VOICE`, the `WeatherKey` alias and
+  the rest reached nothing, and the helpers only their own file used are no longer exported. `test/unit/exports.test.ts`
+  reads real imports rather than mentions, and fails on the next one. `grep`'s unused `_now` went with them.
+- The docs say what the tree is: the runner policy, why the Pages workflow sets no CA bundle, the two macOS builds as
+  their own jobs, the speech files' size on each platform, and the organisation's security policy instead of a
+  repository file that is not there.
 - `release.yml` passes the staged native files to the reusable release workflow as `extra-artifact`, which joins them to
   `release/` before `SHA256SUMS` is written. The `attach` job is gone, so nothing uploads an asset after the Release
   exists and no `--clobber` appears.

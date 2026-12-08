@@ -2,8 +2,8 @@
 
 Four workflows, all in `.github/workflows`. A job that runs on the org's fleet asks for `boxd-public` by name, never a
 matrix variable, and every `uses:` of an org reusable workflow is pinned to the commit this repository reviewed. That
-includes the two Linux arm64 builds, which cross-build inside the same pinned containers as the x64 builds. Only the two
-macOS builds stay on GitHub's hosted runners, in a job of their own, because the org's fleet has no macOS host.
+includes the two Linux arm64 builds, which cross-build inside the same pinned containers as the x64 builds. The two
+macOS builds stay on GitHub's hosted runners, in jobs of their own, because the org's fleet has no macOS host.
 
 ## `ci.yml`
 
@@ -17,19 +17,24 @@ macOS builds stay on GitHub's hosted runners, in a job of their own, because the
 A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`: the check the
 organisation's ruleset requires is named exactly `ci`, and that is the fourth job.
 
-The runner's egress signs TLS with a certificate of its own, and Node trusts only its bundled roots, so every workflow
-sets `NODE_EXTRA_CA_CERTS` to the runner's CA bundle: `ci.yml`, `release.yml`, `docs.yml` for the Pages actions and
-`native.yml` for its actions and its attestation. The `native` job of `ci.yml` uses the Bun the runner carries when it is
-1.4.5 or newer, and installs `bun-v1.4.5` from bun.sh otherwise.
+The runner's egress signs TLS with a certificate of its own, and Node trusts only its bundled roots, so a workflow that
+runs an action on our runners sets `NODE_EXTRA_CA_CERTS` to the runner's CA bundle: `ci.yml`, `release.yml` and
+`native.yml` do, at workflow level. `docs.yml` runs no action of its own, so it sets nothing: the Pages actions run
+inside `reusable-docs-publish.yml`, which carries the bundle for its own jobs, and a caller's `env` never reaches a
+called workflow, so an `env` in the caller would be a no-op. The `native` job of `ci.yml` uses the Bun the runner carries
+when it is 1.4.5 or newer, and installs `bun-v1.4.5` from bun.sh otherwise.
 
 ## `native.yml`
 
 Builds the `time-keep` and `weather-signal` programs, the speech engine, and the release files, on every push to
 `master` and on a manual run. The Linux job asks for `boxd-public` by name, never a matrix variable: x64 and arm64 in an
 Ubuntu 22.04 container for the programs and Ubuntu 24.04 for the speech engine, all four rows cross-building inside the
-same pinned images. The two macOS builds are a job of their own, because their hosted images are two labels, on
-`macos-26` and `macos-15-intel`. The arm64 rows cross-build with the containers' aarch64 cross compiler, which links
-against that release's glibc, so each binary keeps its floor; the job needs no emulation on the runner.
+same pinned images. The two macOS builds are two jobs of their own, one per hosted label, `macos-26` for darwin-arm64
+and `macos-15-intel` for darwin-x64, because a hosted label is a runner and only one row uses each. darwin-x64 has no
+speech engine: ONNX Runtime ships no prebuilt static library for x86_64-apple-darwin, so its staging copies the programs
+and takes the engine only if the build produced one. The arm64 rows cross-build with the containers' aarch64 cross
+compiler, which links against that release's glibc, so each binary keeps its floor; the job needs no emulation on the
+runner.
 
 The runner's egress signs `github.com` with a certificate the runner trusts and a fresh image does not, so every Linux
 row mounts the runner's trust store and the prerequisites step appends it to the image's bundle before `checkout` runs.
@@ -60,8 +65,9 @@ GitHub Pages. The deploy job carries `if: github.event_name == 'push' && github.
 request, or a manual run from another branch, builds and stops. The calling job grants `contents: read` beside
 `pages: write` and `id-token: write`: a calling job's permissions replace the workflow's, and the called workflow needs
 to read the repository. The reusable workflow carries the `pages` concurrency group and this file declares none, because
-a caller that repeats the group deadlocks the run. The workflow sets `NODE_EXTRA_CA_CERTS` itself, because a caller's
-`env` never reaches a called workflow, so the Pages actions on this run trust the runner's TLS.
+a caller that repeats the group deadlocks the run. This workflow runs no action of its own, so it needs no
+`NODE_EXTRA_CA_CERTS`: the Pages actions run inside `reusable-docs-publish.yml`, which carries the runner's CA bundle
+for its own jobs.
 
 ## Locally
 

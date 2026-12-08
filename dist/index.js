@@ -29052,7 +29052,6 @@ function capRows(rows, skeleton) {
 async function grep(raw, source2) {
   bounded(raw, LIMITS.input, "INPUT_LIMIT");
   const input = parse4(grepInput, raw, "INPUT_INVALID");
-  const _now = source2.now?.() ?? Date.now();
   const from = input.from === void 0 ? null : epoch(input.from);
   const to = input.to === void 0 ? null : epoch(input.to);
   if (from !== null && to !== null && from > to) fail("INPUT_INVALID", { message: "The tool input is invalid. from is after to." });

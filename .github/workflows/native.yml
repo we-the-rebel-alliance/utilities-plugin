@@ -154,22 +154,12 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  # The two macOS builds, on GitHub's hosted images: our fleet has no macOS host (decision 0025), and the arm64 image
-  # and the Intel one are different labels, so the row names its own. Everything else, the Linux rows above included,
-  # runs on `boxd-public`, named directly in the job rather than passed through the matrix.
-  build-macos:
-    name: build (${{ matrix.platform }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: darwin-arm64
-            runner: macos-26
-            artifact: build-darwin-arm64
-          - platform: darwin-x64
-            runner: macos-15-intel
-            artifact: build-darwin-x64
-    runs-on: ${{ matrix.runner }}
+  # The two macOS builds, on GitHub's hosted images: our fleet has no macOS host (decision 0025). Each names its own
+  # label directly, because the arm64 image and the Intel one are different machines and a matrix variable is never a
+  # runner. darwin-x64 has no speech engine (native/onnx-provenance.json), so its staging guards the copy.
+  build-darwin-arm64:
+    name: build (darwin-arm64)
+    runs-on: macos-26
     defaults:
       run:
         shell: bash
@@ -189,35 +179,91 @@ jobs:
       - name: Rust toolchain
         run: rustup toolchain install 1.96.0 --profile minimal
 
-      # Both parts on one image: the programs and the speech engine the models go with.
       - name: Native build for this platform
-        run: bash scripts/native-build.sh ${{ matrix.platform }}
         env:
+          PLATFORM: darwin-arm64
           NATIVE_BUILD_ROOT: ${{ runner.temp }}/native-build
+        run: bash scripts/native-build.sh "$PLATFORM"
 
+      # The programs are always there; the speech engine is staged only where the platform has one, because ONNX
+      # Runtime has no prebuilt static library for x86_64-apple-darwin (native/onnx-provenance.json).
       - name: Stage this runner's files
         env:
-          PLATFORM: ${{ matrix.platform }}
-          ARTIFACT: ${{ matrix.artifact }}
+          PLATFORM: darwin-arm64
+          ARTIFACT: build-darwin-arm64
         run: |
           set -euo pipefail
           staged="$RUNNER_TEMP/staged/$ARTIFACT"
           mkdir -p "$staged/native" "$staged/speech"
           cp "build/native/$PLATFORM/time-keep" "build/native/$PLATFORM/weather-signal" "$staged/native/"
-          cp "build/speech-assets/utilities-speech-$PLATFORM" "$staged/speech/"
+          if [ -f "build/speech-assets/utilities-speech-$PLATFORM" ]; then
+            cp "build/speech-assets/utilities-speech-$PLATFORM" "$staged/speech/"
+          fi
           find "$staged" -type f | sort
 
       - name: Upload this runner's files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ runner.temp }}/staged/${{ matrix.artifact }}
+          name: build-darwin-arm64
+          path: ${{ runner.temp }}/staged/build-darwin-arm64
+          retention-days: 30
+          if-no-files-found: error
+
+  build-darwin-x64:
+    name: build (darwin-x64)
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false # no caches in release builds
+
+      - name: Rust toolchain
+        run: rustup toolchain install 1.96.0 --profile minimal
+
+      - name: Native build for this platform
+        env:
+          PLATFORM: darwin-x64
+          NATIVE_BUILD_ROOT: ${{ runner.temp }}/native-build
+        run: bash scripts/native-build.sh "$PLATFORM"
+
+      # The programs are always there; the speech engine is staged only where the platform has one, because ONNX
+      # Runtime has no prebuilt static library for x86_64-apple-darwin (native/onnx-provenance.json).
+      - name: Stage this runner's files
+        env:
+          PLATFORM: darwin-x64
+          ARTIFACT: build-darwin-x64
+        run: |
+          set -euo pipefail
+          staged="$RUNNER_TEMP/staged/$ARTIFACT"
+          mkdir -p "$staged/native" "$staged/speech"
+          cp "build/native/$PLATFORM/time-keep" "build/native/$PLATFORM/weather-signal" "$staged/native/"
+          if [ -f "build/speech-assets/utilities-speech-$PLATFORM" ]; then
+            cp "build/speech-assets/utilities-speech-$PLATFORM" "$staged/speech/"
+          fi
+          find "$staged" -type f | sort
+
+      - name: Upload this runner's files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-darwin-x64
+          path: ${{ runner.temp }}/staged/build-darwin-x64
           retention-days: 30
           if-no-files-found: error
 
   release-files:
     name: release files
-    needs: [build, build-macos]
+    needs: [build, build-darwin-arm64, build-darwin-x64]
     runs-on: boxd-public
     timeout-minutes: 30
     permissions:

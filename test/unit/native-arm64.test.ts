@@ -3,7 +3,7 @@
 // container's aarch64 cross compiler is installed for those rows, and the closure check names the machine with
 // readelf, which reads an ELF of any architecture.
 import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -24,7 +24,7 @@ type Row = {
   readonly flags?: string
   readonly artifact?: string
 }
-type Step = { readonly name?: string; readonly run?: string }
+type Step = { readonly name?: string; readonly run?: string; readonly env?: Readonly<Record<string, string>> }
 type Job = {
   readonly strategy?: { readonly matrix?: { readonly include?: readonly Row[] } }
   readonly steps?: readonly Step[]
@@ -34,7 +34,10 @@ type Job = {
 
 const workflow = parseYaml(read(WORKFLOW)) as { jobs?: Readonly<Record<string, Job>> }
 const rows = workflow.jobs?.["build"]?.strategy?.matrix?.include ?? []
-const macosRows = workflow.jobs?.["build-macos"]?.strategy?.matrix?.include ?? []
+/** The two macOS jobs, each naming its own hosted image. */
+const MACOS = ["build-darwin-arm64", "build-darwin-x64"] as const
+const macosJob = (name: typeof MACOS[number]) => workflow.jobs?.[name]
+const macosStep = (name: typeof MACOS[number], step: string) => macosJob(name)?.steps?.find(candidate => candidate.name === step)
 const buildSteps = workflow.jobs?.["build"]?.steps ?? []
 const releaseSteps = workflow.jobs?.["release-files"]?.steps ?? []
 
@@ -52,7 +55,7 @@ function row(platform: string, part: string): Row {
 const expression = (body: string) => `$${`{{ ${body} }}`}`
 
 describe("the native workflow's arm64 rows", () => {
-  test("the Linux job names our runner directly, and the macOS rows are a job of their own", () => {
+  test("every job names its runner directly: our fleet for Linux, one hosted label per macOS job", () => {
     expect(rows.length).toBe(4)
     // A runner is never a matrix variable: the organisation's repository check reads `runs-on` and refuses one.
     expect(workflow.jobs?.["build"]?.["runs-on"]).toBe("boxd-public")
@@ -60,14 +63,47 @@ describe("the native workflow's arm64 rows", () => {
       expect(row.platform.startsWith("linux-"), `${row.platform} is not a Linux row`).toBe(true)
       expect(row.runner, `${row.platform} ${row.part} names a runner the job already names`).toBeUndefined()
     }
-    expect(macosRows.length).toBe(2)
-    for (const row of macosRows) {
-      expect(row.runner, `${row.platform} names no runner`).toMatch(/^macos-/u)
-      expect(row.image, `${row.platform} would run in a container`).toBeUndefined()
-    }
-    // The macOS job is the only one whose runner is a matrix value, and both its labels are hosted images.
-    expect(workflow.jobs?.["build-macos"]?.["runs-on"]).toBe(expression("matrix.runner"))
+    expect(macosJob("build-darwin-arm64")?.["runs-on"]).toBe("macos-26")
+    expect(macosJob("build-darwin-x64")?.["runs-on"]).toBe("macos-15-intel")
+    expect(read(WORKFLOW)).not.toContain("runs-on: $")
     expect(read(WORKFLOW)).not.toMatch(/runner:\s*ubuntu-/u)
+  })
+
+  // darwin-x64 has no speech engine: ONNX Runtime ships no prebuilt static library for x86_64-apple-darwin
+  // (native/onnx-provenance.json). `scripts/native-build.sh` builds the programs there and says so, so a staging step
+  // that copied the engine unconditionally would fail the job under `set -euo pipefail`. The job must survive a build
+  // that staged no engine, and still stage the engine arm64 does build.
+  test("darwin-x64 stages the programs and no speech engine, and the copy is guarded", () => {
+    for (const name of MACOS) {
+      const stage = macosStep(name, "Stage this runner's files")
+      expect(stage?.run, `${name} has no staging step`).toBeTruthy()
+      expect(stage!.env?.["PLATFORM"]).toBe(name.replace(/^build-/u, ""))
+      // The engine copy is inside a `[ -f ... ]` guard, so a platform without one still stages its programs.
+      expect(stage!.run, `${name} copies the speech engine without a guard`).toContain('if [ -f "build/speech-assets/utilities-speech-$PLATFORM" ]')
+      expect(stage!.run).toContain('cp "build/native/$PLATFORM/time-keep" "build/native/$PLATFORM/weather-signal"')
+    }
+  })
+
+  test("the darwin-x64 staging step runs to success when the build produced no speech engine", () => {
+    // Run the step's own script with a fake runner: the programs are there and no engine is, as on the Intel image.
+    const stage = macosStep("build-darwin-x64", "Stage this runner's files")
+    expect(stage?.run, "darwin-x64 has no staging step").toBeTruthy()
+    const directory = mkdtempSync(join(tmpdir(), "utilities-stage-"))
+    cleans.push(directory)
+    const platform = "darwin-x64", artifact = "build-darwin-x64"
+    mkdirSync(join(directory, "build/native", platform), { recursive: true })
+    for (const program of ["time-keep", "weather-signal"]) writeFileSync(join(directory, "build/native", platform, program), "program\n")
+    mkdirSync(join(directory, "build/speech-assets"), { recursive: true })
+    const result = spawnSync("/bin/bash", ["-e", "-c", stage!.run!], {
+      cwd: directory,
+      env: { PATH: "/usr/bin:/bin", RUNNER_TEMP: join(directory, "temp"), PLATFORM: platform, ARTIFACT: artifact },
+      encoding: "utf8",
+    })
+    expect(result.status, result.stderr).toBe(0)
+    const staged = join(directory, "temp/staged", artifact)
+    expect(readdirSync(join(staged, "native")).sort()).toEqual(["time-keep", "weather-signal"])
+    // Nothing was staged into `speech/`, and that is the case the old unconditional copy failed on.
+    expect(readdirSync(join(staged, "speech"))).toEqual([])
   })
 
   test("cross-builds each arm64 part in the same pinned container as its x64 part", () => {
@@ -91,7 +127,7 @@ describe("the native workflow's arm64 rows", () => {
       expect(row.options, `${row.platform} ${row.part} mounts no trust store`)
         .toContain("/etc/ssl/certs/ca-certificates.crt:/tmp/ci-host-ca.crt:ro")
     }
-    for (const row of macosRows) expect(row.image, `${row.platform} would run in a container`).toBeUndefined()
+    for (const name of MACOS) expect(macosJob(name)?.container, `${name} would run in a container`).toBeUndefined()
   })
 
   test("installs the aarch64 cross compiler for the arm64 rows only", () => {
