@@ -1,4 +1,4 @@
-// Parity with the last pre-4b release, v0.0.7, checked on the real OpenCode 2.4.1 host: every tool the old release
+// Parity with the last pre-4b release, v0.0.7, checked on the real OpenCode 2.4.5 host: every tool the old release
 // declared is still a tool and an RPC method, the three old skills still register, and the deliberately removed
 // commands are gone. The old set is read from the v0.0.7 tag and fixed here; the live set comes from the host.
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -21,11 +21,11 @@ const OLD_SKILLS = ["utilities-time", "utilities-weather", "utilities-speech"] a
 /** The commands v0.0.7 registered; all three are deliberately removed in v0.0.0. */
 const OLD_COMMANDS = ["utilities-status", "utilities-install", "utilities-speech-install"] as const
 
-describe("parity with v0.0.7 on the real OpenCode 2.4.1 host", () => {
+describe("parity with v0.0.7 on the real OpenCode 2.4.5 host", () => {
   test("every old tool is still a tool and an RPC method, and the new methods are a superset", async () => {
     const packageRoot = packageCopy("parity")
     const { createHost } = await import("@we-the-rebel-alliance/plugin-contract/kit")
-    const run = await createHost({ directory: packageRoot, version: "2.4.1", pluginId: "utilities" })
+    const run = await createHost({ directory: packageRoot, version: "2.4.5", pluginId: "utilities" })
     try {
       expect(run.failure).toBeUndefined()
       expect(run.refusal).toBeUndefined()

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.0.9 (2026-12-08)
+
+The OpenCode 2.4.5 baseline: the host API, the contract and the reusable workflows move up together, and no method,
+option or behaviour changes.
+
+- Host: tested on OpenCode 2.4.5, inside the unchanged `>=2.4.1 <2.5.0` range. The dev dependencies
+  `@opencode/client`, `@opencode/plugin` and `@opencode/sdk` pin 2.4.5, and the host tests boot that release.
+- The session schema the stopgap reads is recorded again, read-only, from a real OpenCode 2.4.5 database:
+  `test/fixtures/opencode-2.4.5-schema.sql` replaces the 2.4.1 recording. The tables and columns are the same; only
+  the indexes differ, and the session tests build every synthetic database from the new file.
+- Contract: pinned to `plugin-contract` v0.4.3, commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, over
+  `git+https://`. `dist/index.js`, `NOTICE`, `fixtures/conformance.json` and the generated docs are rebuilt against
+  it; the manifest stays as it was apart from `host.tested`.
+- CI: the reusable `ci`, `docs` and `release` workflows of `we-the-rebel-alliance/.github` are pinned at commit
+  `9845d9676dc7424f09171cec82ebefa97e77b88a`, which installs 2.4.5 in the smoke test and hands the runner's CA bundle
+  to Node. `ci.yml` and `release.yml` set `NODE_EXTRA_CA_CERTS` for their own jobs, and so does the `release files`
+  job of `native.yml`, whose attestation failed with a certificate chain error.
+- CI: the `native` job uses the runner's own Bun when it is 1.4.5 or newer, and installs `bun-v1.4.5` from bun.sh
+  otherwise. The setup action is gone: it downloads through the Actions Node client, which refuses the runner's proxy
+  certificate.
+- The install line pins `v0.0.9`.
+
 ## 0.0.8 (2026-12-07)
 
 No method, option or behaviour changes. A Release now installs on a host.

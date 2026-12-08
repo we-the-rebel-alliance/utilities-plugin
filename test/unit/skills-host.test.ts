@@ -1,4 +1,4 @@
-// Every `skills/` directory registers on the real embedded OpenCode 2.4.1 host, with the description a real YAML
+// Every `skills/` directory registers on the real embedded OpenCode 2.4.5 host, with the description a real YAML
 // parser reads from its front matter (never a block marker), its name, path and body. The host runs on an empty
 // temporary project, so nothing is discovered from the package or repository; see test/support/host.ts.
 import { mkdirSync, writeFileSync } from "node:fs"

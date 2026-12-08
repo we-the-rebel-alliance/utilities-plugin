@@ -30,7 +30,7 @@ npm run check
 
 It runs `native:ensure:optional` (the strict `native:ensure` when the toolchain is there), Biome's lint, the typecheck,
 the brand guard, the build, the unit tests, the pack test, `plugin-kit record --check` (the redacted conformance fixture
-is current) and `plugin-kit check` (T0, T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns and the
+is current) and `plugin-kit check` (T0, T1 on OpenCode 2.4.5, the generated docs, the forbidden patterns and the
 no-bundled-kit check).
 Host and pack tests read and write an isolated home, but run one repository's check at a time.
 

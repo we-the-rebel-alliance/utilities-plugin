@@ -12,7 +12,7 @@ const packageRoot = fileURLToPath(new URL("../", import.meta.url))
 
 /**
  * `assertHost`, the skills, one `register` call, and the host wiring the contract does not own: the provider's
- * integration and the package's skills, which OpenCode 2.4.1 loads only through `ctx.skill.transform`.
+ * integration and the package's skills, which OpenCode 2.4.5 loads only through `ctx.skill.transform`.
  */
 export default Plugin.define({
   id: manifest.plugin.name,
@@ -32,7 +32,7 @@ export default Plugin.define({
         access: config.access,
       }))
       dispose = () => registration.dispose()
-      // A host surface, not a method: 2.4.1 does not scan a plugin package's skills/ folder for them.
+      // A host surface, not a method: 2.4.5 does not scan a plugin package's skills/ folder for them.
       const skillRegistration = await registerSkills(ctx, skills)
       return async () => {
         await skillRegistration.dispose()

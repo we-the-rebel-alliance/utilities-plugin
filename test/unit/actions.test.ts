@@ -112,7 +112,7 @@ describe("declared actions", () => {
 
   test("a plan writes nothing and its commit writes only what the preview showed", async () => {
     const calls: string[] = []
-    const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.5", access: "all" })
     const emitted: string[] = []
     const planParser = z.fromJSONSchema(PLAN_OUTPUT as never)
     for (const action of ACTIONS) {
@@ -129,7 +129,7 @@ describe("declared actions", () => {
     }
     expect(calls).toEqual([])
     expect(emitted).toEqual([])
-    const handlersAfter = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const handlersAfter = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.4.5", access: "all" })
     const plan = await handlersAfter["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z" }, call(emitted)) as { output: unknown }
     const answer = await handlersAfter["timer_set"]!.run({}, { ...call(emitted), plan } as never) as { output: unknown; trust: string }
     expect(answer.trust).toBe("untrusted")
@@ -139,13 +139,13 @@ describe("declared actions", () => {
   })
 
   test("a timer plan shows exactly the timer the commit writes", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.5", access: "all" })
     const answer = await handlers["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"] }, call()) as { output: Record<string, unknown> }
     expect(answer.output).toEqual({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"], replace: false })
   })
 
   test("a long but valid speech path stays within the plan's 500-character change limit", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.5", access: "all" })
     const path = `${"a".repeat(590)}.wav`
     const plan = await handlers["plan_speech_synthesize"]!.run({ text: "hello", path }, call()) as { output: { path?: string }; changes: string[] }
     expect(plan.output.path).toBe(path)
@@ -154,7 +154,7 @@ describe("declared actions", () => {
   })
 
   test("a plan refuses input its provider schema refuses, before a plan can be minted", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.5", access: "all" })
     const cases: readonly (readonly [string, Record<string, unknown>])[] = [
       ["plan_timer_set", { name: "  padded  ", deadline: "not-a-date" }],
       ["plan_timer_delete", { name: "  padded  " }],
@@ -167,7 +167,7 @@ describe("declared actions", () => {
   })
 
   test("a commit refuses a missing or invalid plan", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.1", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.4.5", access: "all" })
     for (const commit of ["timer_set", "timer_delete", "speech_synthesize", "native_install", "speech_install"]) {
       const missing = await handlers[commit]!.run({}, call()).catch(thrown => thrown)
       expect(String(missing), commit).toContain("INPUT_INVALID")

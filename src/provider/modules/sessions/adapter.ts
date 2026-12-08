@@ -9,8 +9,8 @@ import { checkSchema, openDatabase, type OpenDatabase, type SqlValue, type Sqlit
 // feature named in the tool's description and in status ships; neither writes anything.
 
 /**
- * The part of a session the stopgap reads, from `@opencode/plugin` 2.4.1 `dist/promise/session.d.ts` (`SessionDomain`
- * picks `list` and `get`) and `@opencode/client` 2.4.1 `dist/promise/generated/types.d.ts` (`SessionInfo`). Only these
+ * The part of a session the stopgap reads, from `@opencode/plugin` 2.4.5 `dist/promise/session.d.ts` (`SessionDomain`
+ * picks `list` and `get`) and `@opencode/client` 2.4.5 `dist/promise/generated/types.d.ts` (`SessionInfo`). Only these
  * fields are used; a host that adds fields changes nothing here. `cost` and `tokens` may be absent at run time, which is
  * reported as unknown and never as 0.
  */

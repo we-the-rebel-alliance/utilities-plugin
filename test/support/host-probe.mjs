@@ -1,4 +1,4 @@
-// One real embedded OpenCode 2.4.1 host in a fresh process, so no skill registered by another host can leak in, and the
+// One real embedded OpenCode 2.4.5 host in a fresh process, so no skill registered by another host can leak in, and the
 // event log this run appends is the only one read. The parent test sets an isolated HOME/XDG and passes the plugin entry
 // and the location directory.
 // Usage: node test/support/host-probe.mjs <entry> <directory>
@@ -16,7 +16,7 @@ const timer = `timer-${randomUUID()}`
 const { OpenCode } = await import("@opencode/sdk")
 const plugin = (await import(pathToFileURL(entry).href)).default
 const host = await OpenCode.create({
-  app: { name: "opencode", version: "2.4.1" },
+  app: { name: "opencode", version: "2.4.5" },
   plugins: [plugin],
   database: { path: join(process.env.TMPDIR ?? tmpdir(), `opencode-probe-${randomUUID()}.db`) },
   models: { fetch: false },

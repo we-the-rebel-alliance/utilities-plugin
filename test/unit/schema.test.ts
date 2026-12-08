@@ -1,5 +1,5 @@
 // The JSON schema the register receives must keep property NAMES that happen to be `format` or `pattern`; only the
-// schema KEYWORDS are dropped for OpenCode 2.4.1. `time_now`'s answer has a property named `format`.
+// schema KEYWORDS are dropped for OpenCode 2.4.5. `time_now`'s answer has a property named `format`.
 import * as z from "zod"
 import { describe, expect, test } from "vitest"
 import { createHandlers } from "../../src/handlers/index.js"
@@ -14,7 +14,7 @@ import { speechInputs, speechOutputs } from "../../src/provider/modules/speech/c
 import { timeInputs, timeOutputs } from "../../src/provider/modules/time/contracts.js"
 import { weatherInputs, weatherOutputs } from "../../src/provider/modules/weather/contracts.js"
 
-const handler = createHandlers({ provider: {} as Provider, manifest, version, hostVersion: "2.4.1", access: "all" }) as unknown as Record<string, { input?: unknown; output?: unknown }>
+const handler = createHandlers({ provider: {} as Provider, manifest, version, hostVersion: "2.4.5", access: "all" }) as unknown as Record<string, { input?: unknown; output?: unknown }>
 
 const INPUTS = { time: timeInputs, weather: weatherInputs, speech: speechInputs } as const
 const OUTPUTS = { time: timeOutputs, weather: weatherOutputs, speech: speechOutputs } as const

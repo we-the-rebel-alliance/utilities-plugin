@@ -20,7 +20,7 @@ npm run check
 | `unit` | Vitest over `test/unit/`: the provider runtime, backends and caches, the options and schemas, the session stopgaps, the speech manifest, the status answer, the glibc floors and the skills. |
 | `pack` | The tarball `npm pack` builds installs with scripts disabled, and its server entry loads. |
 | `record:check` | `plugin-kit record --check`: the redacted conformance fixture is current. |
-| `kit:check` | `plugin-kit check`: conformance T0 and T1 on OpenCode 2.4.1, the generated docs, the forbidden patterns and no bundled kit. |
+| `kit:check` | `plugin-kit check`: conformance T0 and T1 on OpenCode 2.4.5, the generated docs, the forbidden patterns and no bundled kit. |
 
 CI splits the gate across two jobs. The reusable `plugin` job proves that the committed bundle is current
 (`npm run bundle && git diff --exit-code dist/`) and runs the gate without the native toolchain. The `native` job builds
@@ -30,11 +30,11 @@ the native programs strictly and then runs `npm run check` again, so the real-pr
 
 | Suite | Proves |
 |---|---|
-| `test/unit` | each module's schema and refusal, the provider's records and previews, the speech manifest, the timer store, the session SQL and masking, the release asset list, and the real 2.4.1 host's registration, skills and event log. |
+| `test/unit` | each module's schema and refusal, the provider's records and previews, the speech manifest, the timer store, the session SQL and masking, the release asset list, and the real 2.4.5 host's registration, skills and event log. |
 | `test/conformance` | The recorded answers replay through the handlers. |
 | `test/pack` | The tarball's files and that its `./server` entry loads. |
 
-The host tests start an embedded OpenCode 2.4.1 on an empty temporary project, so an answer comes from the plugin's
+The host tests start an embedded OpenCode 2.4.5 on an empty temporary project, so an answer comes from the plugin's
 registration alone and nothing is discovered from this repository. `test/unit/telemetry.test.ts` reads the event log
 that run appended: every line is in the contract's catalogue, a refused RPC call leaves `plugin.refused`, and no raw
 session id or call input is captured. `test/unit/parity-host.test.ts` reads the `v0.0.7`
@@ -53,7 +53,7 @@ build or check step writes it.
 
 ## The contract pin
 
-`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.4.1`, and
+`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.4.3`, and
 `package-lock.json` resolves the same tag over `git+https`, so a runner with no SSH key installs it. The tag and its
 commit are on [the contract page](../reference/contract.md); move the pin to the contract's next release tag, never a
 branch, and never copy a contract module into this repository.

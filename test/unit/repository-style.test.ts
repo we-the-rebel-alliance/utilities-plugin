@@ -104,7 +104,7 @@ type Workflow = {
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
 
 /** The org's reusable workflows, pinned to the commit this repository reviewed. */
-const REUSABLE = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const REUSABLE = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 const reusable = (name: string) => `we-the-rebel-alliance/.github/.github/workflows/${name}@${REUSABLE}`
 
 describe("the repository style", () => {

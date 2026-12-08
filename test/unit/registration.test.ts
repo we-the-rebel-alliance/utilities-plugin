@@ -7,7 +7,7 @@ import type { Provider } from "../../src/provider/index.js"
 
 /** A provider that is never called: this suite checks the table and its schemas. */
 const provider = new Proxy({} as Provider, { get: () => async () => { throw new Error("the table is not run here") } })
-const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.4.1", access: "all" })
+const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.4.5", access: "all" })
 
 describe("the manifest and the handler table", () => {
   test("declare the same methods, and nothing else", () => {
@@ -43,7 +43,7 @@ describe("the manifest and the handler table", () => {
       expect(() => z.fromJSONSchema(handler.output as never), name).not.toThrow()
     }
   })
-  test("no input schema carries a pattern: OpenCode 2.4.1 disables them", () => {
+  test("no input schema carries a pattern: OpenCode 2.4.5 disables them", () => {
     const patterns = (value: unknown): number => {
       if (Array.isArray(value)) return value.reduce<number>((n, item) => n + patterns(item), 0)
       if (value === null || typeof value !== "object") return 0
@@ -65,7 +65,7 @@ describe("the manifest and the handler table", () => {
 describe("the host gate", () => {
   const context = (host: string, options: Record<string, unknown> = {}) => ({ app: { version: host }, options })
   test("a tested release starts", () => {
-    expect(() => assertHost(context("2.4.1"), manifest)).not.toThrow()
+    expect(() => assertHost(context("2.4.5"), manifest)).not.toThrow()
   })
   test("another 2.4 release inside the range starts", () => {
     expect(() => assertHost(context("2.4.9"), manifest)).not.toThrow()

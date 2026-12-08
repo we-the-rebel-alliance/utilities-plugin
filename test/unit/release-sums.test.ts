@@ -26,7 +26,7 @@ function staged(names: readonly string[]): string {
 
 /** The twelve files a Release with a native run carries. */
 const TWELVE = [
-  "we-the-rebel-alliance-utilities-plugin-0.0.8.tgz",
+  "we-the-rebel-alliance-utilities-plugin-0.0.9.tgz",
   "conformance.json",
   "native.json",
   "time-keep-darwin-arm64.gz",
