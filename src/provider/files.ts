@@ -3,7 +3,7 @@ import { isAbsolute, join, parse, relative, resolve } from "node:path"
 import type { ProjectLocation } from "../domain/contract.js"
 
 /** A file path resolved the way the host's own file tools resolve it: `~` expanded, relative to the location directory. */
-export interface FileAccess {
+interface FileAccess {
   readonly absolute: string
   /** Relative to the location directory when inside it, otherwise the absolute path. */
   readonly resource: string

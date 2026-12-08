@@ -33,7 +33,7 @@ export interface SessionInfo {
   readonly location: { readonly directory: string }
 }
 
-export interface SessionListInput {
+interface SessionListInput {
   readonly limit?: number
   readonly order?: "asc" | "desc"
   readonly archived?: boolean
@@ -42,7 +42,7 @@ export interface SessionListInput {
   readonly cursor?: string
 }
 
-export interface SessionListPage {
+interface SessionListPage {
   readonly data: readonly SessionInfo[]
   readonly cursor: { readonly next?: string | null }
 }

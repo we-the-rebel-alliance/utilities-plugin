@@ -9,7 +9,7 @@ export type SqlValue = string | number | null
 /** One row, by column name. SQLite returns null-prototype objects through some drivers, so this stays a plain record. */
 export type SqliteRow = Readonly<Record<string, unknown>>
 
-export interface SqliteStatement {
+interface SqliteStatement {
   all(...parameters: readonly SqlValue[]): readonly SqliteRow[]
   get(...parameters: readonly SqlValue[]): SqliteRow | undefined
 }
@@ -27,7 +27,7 @@ export type OpenDatabase = (path: string) => Promise<SqliteDatabase>
  * The tables and columns this stopgap reads, from OpenCode 2.4.5's schema (`session_v2`, `session_message`,
  * `session_part`). A missing table or column is refused with the schema that was found, never a stack trace.
  */
-export const SCHEMA = {
+const SCHEMA = {
   session_v2: [
     "id", "project_id", "parent_id", "title", "cost",
     "tokens_input", "tokens_output", "tokens_reasoning", "tokens_cache_read", "tokens_cache_write",
@@ -96,7 +96,7 @@ const kind = (value: unknown): string =>
  * nothing to check), so a database with the same columns and a changed shape is refused instead of silently returning no
  * rows.
  */
-export function checkShape(database: SqliteDatabase): void {
+function checkShape(database: SqliteDatabase): void {
   for (const row of database.prepare("select type, data from session_part order by time_created desc, rowid desc limit 10").all()) {
     const type = String(row["type"]), data = object(row["data"]), where = `session_part.data for a ${type} row`
     if (data === undefined) refuse(`${where} is not a JSON object`)

@@ -4,6 +4,19 @@
 
 No method, option or behaviour changes. A Release is created once, and none of its assets is ever replaced.
 
+- `docs.yml` sets `NODE_EXTRA_CA_CERTS` to the runner's CA bundle, as `ci.yml` and `release.yml` already do, so the Pages
+  actions trust `boxd-public`'s TLS instead of failing with `self-signed certificate in certificate chain`. A caller's
+  `env` never reaches a called workflow, so the file states it for itself.
+- `native.yml` states the same bundle once at workflow level, and its Linux job names `boxd-public` directly instead of
+  passing it through the matrix: the two macOS builds move into a job of their own, because the organisation's rules
+  read every `runs-on` and a matrix value is never one of our runners.
+- `@opencode/client` is no longer a dev dependency: no file imports it, and `@opencode/plugin` and `@opencode/sdk`
+  resolve it themselves. The lockfile is otherwise unchanged.
+- The dead code is gone: `cachedNative`, `weatherHosts`, `DEFAULT_VOICE` and the `WeatherKey` alias reached nothing, and
+  the helpers only their own file used are no longer exported. `test/unit/exports.test.ts` fails on the next one.
+- The docs say what the tree is: the Pages workflow's TLS setting, the two macOS builds as their own job, the speech
+  files' size on each platform, and the organisation's security policy instead of a repository file that is not there.
+
 - `release.yml` passes the staged native files to the reusable release workflow as `extra-artifact`, which joins them to
   `release/` before `SHA256SUMS` is written. The `attach` job is gone, so nothing uploads an asset after the Release
   exists and no `--clobber` appears.

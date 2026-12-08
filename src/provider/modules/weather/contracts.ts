@@ -17,7 +17,7 @@ export const weatherInputs = {
   demand_signal: z.strictObject({ location, country, days }),
   summary: z.strictObject({ location, country, days }),
 }
-export const locationOutput = z.strictObject({ id: integer.nullable(), name: text(), country: text().nullable(), country_code: text(2).nullable(), admin1: text().nullable(), latitude: finite.min(-90).max(90), longitude: finite.min(-180).max(180), timezone: text(80).nullable(), population: integer.nonnegative().nullable() })
+const locationOutput = z.strictObject({ id: integer.nullable(), name: text(), country: text().nullable(), country_code: text(2).nullable(), admin1: text().nullable(), latitude: finite.min(-90).max(90), longitude: finite.min(-180).max(180), timezone: text(80).nullable(), population: integer.nonnegative().nullable() })
 const base = { source: z.literal("open-meteo"), location: locationOutput, fetched_at: text(80), cache: z.enum(["hit", "miss", "refresh"]), timezone: text(80).describe("The place's time zone. Every time and date in the result is local to it.") }
 export const CURRENT_UNITS = { temperature_2m: "°C", relative_humidity_2m: "%", apparent_temperature: "°C", precipitation: "mm", rain: "mm", showers: "mm", snowfall: "cm", weather_code: "WMO code", cloud_cover: "%", wind_speed_10m: "km/h", wind_gusts_10m: "km/h" }
 export const HOURLY_UNITS = { temperature_2m: "°C", apparent_temperature: "°C", precipitation_probability: "%", precipitation: "mm", rain: "mm", weather_code: "WMO code", cloud_cover: "%", wind_speed_10m: "km/h", wind_gusts_10m: "km/h", is_day: "boolean 0/1" }

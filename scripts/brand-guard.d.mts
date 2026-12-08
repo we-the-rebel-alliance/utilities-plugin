@@ -4,10 +4,7 @@ export interface BrandFinding {
   reason: string
 }
 
-export function runtimeFiles(root?: string): string[]
-export function withoutComments(file: string, text: string): string
 export function namesIn(file: string, text: string): Set<string>
-export function readAllowlist(file?: string): Map<string, Set<string>>
 export function brandFindings(
   files: readonly string[],
   allowed: ReadonlyMap<string, ReadonlySet<string>>,

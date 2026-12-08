@@ -6,7 +6,7 @@
  * several holidays with ", ", so a row is nationwide when any of its parts has no region.
  */
 export const GB_REGIONS = ["England", "Wales", "Scotland", "Northern Ireland"] as const
-export type Region = typeof GB_REGIONS[number]
+type Region = typeof GB_REGIONS[number]
 /** Countries whose rows carry region tags. Only GB takes the `region` parameter. */
 const TAGGED: ReadonlySet<string> = new Set(["GB", "IM"])
 

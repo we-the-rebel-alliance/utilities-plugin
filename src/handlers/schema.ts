@@ -62,7 +62,7 @@ function titleOf(name: string, schema: Record<string, unknown>): string {
 const NESTED = new Set(["items", "prefixItems", "contains", "additionalProperties", "propertyNames", "not", "if", "then", "else", "oneOf", "anyOf", "allOf", "$defs", "definitions", "dependentSchemas"])
 
 /** Add a title to every property a caller supplies, as an action's input schema must. */
-export function withTitles(schema: JsonSchema): JsonSchema {
+function withTitles(schema: JsonSchema): JsonSchema {
   const walk = (value: unknown, propertyName?: string): unknown => {
     if (Array.isArray(value)) return value.map(item => walk(item))
     if (value === null || typeof value !== "object") return value

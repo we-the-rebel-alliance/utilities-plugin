@@ -39,4 +39,3 @@ export function createWeatherKey(integration: Pick<Integration, "connection">) {
     },
   }
 }
-export type WeatherKey = ReturnType<typeof createWeatherKey>

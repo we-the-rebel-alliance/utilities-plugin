@@ -87,4 +87,5 @@ OpenCode's database is not the schema the search reads: update the plugin, and u
 
 `tools.utilities.diagnose` is the detailed answer, and its text is safe to share. To report a problem, use the
 repository's [issue form](https://github.com/we-the-rebel-alliance/utilities-plugin/issues/new/choose). A security issue
-goes through [SECURITY.md](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/SECURITY.md) instead.
+goes through the organisation's
+[security policy](https://github.com/we-the-rebel-alliance/.github/blob/master/SECURITY.md) instead.

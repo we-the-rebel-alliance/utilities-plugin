@@ -7,7 +7,7 @@ export interface Window {
 }
 
 /** The window shapes `windowInput` accepts: an explicit range, or a length ending now. */
-export type WindowValue =
+type WindowValue =
   | { readonly from?: number | string | undefined; readonly to?: number | string | undefined }
   | { readonly days: number }
   | { readonly hours: number }

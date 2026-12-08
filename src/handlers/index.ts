@@ -28,7 +28,7 @@ import { weatherHourly } from "./weather_hourly.js"
 import { weatherSummary } from "./weather_summary.js"
 import { speechTranscribe } from "./speech_transcribe.js"
 
-export interface HandlerDeps {
+interface HandlerDeps {
   readonly provider: Provider
   readonly manifest: Manifest
   readonly version: string

@@ -5,7 +5,7 @@ import { TEXTS } from "./texts.js"
 import { NO_INPUT } from "./schema.js"
 import { unguarded } from "./unguarded.js"
 
-export interface StatusDeps {
+interface StatusDeps {
   readonly manifest: Manifest
   readonly version: string
   readonly hostVersion: string

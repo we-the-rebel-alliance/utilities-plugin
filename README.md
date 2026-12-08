@@ -108,9 +108,10 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-`npm run check` is the gate CI runs: `native:ensure:optional`, the typecheck, the brand guard, the bundle, the unit tests, the pack test,
-`plugin-kit record --check` and `plugin-kit check`. `dist/index.js` is committed, because a tag installs with no build,
-so run `npm run bundle` after a source change and commit it with the change. Build the site the way CI does:
+`npm run check` is the gate CI runs: `native:ensure:optional`, Biome's lint, the typecheck, the brand guard, the
+bundle, the unit tests, the pack test, `plugin-kit record --check` and `plugin-kit check`. `dist/index.js` is committed,
+because a tag installs with no build, so run `npm run bundle` after a source change and commit it with the change. Build
+the site the way CI does:
 
 ```sh
 python3 -m venv .venv

@@ -44,7 +44,7 @@ export interface NativeExecutable {
   readonly sha256: string
 }
 
-export interface NativeAsset {
+interface NativeAsset {
   readonly name: string
   readonly url: string
   readonly bytes: number
@@ -61,7 +61,7 @@ export interface NativeManifest {
   readonly modules: Readonly<Record<string, Readonly<Record<string, NativeAsset>>>>
 }
 
-export interface NativeOptions {
+interface NativeOptions {
   readonly manifest: NativeManifest
   /** The module's name in the manifest, for example `gws` or `aurum`. */
   readonly module: string
@@ -113,7 +113,7 @@ const digest = (value: unknown, field: string): string => {
 }
 
 /** Validates a parsed `manifest/native.json`. Every URL must be the release asset of this repository and tag. */
-export function parseNativeManifest(raw: unknown): NativeManifest {
+function parseNativeManifest(raw: unknown): NativeManifest {
   if (!isRecord(raw)) invalid("is not an object")
   const { schema, plugin, repository, tag, built, modules } = raw as Record<string, unknown>
   if (schema !== 1) invalid("has an unknown schema")
@@ -265,7 +265,7 @@ export async function readNativeManifest(packageRoot: string, options: { readonl
 }
 
 /** The manifest entry for this module and platform key. */
-export function entryFor(options: Pick<NativeOptions, "manifest" | "module" | "key">): NativeAsset {
+function entryFor(options: Pick<NativeOptions, "manifest" | "module" | "key">): NativeAsset {
   const entry = options.manifest.modules[options.module]?.[options.key]
   if (entry === undefined) {
     throw new NativeError(
@@ -294,7 +294,7 @@ async function sha256File(path: string): Promise<{ bytes: number; sha256: string
 }
 
 /** True when the file is the pinned size and sha256. A missing or unreadable file is not verified. */
-export async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
+async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
   try {
     const info = await stat(path)
     if (!info.isFile() || info.size !== expected.bytes) return false
@@ -302,13 +302,6 @@ export async function verifiedFile(path: string, expected: { bytes: number; sha2
   } catch {
     return false
   }
-}
-
-/** The cached, verified executable's path, or undefined when it must be downloaded. Downloads nothing. */
-export async function cachedNative(options: NativeOptions): Promise<string | undefined> {
-  const entry = entryFor(options)
-  const path = cachePath(options)
-  return (await verifiedFile(path, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) ? path : undefined
 }
 
 const nameOf = (options: NativeOptions) => entryFor(options).name

@@ -23,9 +23,8 @@ const manifestSchema = z.strictObject({
   return new Set(names).size === names.length
 }) satisfies z.ZodType<SpeechAssetManifest>
 
-/** The Kitten nano voices of the pinned engine (aurum 8e3b70f catalogue), and its default. */
+/** The Kitten nano voices of the pinned engine (aurum 8e3b70f catalogue); `Luna` is the default. */
 export const VOICES = ["Bella", "Jasper", "Luna", "Bruno", "Rosie", "Hugo", "Kiki", "Leo"] as const
-export const DEFAULT_VOICE = "Luna"
 /** The files each engine operation needs. Cleanup needs none: it is plain TypeScript. */
 export const SPEECH_ROLES = {
   transcribe: ["engine", "tiny-q5_1"],

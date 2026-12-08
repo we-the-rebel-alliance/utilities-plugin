@@ -31,7 +31,7 @@ export interface Provider {
   close(): Promise<void>
 }
 
-export interface ProviderInput {
+interface ProviderInput {
   readonly context: Plugin.Context
   readonly config: ResolvedConfig
   /** The installed package root, which holds manifest/ and package.json. */

@@ -5,7 +5,7 @@ import { guard } from "./refusal.js"
 import { NO_INPUT, outputJson } from "./schema.js"
 import { TEXTS } from "./texts.js"
 
-export interface DiagnoseDeps {
+interface DiagnoseDeps {
   readonly provider: Provider
   readonly version: string
   readonly hostVersion: string

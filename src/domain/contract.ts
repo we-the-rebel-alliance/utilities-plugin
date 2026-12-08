@@ -95,7 +95,7 @@ export type GeocodeOutput<L> = WeatherOutput<{ readonly locations: readonly L[] 
  * enabled module failed, or every module is off.
  */
 export const STATES = ["ready", "failed", "disabled"] as const
-export type StatusState = typeof STATES[number]
+type StatusState = typeof STATES[number]
 
 /** The diagnose method's answer: what this machine can do, and why not, with one next step per item that needs one. */
 export interface DiagnoseView {

@@ -27,7 +27,7 @@ export const DiagnoseSchema = z.strictObject({
   timers: z.strictObject({ due: z.number().int().nonnegative().optional(), directory: z.string().max(4096), next: z.string().max(4096).optional() }),
 }) satisfies z.ZodType<DiagnoseView>
 
-export interface DiagnoseInput {
+interface DiagnoseInput {
   readonly version: string
   readonly host: { readonly version: string | null; readonly range: string; readonly tested: boolean }
   readonly access: DiagnoseView["access"]
