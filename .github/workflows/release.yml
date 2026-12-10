@@ -42,7 +42,9 @@ jobs:
   native:
     name: stage the native files
     runs-on: boxd-public
-    timeout-minutes: 20
+    # The wait below can run for up to 40 minutes after this job starts, so the job's own timeout leaves room for it
+    # and for the staging that follows.
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
@@ -58,26 +60,55 @@ jobs:
           package-manager-cache: false
       # The native workflow uploads the manifest it built for every platform, with the run id the files are pinned to.
       # It must be the run on the tagged commit: the release uses that manifest and those artifacts, never a locally
-      # generated placeholder. No successful run means no native extras.
-      - name: Fetch the pinned native manifest from the tagged commit's native run
+      # generated placeholder.
+      #
+      # The tag is pushed on the same commit as the `master` push, so `native.yml` is usually still running when this
+      # job starts: a lookup that asks only for a run that has already succeeded finds none, and the Release would carry
+      # no `native.json` and no programs, which a host then refuses with NATIVE_FILES_MISSING and cannot install around.
+      # So this waits for the run on the tagged commit and fails the release unless it succeeded. Never a Release that
+      # omits the files the plugin's own `native_install` downloads.
+      - name: Wait for the tagged commit's native run, and require it to succeed
         id: native
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          run="$(gh run list --workflow native.yml --branch master --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$run" ]; then
-            echo "No successful native run on $GITHUB_SHA: the release carries the tarball, conformance.json and SHA256SUMS only."
-            exit 0
+          deadline=$((SECONDS + 2400))
+          run=""
+          # The run is created by the same push that carried the tag, so it appears within seconds; the wait is for the
+          # run's own arrival and then for its end, never a substitute for one that failed.
+          while [ -z "$run" ]; do
+            run="$(gh run list --workflow native.yml --branch master --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
+            [ -n "$run" ] && break
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::no native run was started for $GITHUB_SHA; $TAG would publish no native.json and no programs, so it is not released."
+              exit 1
+            fi
+            sleep 15
+          done
+          while :; do
+            state="$(gh run view "$run" --json status,conclusion --jq '(.status + " " + .conclusion)')"
+            status="${state%% *}"
+            conclusion="${state##* }"
+            [ "$status" = "completed" ] && break
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::the native run $run for $GITHUB_SHA was still $status after the release's wait; $TAG is not released."
+              exit 1
+            fi
+            sleep 15
+          done
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::the native run $run for $GITHUB_SHA ended $conclusion; $TAG would publish no native.json and no programs, so it is not released."
+            exit 1
           fi
           gh run download "$run" --name native-manifest --dir "$RUNNER_TEMP/native-manifest"
           node scripts/release-manifest.mjs "$RUNNER_TEMP/native-manifest/native.json" "$TAG" "$GITHUB_SHA"
           cp "$RUNNER_TEMP/native-manifest/native.json" manifest/native.json
           echo "present=true" >> "$GITHUB_OUTPUT"
       # The native programs `manifest/native.json` pins, verified against it and attested by the native run. Speech is
-      # not staged here: the release owner's bot carries the pinned speech bytes across a re-cut. A tag whose commit has
-      # no native run has nothing to stage; `native_install` then reports the file missing with the install step.
+      # not staged here: the release owner's bot carries the pinned speech bytes across a re-cut. The job above never
+      # reaches this step without a successful native run, so a Release that a host cannot install from is never cut.
       - name: Stage the pinned native files
         if: steps.native.outputs.present == 'true'
         env:

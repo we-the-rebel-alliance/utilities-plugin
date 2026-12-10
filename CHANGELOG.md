@@ -4,6 +4,11 @@
 
 No method, option or behaviour changes. A Release is created once, and none of its assets is ever replaced.
 
+- `release.yml` waits for the `native.yml` run on the tagged commit to finish and fails the release unless it
+  succeeded. It used to ask only for a run that had already succeeded, and published a Release with no `native.json`
+  and no programs when the run was still going (v0.0.9) or had failed (v0.0.8). A host then refuses such a Release
+  with `NATIVE_FILES_MISSING` and has no step that can install around it. The `native` job's timeout is 45 minutes,
+  so the 40-minute wait and the staging fit.
 - `native.yml` names its runner directly in every job: the Linux job says `boxd-public` instead of passing it through the
   matrix, and the two macOS builds are two jobs of their own, `macos-26` and `macos-15-intel`, because a matrix value is
   never one of our runners and a hosted label is a runner. The workflow states `NODE_EXTRA_CA_CERTS` once at workflow

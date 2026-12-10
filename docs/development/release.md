@@ -36,17 +36,17 @@ and publishes:
 
 - the tarball `npm pack` builds;
 - `conformance.json`, the redacted `plugin-kit check` report;
-- `native.json` and every native program it pins, when the tagged commit has a successful native run;
+- `native.json` and every native program it pins, from the successful native run on the tagged commit;
 - `SHA256SUMS`, the digest of each of those files, each named by its bare file name so `sha256sum -c SHA256SUMS` passes in
   the download folder.
 
-The `native` job stages the extra files before any Release exists: it finds the successful `native.yml` run on the tagged
-commit, checks that its `native.json` names this tag, repository and commit, and verifies `native.json` and every native
+The `native` job stages the extra files before any Release exists: it waits for the `native.yml` run on the tagged
+commit to finish, for up to forty minutes, requires that it succeeded, checks that its `native.json` names this tag, repository and commit, and verifies `native.json` and every native
 program it pins, by its exact name. It uploads them as the `native-files` artifact, and the `release` job passes that name
 as the reusable workflow's `extra-artifact`. The reusable workflow copies every file in it into `release/` before it
 writes `SHA256SUMS`, refusing a file that would take a name the release already has, and then creates the Release once
-from that folder. A tag whose commit has no successful native run passes no artifact and publishes only the tarball, the
-report and `SHA256SUMS`. Speech files are not staged by this workflow: the release owner's bot carries the pinned speech
+from that folder. A tag whose commit has no successful native run is not released: the `native` job fails, so the `release`
+job never runs, because a Release without the native files is one `native_install` can only report as missing. Speech files are not staged by this workflow: the release owner's bot carries the pinned speech
 engine and model bytes across a re-cut, verified against `manifest/speech-assets.json`.
 
 A host that installs a release keeps nothing when the release carries a file `SHA256SUMS` does not name (metal#452), so
