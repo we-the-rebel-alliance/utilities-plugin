@@ -46,7 +46,7 @@ who wants those answers to be right without a web search or a second service.
 - **Publishes:** the tag `v<version>` on the 0.0.x line and its GitHub Release, carrying the packed npm tarball of
   `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` on plugin-contract v0 and a `SHA256SUMS` that names every
   asset by bare file name, plus `native.json` at schema 1 with the `time-keep` and `weather-signal` programs it pins by
-  SHA-256 when the tagged commit has a successful native run. The release owner's bot adds the `utilities-speech` engines
+  SHA-256; a tag whose commit has no successful native run is not released. The release owner's bot adds the `utilities-speech` engines
   and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
   `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
 - **Consumes:** plugin-contract at `v0.4.3`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
