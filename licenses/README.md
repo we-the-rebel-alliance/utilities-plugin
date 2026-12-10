@@ -26,15 +26,12 @@ These texts are build inputs. They are not in the npm package: each licence ship
 
 | Package or file | Licences beside it |
 | --- | --- |
-| `@we-the-rebel-alliance/utilities-plugin` (npm) | `LICENSE` (MIT) for the plugin, and `NOTICE` with the licence of every third-party package bundled into `dist/`, naming the bundle it is in (zod, in `dist/index.js` only; the TUI bundle has no third-party code). The build fails when `NOTICE` and the bundled packages stop matching. Nothing else third-party is in that package. |
-| `@we-the-rebel-alliance/utilities-plugin-bin-<platform>` (npm) | `NOTICE`: time-keep and weather-signal, then the licence files of their locked Cargo graph for that platform. |
+| `@we-the-rebel-alliance/utilities-plugin` (npm) | `LICENSE` (MIT) for the plugin, and `NOTICE` with the licence of every third-party package bundled into `dist/`, naming the bundle it is in (plugin-contract, yaml and zod, all in `dist/index.js`). The build fails when `NOTICE` and the bundled packages stop matching. Nothing else third-party is in that package. |
 | `utilities-speech-<platform>` (GitHub Release) | `utilities-speech-NOTICE.txt` in the same release: the bridge, aurum, ONNX Runtime and its third-party notices, the original Misaki lexicon, and the bridge's locked Cargo graph. |
 | The four model files (GitHub Release) | `Whisper-MIT.txt`, `whisper-model-card.md`, `KittenTTS-Apache-2.0.txt`, `kitten-model-card.md`, `misaki-original-LICENSE.txt` and `misaki-original-README.md.txt`, uploaded to the same release. |
 
 ## Generated notices
 
 `npm run native:build` writes the two `NOTICE` files from the texts above and the locked Cargo graphs, including build and development dependencies. They are build outputs and are not in git. A licence text that is identical to one printed earlier in the same notice is printed once; later crates name it and point to the first copy.
-
-`provenance.json` in each platform package is also generated. It records the source repository, commit, SHA-256 and toolchain for the binaries just built.
 
 The speech engine contains `/Users/<vendor>/work/ort-artifacts/…` source paths. They come from Pyke's prebuilt static ONNX Runtime (`native/onnx-provenance.json`), not from our build machines, and we accept them rather than build ONNX Runtime from source.

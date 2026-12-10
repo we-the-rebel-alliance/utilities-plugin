@@ -15,7 +15,7 @@ export const sha = (data: string | Buffer) => createHash("sha256").update(data).
 export const signal = () => new AbortController().signal
 export const calendar = { date: "2026-10-29", weekday: "Thursday", weekday_number_from_monday: 4, iso_week: 44, iso_year: 2026, day_of_year: 302, days_in_month: 31, leap_year: false, quarter: 4 }
 export const place = { id: null, name: "Synthetic", country: null, country_code: null, admin1: null, latitude: -33, longitude: 18, timezone: "Africa/Johannesburg", population: null }
-export const weatherBase = { source: "open-meteo", location: place, fetched_at: "2026-10-29T12:00:00Z", cache: "miss", timezone: "Africa/Johannesburg" }
+const weatherBase = { source: "open-meteo", location: place, fetched_at: "2026-10-29T12:00:00Z", cache: "miss", timezone: "Africa/Johannesburg" }
 const current = { time: "2026-10-29T12:00", interval: 900, temperature_2m: 21, relative_humidity_2m: 50, apparent_temperature: 20, precipitation: 0, rain: 0, showers: 0, snowfall: 0, weather_code: 1, cloud_cover: 10, wind_speed_10m: 12, wind_gusts_10m: 20 }
 export function wav(seconds = 0.1) {
   const data = Math.round(16000 * seconds) * 2, b = Buffer.alloc(44 + data)

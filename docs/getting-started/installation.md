@@ -7,7 +7,7 @@
 - **A supported platform.** macOS on Apple silicon or Intel, or Linux on x86-64 or arm64 with glibc: the time and
   weather programs need glibc 2.34 or later, and the speech engine 2.39.
 - **Room for the programs and, if you use speech, its files.** One speech engine and its four model files are about
-  100 MB on macOS and 105 MB on Linux; all three engines and every model file are about 197 MB in the release.
+  105 MB on macOS and 111 MB on Linux; all three engines and every model file are about 206 MB in the release.
 - **An Open-Meteo commercial key only for commercial weather use.** The free tier needs no key and is for
   non-commercial use; see [the key](#the-weather-key).
 

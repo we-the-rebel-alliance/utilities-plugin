@@ -9,5 +9,5 @@ build/
 manifest/native.json
 # Cargo's output for a crate vendored to native/ (npm run native:build keeps its own target under NATIVE_BUILD_ROOT).
 native/*/target/
-test/.skills-host-*
-opencode-probe.db
+# The real-host tests' isolated HOME, which test/support/host.ts creates under test/ and removes when each file ends.
+test/.host-*

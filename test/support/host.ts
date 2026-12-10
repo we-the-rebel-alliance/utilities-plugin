@@ -66,7 +66,7 @@ export function packageCopy(name: string): string {
  * it answered, and the event log its calls appended. A separate process is what keeps a skill registered by another
  * test's host, and an event another test's host wrote, out of this answer.
  */
-export interface HostRecord {
+interface HostRecord {
   readonly skills: readonly { id: string; name: string; description?: string; path: string; content: string }[]
   readonly commands: readonly { id?: string; name?: string }[]
   readonly integrations: readonly { id?: string; name?: string }[]

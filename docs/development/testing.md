@@ -41,8 +41,8 @@ every other file that could import it, so a helper that nothing reaches fails th
 The host tests start an embedded OpenCode 2.4.5 on an empty temporary project, so an answer comes from the plugin's
 registration alone and nothing is discovered from this repository. `test/unit/telemetry.test.ts` reads the event log
 that run appended: every line is in the contract's catalogue, a refused RPC call leaves `plugin.refused`, and no raw
-session id or call input is captured. `test/unit/parity-host.test.ts` reads the `v0.0.7`
-tag and pins every tool that release declared, so a rebuild cannot silently drop one.
+session id or call input is captured. `test/unit/parity-host.test.ts` pins the tool set `v0.0.7` declared, written into
+the test, so a rebuild cannot silently drop one.
 
 ## Skips
 
