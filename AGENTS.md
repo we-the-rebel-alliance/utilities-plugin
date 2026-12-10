@@ -29,7 +29,7 @@ and `native_install` pair and the `plan_speech_install` and `speech_install` pai
 | Command | Does |
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | everything: native files, lint, typecheck, the brand guard and its self-test, build, unit, pack, `plugin-kit check` |
+| `npm run check` | everything: native files, lint, typecheck, the brand guard, build, unit, pack, the conformance fixture check, `plugin-kit check` |
 | `npm run kit:check` | T0, T1 on 2.4.5, the docs sections, forbidden patterns, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npm run typecheck`, `npm run lint`, `npm test`, `npm run bundle`, `npm run test:pack` | the smaller loops |

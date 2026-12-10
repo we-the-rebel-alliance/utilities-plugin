@@ -4,6 +4,17 @@
 
 No method, option or behaviour changes. A Release is created once, and none of its assets is ever replaced.
 
+- The greenfield sweep removes what nothing reaches. Two test helpers are no longer exported (`weatherBase` in
+  `test/fixtures.ts` and `HostRecord` in `test/support/host.ts`); both are used only inside their own file, and the
+  exports test now sees no unused name. `.gitignore` no longer carries `test/.skills-host-*` and `opencode-probe.db`, a
+  host-folder name and a database name from before the plugin-contract rebuild (`be94177`) that nothing writes; the
+  ignore for the real-host tests' isolated HOME now names the folder they create, `test/.host-*`.
+- The docs say what ships. `licenses/README.md` names the third-party packages actually bundled into `dist/`
+  (plugin-contract, yaml and zod), drops the `utilities-plugin-bin-<platform>` npm package that is never built, drops the
+  `provenance.json` build output that no script writes, and drops the TUI bundle the plugin has never had.
+  `docs/getting-started/installation.md` gives the speech files' real sizes (105 MB on macOS and 111 MB on Linux; 206 MB
+  for every engine and model), and `docs/development/testing.md` and `AGENTS.md` describe the parity test and the check
+  gate as they are.
 - `native.yml` names its runner directly in every job: the Linux job says `boxd-public` instead of passing it through the
   matrix, and the two macOS builds are two jobs of their own, `macos-26` and `macos-15-intel`, because a matrix value is
   never one of our runners and a hosted label is a runner. The workflow states `NODE_EXTRA_CA_CERTS` once at workflow
