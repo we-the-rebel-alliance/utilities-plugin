@@ -49,7 +49,7 @@ release artefact.
 
 | What | Pin |
 |---|---|
-| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.4.3 | the tag `#v0.4.3` over `git+https` in `package.json`, and commit `a1c2ddc6f4337d061285081cb70a884ce8891f90` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
+| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.5.0 | the tag `#v0.5.0` over `git+https` in `package.json`, and commit `998140ecede77730e394dbde4dbdbc5fdb253557` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
 | OpenCode's plugin API and SDK 2.4.5 | the exact version and `sha512` integrity in `package-lock.json`; the runtime host range is `>=2.4.1 <2.5.0`, tested on 2.4.5 |
 | `time-keep` | the crate at `native/time-keep` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
 | `weather-signal` | the crate at `native/weather-signal` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |

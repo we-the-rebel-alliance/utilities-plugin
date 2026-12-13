@@ -30,7 +30,7 @@ export default Plugin.define({
         version,
         hostVersion: ctx.app.version,
         access: config.access,
-      }))
+      }), { telemetry: { version } })
       dispose = () => registration.dispose()
       // A host surface, not a method: 2.4.5 does not scan a plugin package's skills/ folder for them.
       const skillRegistration = await registerSkills(ctx, skills)
