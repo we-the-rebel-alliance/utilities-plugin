@@ -49,8 +49,8 @@ who wants those answers to be right without a web search or a second service.
   SHA-256; a tag whose commit has no successful native run is not released. The release owner's bot adds the `utilities-speech` engines
   and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
   `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.4.3`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
-  by commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`; OpenCode's plugin API and SDK 2.4.5, pinned by version and `sha512`
+- **Consumes:** plugin-contract at `v0.5.0`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
+  by commit `998140ecede77730e394dbde4dbdbc5fdb253557`; OpenCode's plugin API and SDK 2.4.5, pinned by version and `sha512`
   integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and `native/weather-signal` in this
   repository by `scripts/native-build.sh` with `--locked`; the speech bridge's `aurum-core` at revision
   `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
