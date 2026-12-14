@@ -7,7 +7,7 @@ import type { Provider } from "../../src/provider/index.js"
 
 /** A provider that is never called: this suite checks the table and its schemas. */
 const provider = new Proxy({} as Provider, { get: () => async () => { throw new Error("the table is not run here") } })
-const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.4.5", access: "all" })
+const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.5.1", access: "all" })
 
 describe("the manifest and the handler table", () => {
   test("declare the same methods, and nothing else", () => {
@@ -43,7 +43,7 @@ describe("the manifest and the handler table", () => {
       expect(() => z.fromJSONSchema(handler.output as never), name).not.toThrow()
     }
   })
-  test("no input schema carries a pattern: OpenCode 2.4.5 disables them", () => {
+  test("no input schema carries a pattern, so the provider's zod parse is what enforces one", () => {
     const patterns = (value: unknown): number => {
       if (Array.isArray(value)) return value.reduce<number>((n, item) => n + patterns(item), 0)
       if (value === null || typeof value !== "object") return 0
@@ -65,19 +65,19 @@ describe("the manifest and the handler table", () => {
 describe("the host gate", () => {
   const context = (host: string, options: Record<string, unknown> = {}) => ({ app: { version: host }, options })
   test("a tested release starts", () => {
-    expect(() => assertHost(context("2.4.5"), manifest)).not.toThrow()
+    expect(() => assertHost(context("2.5.1"), manifest)).not.toThrow()
   })
-  test("another 2.4 release inside the range starts", () => {
-    expect(() => assertHost(context("2.4.9"), manifest)).not.toThrow()
+  test("the compatibility floor starts", () => {
+    expect(() => assertHost(context("2.4.5"), manifest)).not.toThrow()
   })
   test("an untested release refuses with HOST_UNTESTED and a next step", () => {
     let thrown: Error | undefined
-    try { assertHost(context("2.5.0"), manifest) } catch (error) { thrown = error as Error }
+    try { assertHost(context("2.6.0"), manifest) } catch (error) { thrown = error as Error }
     expect(thrown?.message).toMatch(/^HOST_UNTESTED: /)
     expect(thrown?.message).toContain("Next step: ")
     expect(thrown?.message).toContain("allowUntestedHost")
   })
   test("allowUntestedHost starts it anyway", () => {
-    expect(() => assertHost(context("2.5.0", { allowUntestedHost: true }), manifest)).not.toThrow()
+    expect(() => assertHost(context("2.6.0", { allowUntestedHost: true }), manifest)).not.toThrow()
   })
 })

@@ -1,14 +1,20 @@
 name: CI
 
-# The plugin's CI calls the org's reusable workflows, pinned to the commit this repository reviewed.
+# The plugin's CI calls the org's reusable workflows at `master`, apart from the release workflow, which pins the commit
+# this repository reviewed. Decision 0058 fixes that split: a CI-class workflow follows `master` so a standards fix
+# inherits, and a release-class workflow pins a commit so a release changes only when this repository says so.
 #
 # `plugin` is the canonical plugin gate: lint, typecheck, the committed `dist/` the sources produce, the tests,
 # `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint and the OpenCode
-# install smoke test. A called workflow's checks report as `<caller> / <callee>`, so this job cannot be the required
-# check.
+# 2.5.1 install smoke test. A called workflow's checks report as `<caller> / <callee>`, so this job cannot be the
+# required check.
 #
 # `native` is this repository's own job: the strict native build, the real `time-keep` and `weather-signal` tests the
 # reusable gate skips without Rust, the pack test and the recorded conformance fixture.
+#
+# `repo-check` calls the org's repository standards check at `master`: the README's sections and managed header, the
+# AGENTS.md baseline and its budget, CODEOWNERS, the docs' OpenMono pins, the workflow pins and runner labels, and the
+# house style. The owner runs the same check locally with `repo-check --local`.
 #
 # `ci` is the one required check (decision 0011): it passes only when every job above passed.
 #
@@ -37,10 +43,11 @@ concurrency:
 jobs:
   plugin:
     name: plugin
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@d4ae29804df00b27eacbb1acc3490d5416725e0d
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master
     with:
       runner: boxd-public
       install: true
+      opencode-version: "2.5.1"
 
   brand:
     name: brand
@@ -172,10 +179,20 @@ jobs:
           CARGO_TARGET_DIR: ${{ runner.temp }}/native-build/target
       - run: npm run check
 
+  # The organisation's repository standards check (decision 0058): the README's managed header and sections, the
+  # AGENTS.md baseline and its budget, CODEOWNERS, the docs' OpenMono pins, the workflow pins and runner labels, and the
+  # house style.
+  repo-check:
+    name: repo-check
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master
+    with:
+      runner: boxd-public
+      kind: plugin
+
   ci:
     name: ci
     if: always()
-    needs: [plugin, native, brand]
+    needs: [plugin, native, brand, repo-check]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

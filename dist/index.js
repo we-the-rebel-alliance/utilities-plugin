@@ -7374,7 +7374,7 @@ var require_dist = __commonJS({
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JENR6R2W.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-M3MLTHAK.js
 import { randomBytes } from "node:crypto";
 var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
 var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
@@ -7416,15 +7416,557 @@ function continueTraceparent(parent) {
   const parsed = parseTraceparent(parent);
   return formatTraceparent(parsed.traceId, nonZeroHex(8), parsed.flags);
 }
+function traceHeaders(trace) {
+  if (!isTraceparent(trace.traceparent)) return {};
+  return {
+    traceparent: trace.traceparent,
+    ...isTracestate(trace.tracestate) ? { tracestate: trace.tracestate } : {}
+  };
+}
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XHLKZLCA.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SCC75W7U.js
+var MANIFEST_VERSION = 1;
+var OPENCODE_RANGE = ">=2.4.5 <2.6.0";
+var TESTED_OPENCODE = "2.5.1";
+function hostInRange(version4) {
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version4));
+  if (match === null) return false;
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return major === 2 && minor === 5 && patch >= 1 || major === 2 && minor === 4 && patch >= 5;
+}
+var AUDIENCE_NAME = /^[a-z][a-z0-9._-]{0,63}$/;
+var AUDIENCES_LIMIT = 16;
+var PLUGIN_NAME = /^[a-z0-9]{1,31}$/;
+var METHOD_CLASSES = ["read", "write", "send", "share", "delete", "export", "admin"];
+var METHOD_ACCOUNTS = ["optional", "none"];
+var METHOD_EFFECTS = ["ask", "deny"];
+var ACCOUNT_MECHANISMS = ["integration", "mcp", "local"];
+var SOURCE_SIGNALS = ["bus", "mcp-events", "webhook"];
+var COST_CLASSES = ["free", "metered", "billed"];
+var ACTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
+var ERROR_SURFACES = ["status"];
+var TOOL_LIST_EVENTS = ["sign_in", "sign_out", "account_change", "credential_refresh"];
+var MAX_BYTES_LIMIT = 1048576;
+var MAX_BYTES_DEFAULT = 65536;
+var SERVICE_ID_MAX = 128;
+var SERVICE_LABEL_MAX = 64;
+var SERVICE_NAME_MAX = 64;
+var OWNER_ORGS_LIMIT = 5;
+var THUMBNAIL_URL_MAX = 2048;
+var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4K3SASVI.js
+var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
+var SHAPED = Object.freeze([
+  // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
+  ["api key", /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}/g, (match) => /\d/.test(match.slice(3)) && /[A-Za-z]/.test(match.slice(3))],
+  ["api key", /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g],
+  ["api key", /\bAIza[0-9A-Za-z_-]{30,}/g],
+  ["api key", /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g],
+  ["api key", /\b(?:AccountKey|SharedAccessKey)=[A-Za-z0-9+/]{20,}={0,2}/g],
+  ["token", /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{8,}/g],
+  ["token", /\bgithub_pat_[A-Za-z0-9_]{20,}/g],
+  ["token", /\bglpat-[A-Za-z0-9_-]{16,}/g],
+  ["token", /\bxox[bpars]-[A-Za-z0-9-]{10,}/g],
+  ["token", /\bnpm_[A-Za-z0-9]{30,}/g],
+  ["token", /\bhf_[A-Za-z0-9]{30,}/g],
+  ["token", /\bdop_v1_[A-Za-z0-9]{40,}/g],
+  ["token", /https:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9_/-]{20,}/g],
+  ["token", /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g]
+]);
+var BEARER = /\bBearer\s+([A-Za-z0-9._~+/=-]+)/gi;
+var AUTH_HEADER = /\b(?:authorization|x-api-key)\b["']?\s*[:=]\s*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s,;]+(?:[ \t]+[^\s,;]+)?))/gi;
+var CONNECTION = /\b[a-z][a-z0-9+.-]*:\/\/([^\s:@/]+):([^\s/]*)@[^\s@/]+/gi;
+var CREDENTIAL_KEYS = "api[_-]?key|apikey|access[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|passphrase|password|passwd|pwd|token|secret";
+var ASSIGNMENT = new RegExp(
+  String.raw`(?<![A-Za-z0-9])([A-Za-z0-9_.-]*?(${CREDENTIAL_KEYS}))["']?((?:[ \t]+(?:is|was))?[ \t]*[:=][ \t]*(?:\r?\n[ \t]*)?)(?:"([^"\n]*)"|'([^'\n]*)'|` + "`([^`\\n]*)`" + String.raw`|([^\s,;&]+))`,
+  "gi"
+);
+var PLACEHOLDER = /^(?:\[[^\]]*\]|<[^>]*>|\{\{.*\}\}|\$\{?[A-Za-z_][\w.]*\}?|%[A-Za-z_]\w*%|\*+|x{3,}|\.{2,}|…|-+|true|false|null|nil|none|undefined|string|str|number|int|bool|required|optional|env|secret|password|token|redacted|placeholder|changeme|example|your[_-]?\w*|(?:process\.env|os\.environ|env)\b.*)$/i;
+var JWT_IO_SAMPLE = /eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ|SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c/;
+var TOKENISH = /^[A-Za-z0-9._~+/=!@#$%^&*()\-:]+$/;
+function documentation(value) {
+  const v = String(value ?? "").trim();
+  return PLACEHOLDER.test(v) || /example/i.test(v) || /x{4,}/i.test(v) || /<[^>]*>/.test(v) || /\byour[-_][\w-]*here\b/i.test(v) || /\$\{|\{\{/.test(v) || JWT_IO_SAMPLE.test(v) || /[…]|\.{3}$/.test(v);
+}
+function codeValue(value) {
+  const v = String(value ?? "").trim();
+  return (
+    // `session.accessToken`, `config.secretKey`: identifiers, not a random token with digits in it.
+    /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+;?$/.test(v) && (v.match(/\d/g) ?? []).length <= 2 || /^(?:await\s+)?[A-Za-z_$][\w$.]*\(/.test(v) || /^(?:~|\.{1,2})?\/[\w./-]*$/.test(v) || /^(?:process\.env|os\.environ|import\.meta\.env)\b/.test(v)
+  );
+}
+function entropy(value) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const char of value) counts.set(char, (counts.get(char) ?? 0) + 1);
+  let bits = 0;
+  for (const count of counts.values()) {
+    const p = count / value.length;
+    bits -= p * Math.log2(p);
+  }
+  return bits;
+}
+function tokenShaped(value, min = 12) {
+  const v = String(value ?? "").trim();
+  return v.length >= min && TOKENISH.test(v) && /\d/.test(v) && /[A-Za-z]/.test(v) && entropy(v) >= 3 && !documentation(v) && !codeValue(v);
+}
+var PROSE_WORDS = new Set(
+  "a an the is are was were be been must should shall will can may not no never always every each at least most of to in on for and or with by from via see use uses used set stored managed rotated rotate required policy characters chars minimum maximum change changed expires expire reset same as one this that it its".split(" ")
+);
+function passphrase(rest) {
+  const line = String(rest ?? "").trim();
+  if (line.length < 16 || /[.!?]$/.test(line)) return false;
+  const words = line.split(/\s+/);
+  return words.length >= 3 && words.length <= 8 && words.every((word) => /^[A-Za-z][A-Za-z'-]*$/.test(word) && !PROSE_WORDS.has(word.toLowerCase()));
+}
+function credentialValue(value, quoted, key, query) {
+  const v = String(value ?? "").trim();
+  if (!v || documentation(v)) return false;
+  if (query) return tokenShaped(v, 16);
+  const loose = /^(?:token|secret)$/i.test(key);
+  if (quoted) return v.length >= (loose ? 8 : 4) && !/^\d+(?:\.\d+)?$/.test(v) && !/^[A-Za-z_$][\w$.]*\(|^\$\{/.test(v);
+  if (codeValue(v) || !TOKENISH.test(v) || /^\d+(?:\.\d+)?$/.test(v)) return false;
+  if (v.length < (loose ? 8 : 6)) return false;
+  return /\d/.test(v) || /[^A-Za-z0-9]/.test(v) || /.[A-Z]/.test(v);
+}
+function secretFindings(text5) {
+  const value = String(text5 ?? "");
+  const findings = [];
+  const add = (kind2, index, assignment2) => {
+    findings.push(assignment2 === void 0 ? { kind: kind2, index } : { kind: kind2, index, assignment: assignment2 });
+  };
+  const privateKey = new RegExp(PRIVATE_KEY_BLOCK.source).exec(value);
+  if (privateKey) add("private key", privateKey.index);
+  for (const [kind2, pattern, valid] of SHAPED) {
+    for (const match of value.matchAll(pattern)) if (!documentation(match[0]) && (!valid || valid(match[0]))) add(kind2, match.index);
+  }
+  for (const match of value.matchAll(BEARER)) if (tokenShaped(match[1])) add("token", match.index);
+  for (const match of value.matchAll(AUTH_HEADER)) {
+    const v = String(match[1] ?? match[2] ?? match[3] ?? "").trim().replace(/^(?:Bearer|Basic|Token|Bot)\s+/i, "");
+    if (tokenShaped(v)) add("token", match.index);
+  }
+  for (const match of value.matchAll(CONNECTION)) if (match[2].length >= 3 && !documentation(match[2])) add("connection string", match.index);
+  for (const match of value.matchAll(ASSIGNMENT)) {
+    const key = match[2];
+    const quoted = match[4] ?? match[5] ?? match[6];
+    const bare = match[7];
+    const crossed = /\n/.test(match[3]);
+    if (crossed && bare !== void 0 && /^[A-Za-z_][\w.-]*[:=]/.test(bare)) continue;
+    const query = /[?&]/.test(value[match.index - 1] ?? "");
+    const password = /pass|pwd/i.test(key);
+    let credential = credentialValue(quoted ?? bare, quoted !== void 0, key, query);
+    if (!credential && password && quoted === void 0 && !query) {
+      const start = match.index + match[0].length - (bare ?? "").length;
+      const end = value.indexOf("\n", start);
+      credential = passphrase(value.slice(start, end === -1 ? value.length : end));
+    }
+    if (!credential) continue;
+    const written = quoted ?? bare ?? "";
+    const quote = quoted === void 0 ? void 0 : match[4] !== void 0 ? '"' : match[5] !== void 0 ? "'" : "`";
+    const valueIndex = match.index + match[0].length - written.length - (quote === void 0 ? 0 : 1);
+    add(password ? "password" : /token/i.test(key) ? "token" : "api key", match.index, { separator: match[3], quote, valueIndex, value: written });
+  }
+  return findings;
+}
+function secretKinds(text5) {
+  return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-R2IIDSOU.js
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { resolve } from "node:path";
+var DEFAULT_ALIAS = "default";
+var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
+function isAlias(value) {
+  return typeof value === "string" && ALIAS_PATTERN.test(value);
+}
+function aliasProblem(value, where = "the account alias") {
+  if (typeof value !== "string") return `${where} must be a string`;
+  if (!ALIAS_PATTERN.test(value)) return `${where} must match ${ALIAS_PATTERN.source}: one lowercase letter, then up to 31 lowercase letters or digits`;
+  return void 0;
+}
+function accountName(plugin2, alias) {
+  if (!isAlias(alias)) throw new Error(`accounts: "${alias}" is not an account alias`);
+  return alias === DEFAULT_ALIAS ? plugin2 : `${plugin2}-${alias}`;
+}
+var DEFAULT_RESOURCE_TOKEN_SYMBOL = "opencode.plugin.resourceToken";
+var LEGACY_IDENTITY_ACCESSOR_SYMBOL = "metal.identity";
+var RESOURCE_TOKEN_URL_ENV = "OPENCODE_RESOURCE_TOKEN_URL";
+var RESOURCE_TOKEN_AUTH_ENV = "OPENCODE_RESOURCE_TOKEN_AUTH";
+var DEFAULT_TIMEOUT_MS = 1e4;
+var MAX_ERROR_TEXT = 200;
+var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function fail(code, what, next) {
+  const cleanWhat = what.replace(/[.\s]+$/u, "");
+  return {
+    ok: false,
+    code,
+    what: cleanWhat,
+    next,
+    message: `${code}: ${cleanWhat}. Next step: ${next}`
+  };
+}
+function safeDetail(raw) {
+  const text5 = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
+  const line = text5.replace(/[\u0000-\u001f\u007f]+/gu, " ").replace(/\s+/gu, " ").trim();
+  if (line === "") return "";
+  const secrets = secretKinds(line);
+  if (secrets.length > 0) return `(redacted ${secrets.join(", ")})`;
+  return line.length <= MAX_ERROR_TEXT ? line : `${line.slice(0, MAX_ERROR_TEXT - 1)}\u2026`;
+}
+function nonEmptyString(value) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  return trimmed === "" ? void 0 : trimmed;
+}
+function optionValue(options, account, key) {
+  if (options === void 0) return void 0;
+  const accounts = options["accounts"];
+  if (plain(accounts) && plain(accounts[account])) {
+    const profileValue = nonEmptyString(accounts[account][key]);
+    if (profileValue !== void 0) return profileValue;
+  }
+  return nonEmptyString(options[key]);
+}
+function parseTokenPayload(payload, audience, source2, nowMs, deprecated) {
+  if (typeof payload === "string") {
+    const token = payload.trim();
+    if (token === "") return void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: token,
+        tokenType: "Bearer",
+        audience,
+        source: source2,
+        ...deprecated === true ? { deprecated: true } : {}
+      }
+    };
+  }
+  if (!plain(payload)) return void 0;
+  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
+  if (rawToken === void 0) return void 0;
+  let expiresAt;
+  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
+    expiresAt = payload["expiresAt"];
+  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
+    expiresAt = payload["expires_at"];
+  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
+    expiresAt = Math.floor(nowMs / 1e3) + Math.max(0, Math.floor(payload["expires_in"]));
+  }
+  return {
+    ok: true,
+    value: {
+      accessToken: rawToken,
+      tokenType: "Bearer",
+      audience,
+      source: source2,
+      ...expiresAt === void 0 ? {} : { expiresAt },
+      ...deprecated === true ? { deprecated: true } : {}
+    }
+  };
+}
+function readSymbolBridge(name2) {
+  try {
+    const found = globalThis[Symbol.for(name2)];
+    if (!plain(found)) return void 0;
+    if (typeof found["resourceToken"] !== "function" && typeof found["token"] !== "function") return void 0;
+    return found;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveFromEndpoint(endpoint, audience, account, options) {
+  let url2;
+  try {
+    url2 = new URL(endpoint);
+  } catch {
+    return fail("UNAVAILABLE", `the host resource token endpoint is not a valid URL`, "Configure a valid http:// or https:// resource token URL.");
+  }
+  if (url2.protocol !== "http:" && url2.protocol !== "https:") {
+    return fail("UNAVAILABLE", `the host resource token endpoint uses unsupported scheme ${url2.protocol}`, "Use http:// or https:// for the resource token endpoint.");
+  }
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
+  const signal2 = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
+  const env = options.env ?? process.env;
+  const brokerToken = options.brokerToken ?? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]);
+  const headers = {
+    "content-type": "application/json",
+    accept: "application/json",
+    ...traceHeaders(options)
+  };
+  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
+  try {
+    const response2 = await fetchImpl(url2.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        audience,
+        account,
+        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID }
+      }),
+      signal: signal2
+    });
+    const text5 = await response2.text().catch(() => "");
+    let body = void 0;
+    if (text5.trim() !== "") {
+      try {
+        body = JSON.parse(text5);
+      } catch {
+        body = text5;
+      }
+    }
+    if (response2.status === 401) {
+      return fail("NEEDS_SIGN_IN", `the host could not authenticate the request for ${audience}`, "Sign in, then try again.");
+    }
+    if (response2.status === 403) {
+      return fail("PERMISSION_DENIED", `the host denied a resource token for ${audience}`, "Ask the host owner or operator to allow this audience.");
+    }
+    if (response2.status < 200 || response2.status >= 300) {
+      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "UNAVAILABLE",
+        detail2 === "" ? `the host resource token endpoint answered ${response2.status}` : `the host resource token endpoint answered ${response2.status}: ${detail2}`,
+        "Check the host resource token service and try again."
+      );
+    }
+    const parsed = parseTokenPayload(body, audience, "host", Date.now());
+    if (parsed === void 0) {
+      return fail("UNAVAILABLE", `the host resource token endpoint returned no access token for ${audience}`, "Check the host resource token response format and try again.");
+    }
+    return parsed;
+  } catch (error3) {
+    if (options.signal?.aborted) {
+      return fail("UNAVAILABLE", `the resource token request for ${audience} was cancelled`, "Try again.");
+    }
+    const detail2 = safeDetail(error3);
+    return fail(
+      "UNAVAILABLE",
+      detail2 === "" ? `the host resource token endpoint could not be reached` : `the host resource token endpoint could not be reached: ${detail2}`,
+      "Check that the host resource token service is running, then try again."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function resolveFromBridge(bridge, audience, account, options, source2, deprecated) {
+  try {
+    let raw;
+    if (typeof bridge.resourceToken === "function") {
+      raw = await bridge.resourceToken(audience, {
+        sessionID: options.sessionID,
+        account,
+        traceparent: options.traceparent,
+        tracestate: options.tracestate
+      });
+    } else if (typeof bridge.token === "function") {
+      raw = await bridge.token(audience, {
+        session: options.sessionID,
+        sessionID: options.sessionID,
+        account,
+        traceparent: options.traceparent,
+        tracestate: options.tracestate
+      });
+    }
+    const parsed = parseTokenPayload(raw, audience, source2, Date.now(), deprecated);
+    if (parsed !== void 0) return parsed;
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a resource token for ${audience}`,
+      "Sign in, or ask the host to grant this session access."
+    );
+  } catch {
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a resource token for ${audience}`,
+      "Sign in, or ask the host to grant this session access."
+    );
+  }
+}
+function readTokenFile(filePath) {
+  const expanded = filePath.startsWith("~/") ? resolve(homedir(), filePath.slice(2)) : filePath;
+  try {
+    const raw = readFileSync(expanded, "utf8").trim();
+    return raw === "" ? void 0 : raw;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveFromIntegration(integration, pluginName, account, audience) {
+  const integrationID = accountName(pluginName, account);
+  let connection;
+  try {
+    connection = await integration.connection.active(integrationID);
+  } catch {
+    return void 0;
+  }
+  if (connection === void 0 || connection === null) return void 0;
+  let credential;
+  try {
+    credential = await integration.connection.resolve(connection);
+  } catch {
+    return void 0;
+  }
+  if (!plain(credential)) return void 0;
+  if (credential["type"] === "oauth") {
+    const access = nonEmptyString(credential["access"]);
+    if (access === void 0) return void 0;
+    const expires = typeof credential["expires"] === "number" && Number.isFinite(credential["expires"]) ? credential["expires"] : void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: access,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode",
+        ...expires === void 0 ? {} : { expiresAt: expires }
+      }
+    };
+  }
+  if (credential["type"] === "key") {
+    const key = nonEmptyString(credential["key"]);
+    if (key === void 0) return void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: key,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode"
+      }
+    };
+  }
+  return void 0;
+}
+async function resourceToken(audience, options = {}) {
+  if (typeof audience !== "string" || !AUDIENCE_NAME.test(audience)) {
+    return fail(
+      "INPUT_INVALID",
+      `audience ${JSON.stringify(audience)} is not a valid service audience`,
+      "Pass a lowercase service audience such as artifacts or models."
+    );
+  }
+  if (options.manifest !== void 0) {
+    const declared = options.manifest.audiences ?? [];
+    if (!declared.includes(audience)) {
+      return fail(
+        "PERMISSION_DENIED",
+        `${options.manifest.plugin.name} does not declare audience "${audience}" in capabilities.audiences`,
+        `Add "${audience}" to capabilities.audiences in package.json.`
+      );
+    }
+  }
+  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
+  const env = options.env ?? process.env;
+  const endpoint = nonEmptyString(options.endpoint) ?? optionValue(options.options, account, "resourceTokenEndpoint") ?? nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
+  if (endpoint !== void 0) {
+    return resolveFromEndpoint(endpoint, audience, account, options);
+  }
+  const configuredNeutralSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "resourceTokenAccessor");
+  if (configuredNeutralSymbol !== void 0 && configuredNeutralSymbol !== LEGACY_IDENTITY_ACCESSOR_SYMBOL) {
+    const bridge = readSymbolBridge(configuredNeutralSymbol);
+    if (bridge === void 0) {
+      return fail(
+        "NEEDS_SIGN_IN",
+        `the configured host resource token accessor is unavailable for ${audience}`,
+        "Check that the host registered its resource token bridge, or sign in again."
+      );
+    }
+    return resolveFromBridge(bridge, audience, account, options, "host");
+  }
+  const defaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
+  if (defaultNeutralBridge !== void 0) {
+    return resolveFromBridge(defaultNeutralBridge, audience, account, options, "host");
+  }
+  if (options.allowLegacyAlias !== false) {
+    const legacyName = optionValue(options.options, account, "identityAccessor") ?? LEGACY_IDENTITY_ACCESSOR_SYMBOL;
+    const legacyBridge = readSymbolBridge(legacyName);
+    if (legacyBridge !== void 0) {
+      return resolveFromBridge(legacyBridge, audience, account, options, "legacy-alias", true);
+    }
+  }
+  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? audience;
+  if (options.integration !== void 0) {
+    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, audience);
+    if (fromIntegration !== void 0) return fromIntegration;
+  }
+  if (options.oidcToken !== void 0) {
+    try {
+      const resolved = await options.oidcToken(audience, { account, ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID } });
+      const parsed = parseTokenPayload(resolved, audience, "opencode", Date.now());
+      if (parsed !== void 0) return parsed;
+    } catch (error3) {
+      const detail2 = safeDetail(error3);
+      return fail(
+        "NEEDS_SIGN_IN",
+        detail2 === "" ? `sign-in for ${audience} failed` : `sign-in for ${audience} failed: ${detail2}`,
+        "Run /connect to sign in again."
+      );
+    }
+  }
+  const staticToken = nonEmptyString(options.staticToken) ?? optionValue(options.options, account, "token") ?? (() => {
+    const file2 = optionValue(options.options, account, "tokenFile");
+    return file2 === void 0 ? void 0 : readTokenFile(file2);
+  })();
+  if (staticToken !== void 0) {
+    return {
+      ok: true,
+      value: {
+        accessToken: staticToken,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode"
+      }
+    };
+  }
+  return fail(
+    "NEEDS_SIGN_IN",
+    `${audience} is not signed in for account ${account}`,
+    "Run /connect to sign in, or configure a host resource token accessor."
+  );
+}
+var ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
+function resolveCredential(profile, env = process.env) {
+  const rawProfile = profile.profile;
+  if (!plain(rawProfile)) return { ok: true, value: void 0 };
+  const entry = rawProfile["credential"];
+  if (entry === void 0) return { ok: true, value: void 0 };
+  if (!plain(entry)) {
+    return { ok: false, problems: [`options.accounts.${profile.alias}.credential: must be a credential descriptor`] };
+  }
+  if (entry["kind"] === "env") {
+    const name2 = entry["name"];
+    if (typeof name2 !== "string" || !ENV_NAME_RE.test(name2)) {
+      return { ok: false, problems: [`options.accounts.${profile.alias}.credential.name: must be an environment variable name such as ASHBY_API_KEY`] };
+    }
+    const secret = nonEmptyString(env[name2]);
+    if (secret === void 0) {
+      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} requires environment variable ${name2}. Next step: set ${name2} and retry.`] };
+    }
+    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "env", name: name2 } } };
+  }
+  if (entry["kind"] === "pasted") {
+    const secret = nonEmptyString(entry["value"]) ?? nonEmptyString(rawProfile["apiKey"]);
+    if (secret === void 0) {
+      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} has no pasted credential value. Next step: supply the credential and retry.`] };
+    }
+    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "pasted" } } };
+  }
+  return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FNUAQW3N.js
 var __defProp2 = Object.defineProperty;
 var __export2 = (target, all) => {
   for (var name2 in all)
     __defProp2(target, name2, { get: all[name2], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QRRIK3CO.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7RS3VU57.js
 var schemas_exports2 = {};
 __export2(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -11969,7 +12511,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve5) {
+function isRecursive(inst, stack, resolve6) {
   const cached22 = recursive.get(inst);
   if (cached22 !== void 0)
     return cached22 ? PROVEN : NONE;
@@ -11979,7 +12521,7 @@ function isRecursive(inst, stack, resolve5) {
   let result2 = NONE;
   const check2 = (child) => {
     if (result2 !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve5);
+      const answer = isRecursive(child, stack, resolve6);
       if (answer > result2)
         result2 = answer;
     }
@@ -11990,7 +12532,7 @@ function isRecursive(inst, stack, resolve5) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve6) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -12054,7 +12596,7 @@ function isRecursive(inst, stack, resolve5) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve6 ? inst._zod.innerType : void 0);
       merge22(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -16803,7 +17345,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LWGPV2QF.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DRHSU3LQ.js
 function pathText(path) {
   if (path.length === 0) return "the value";
   return path.map((part, index) => typeof part === "number" ? `[${part}]` : index === 0 ? String(part) : `.${String(part)}`).join("");
@@ -16833,134 +17375,708 @@ function validator(name2, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QGBHBWMH.js
-var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
-var SHAPED = Object.freeze([
-  // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
-  ["api key", /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}/g, (match) => /\d/.test(match.slice(3)) && /[A-Za-z]/.test(match.slice(3))],
-  ["api key", /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g],
-  ["api key", /\bAIza[0-9A-Za-z_-]{30,}/g],
-  ["api key", /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g],
-  ["api key", /\b(?:AccountKey|SharedAccessKey)=[A-Za-z0-9+/]{20,}={0,2}/g],
-  ["token", /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{8,}/g],
-  ["token", /\bgithub_pat_[A-Za-z0-9_]{20,}/g],
-  ["token", /\bglpat-[A-Za-z0-9_-]{16,}/g],
-  ["token", /\bxox[bpars]-[A-Za-z0-9-]{10,}/g],
-  ["token", /\bnpm_[A-Za-z0-9]{30,}/g],
-  ["token", /\bhf_[A-Za-z0-9]{30,}/g],
-  ["token", /\bdop_v1_[A-Za-z0-9]{40,}/g],
-  ["token", /https:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9_/-]{20,}/g],
-  ["token", /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g]
-]);
-var BEARER = /\bBearer\s+([A-Za-z0-9._~+/=-]+)/gi;
-var AUTH_HEADER = /\b(?:authorization|x-api-key)\b["']?\s*[:=]\s*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s,;]+(?:[ \t]+[^\s,;]+)?))/gi;
-var CONNECTION = /\b[a-z][a-z0-9+.-]*:\/\/([^\s:@/]+):([^\s/]*)@[^\s@/]+/gi;
-var CREDENTIAL_KEYS = "api[_-]?key|apikey|access[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|passphrase|password|passwd|pwd|token|secret";
-var ASSIGNMENT = new RegExp(
-  String.raw`(?<![A-Za-z0-9])([A-Za-z0-9_.-]*?(${CREDENTIAL_KEYS}))["']?((?:[ \t]+(?:is|was))?[ \t]*[:=][ \t]*(?:\r?\n[ \t]*)?)(?:"([^"\n]*)"|'([^'\n]*)'|` + "`([^`\\n]*)`" + String.raw`|([^\s,;&]+))`,
-  "gi"
-);
-var PLACEHOLDER = /^(?:\[[^\]]*\]|<[^>]*>|\{\{.*\}\}|\$\{?[A-Za-z_][\w.]*\}?|%[A-Za-z_]\w*%|\*+|x{3,}|\.{2,}|…|-+|true|false|null|nil|none|undefined|string|str|number|int|bool|required|optional|env|secret|password|token|redacted|placeholder|changeme|example|your[_-]?\w*|(?:process\.env|os\.environ|env)\b.*)$/i;
-var JWT_IO_SAMPLE = /eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ|SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c/;
-var TOKENISH = /^[A-Za-z0-9._~+/=!@#$%^&*()\-:]+$/;
-function documentation(value) {
-  const v = String(value ?? "").trim();
-  return PLACEHOLDER.test(v) || /example/i.test(v) || /x{4,}/i.test(v) || /<[^>]*>/.test(v) || /\byour[-_][\w-]*here\b/i.test(v) || /\$\{|\{\{/.test(v) || JWT_IO_SAMPLE.test(v) || /[…]|\.{3}$/.test(v);
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-624DEA4Y.js
+var BUS_EVENTS = ["changed", "status", "account"];
+var BUS_STATES = ["ready", "needs_sign_in", "error"];
+var REASON_MAX = 160;
+var PLUGIN_NAME2 = /^[a-z0-9]{1,31}$/;
+function isPluginName(value) {
+  return typeof value === "string" && PLUGIN_NAME2.test(value);
 }
-function codeValue(value) {
-  const v = String(value ?? "").trim();
-  return (
-    // `session.accessToken`, `config.secretKey`: identifiers, not a random token with digits in it.
-    /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+;?$/.test(v) && (v.match(/\d/g) ?? []).length <= 2 || /^(?:await\s+)?[A-Za-z_$][\w$.]*\(/.test(v) || /^(?:~|\.{1,2})?\/[\w./-]*$/.test(v) || /^(?:process\.env|os\.environ|import\.meta\.env)\b/.test(v)
-  );
+function assertPluginName(name2) {
+  if (isPluginName(name2)) return;
+  const shown = typeof name2 === "string" ? `"${name2}"` : typeof name2;
+  throw new Error(`bus: ${shown} is not a plugin name. Next step: use 1 to 31 lowercase letters or digits, with no hyphen (contract \xA73).`);
 }
-function entropy(value) {
-  const counts = /* @__PURE__ */ new Map();
-  for (const char of value) counts.set(char, (counts.get(char) ?? 0) + 1);
-  let bits = 0;
-  for (const count of counts.values()) {
-    const p = count / value.length;
-    bits -= p * Math.log2(p);
+var CAPABILITY_SEGMENT = "[a-z][a-z0-9-]*";
+function capabilityPattern(name2) {
+  return `^${name2}\\.${CAPABILITY_SEGMENT}(?:\\.${CAPABILITY_SEGMENT})*$`;
+}
+function serialise(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return void 0;
   }
-  return bits;
 }
-function tokenShaped(value, min = 12) {
-  const v = String(value ?? "").trim();
-  return v.length >= min && TOKENISH.test(v) && /\d/.test(v) && /[A-Za-z]/.test(v) && entropy(v) >= 3 && !documentation(v) && !codeValue(v);
+function holdsSecret(text5) {
+  return secretKinds(text5).length > 0;
 }
-var PROSE_WORDS = new Set(
-  "a an the is are was were be been must should shall will can may not no never always every each at least most of to in on for and or with by from via see use uses used set stored managed rotated rotate required policy characters chars minimum maximum change changed expires expire reset same as one this that it its".split(" ")
-);
-function passphrase(rest) {
-  const line = String(rest ?? "").trim();
-  if (line.length < 16 || /[.!?]$/.test(line)) return false;
-  const words = line.split(/\s+/);
-  return words.length >= 3 && words.length <= 8 && words.every((word) => /^[A-Za-z][A-Za-z'-]*$/.test(word) && !PROSE_WORDS.has(word.toLowerCase()));
-}
-function credentialValue(value, quoted, key, query) {
-  const v = String(value ?? "").trim();
-  if (!v || documentation(v)) return false;
-  if (query) return tokenShaped(v, 16);
-  const loose = /^(?:token|secret)$/i.test(key);
-  if (quoted) return v.length >= (loose ? 8 : 4) && !/^\d+(?:\.\d+)?$/.test(v) && !/^[A-Za-z_$][\w$.]*\(|^\$\{/.test(v);
-  if (codeValue(v) || !TOKENISH.test(v) || /^\d+(?:\.\d+)?$/.test(v)) return false;
-  if (v.length < (loose ? 8 : 6)) return false;
-  return /\d/.test(v) || /[^A-Za-z0-9]/.test(v) || /.[A-Z]/.test(v);
-}
-function secretFindings(text5) {
-  const value = String(text5 ?? "");
-  const findings = [];
-  const add = (kind2, index, assignment2) => {
-    findings.push(assignment2 === void 0 ? { kind: kind2, index } : { kind: kind2, index, assignment: assignment2 });
+var ACCOUNT = ALIAS_PATTERN;
+var ONE_LINE_RE = /^[^\r\n]+$/;
+var ACCOUNT_EXPECTATION = "must be an account alias: lowercase letters and digits, starting with a letter (contract \xA75)";
+function validatorsFor(name2) {
+  const capability = new RegExp(capabilityPattern(name2));
+  const changed = object({
+    capability: string2().refine((value) => capability.test(value), { error: `must be this plugin's capability id, ${name2}.<capability>` }),
+    account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }),
+    reason: string2().min(1, { error: "must not be empty" }).max(REASON_MAX, { error: `must be at most ${REASON_MAX} characters` }).refine((value) => ONE_LINE_RE.test(value), { error: `must be 1 to ${REASON_MAX} characters on one line` })
+  }).strict();
+  const status2 = object({ state: _enum([...BUS_STATES]) }).strict();
+  const account = object({ account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }), state: _enum([...BUS_STATES]) }).strict();
+  return {
+    changed: validator("bus.changed", changed),
+    status: validator("bus.status", status2),
+    account: validator("bus.account", account)
   };
-  const privateKey = new RegExp(PRIVATE_KEY_BLOCK.source).exec(value);
-  if (privateKey) add("private key", privateKey.index);
-  for (const [kind2, pattern, valid] of SHAPED) {
-    for (const match of value.matchAll(pattern)) if (!documentation(match[0]) && (!valid || valid(match[0]))) add(kind2, match.index);
-  }
-  for (const match of value.matchAll(BEARER)) if (tokenShaped(match[1])) add("token", match.index);
-  for (const match of value.matchAll(AUTH_HEADER)) {
-    const v = String(match[1] ?? match[2] ?? match[3] ?? "").trim().replace(/^(?:Bearer|Basic|Token|Bot)\s+/i, "");
-    if (tokenShaped(v)) add("token", match.index);
-  }
-  for (const match of value.matchAll(CONNECTION)) if (match[2].length >= 3 && !documentation(match[2])) add("connection string", match.index);
-  for (const match of value.matchAll(ASSIGNMENT)) {
-    const key = match[2];
-    const quoted = match[4] ?? match[5] ?? match[6];
-    const bare = match[7];
-    const crossed = /\n/.test(match[3]);
-    if (crossed && bare !== void 0 && /^[A-Za-z_][\w.-]*[:=]/.test(bare)) continue;
-    const query = /[?&]/.test(value[match.index - 1] ?? "");
-    const password = /pass|pwd/i.test(key);
-    let credential = credentialValue(quoted ?? bare, quoted !== void 0, key, query);
-    if (!credential && password && quoted === void 0 && !query) {
-      const start = match.index + match[0].length - (bare ?? "").length;
-      const end = value.indexOf("\n", start);
-      credential = passphrase(value.slice(start, end === -1 ? value.length : end));
-    }
-    if (!credential) continue;
-    const written = quoted ?? bare ?? "";
-    const quote = quoted === void 0 ? void 0 : match[4] !== void 0 ? '"' : match[5] !== void 0 ? "'" : "`";
-    const valueIndex = match.index + match[0].length - written.length - (quote === void 0 ? 0 : 1);
-    add(password ? "password" : /token/i.test(key) ? "token" : "api key", match.index, { separator: match[3], quote, valueIndex, value: written });
-  }
-  return findings;
 }
-function secretKinds(text5) {
-  return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
+var cache = /* @__PURE__ */ new Map();
+function busValidators(name2) {
+  assertPluginName(name2);
+  const existing = cache.get(name2);
+  if (existing !== void 0) return existing;
+  const built = validatorsFor(name2);
+  cache.set(name2, built);
+  return built;
+}
+function schemaOf(validator2) {
+  const schema = validator2.jsonSchema();
+  if (schema["type"] !== "object" || schema["additionalProperties"] !== false) {
+    throw new Error("bus: an event schema must be a closed object");
+  }
+  return schema;
+}
+function busEvents(name2) {
+  const validators = busValidators(name2);
+  return {
+    changed: { schema: schemaOf(validators.changed) },
+    status: { schema: schemaOf(validators.status) },
+    account: { schema: schemaOf(validators.account) }
+  };
+}
+function checkBusData(name2, event, value) {
+  if (!BUS_EVENTS.includes(event)) {
+    return { ok: false, problems: ["event: must be one of changed, status, account"] };
+  }
+  const checked = busValidators(name2)[event].check(value);
+  return checked.ok ? { ok: true, value: checked.value } : checked;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YSP4ZL22.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ITNAD5UE.js
 import { createHash } from "node:crypto";
+var GRANT_TYP = "plugin-contract-act+jwt";
+var GRANT_ALG = "Ed25519";
+var GRANT_INVALID = "GRANT_INVALID";
+var MAX_GRANT_LENGTH = 8192;
+var MAX_INPUT_BYTES = 65536;
+var MAX_INPUT_DEPTH = 16;
+var DEFAULT_CLOCK_SKEW_SEC = 5;
+var DEFAULT_MAX_LIFETIME_SEC = 60;
+var MAX_CLOCK_SKEW_SEC = 30;
+var MAX_LIFETIME_SEC = 300;
+var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+var ACCOUNT_ALIAS = /^[a-z][a-z0-9_]{0,31}$/;
+var KID = /^[A-Za-z0-9._:-]{1,64}$/;
+var JTI = /^[A-Za-z0-9._:-]{1,128}$/;
+var HASH = /^sha256:[0-9a-f]{64}$/;
+function isPlainObject2(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+function surrogateProblem(text5) {
+  for (let index = 0; index < text5.length; index++) {
+    const unit = text5.charCodeAt(index);
+    if (unit >= 55296 && unit <= 56319) {
+      const next = text5.charCodeAt(index + 1);
+      if (!(next >= 56320 && next <= 57343)) return "holds a lone surrogate";
+      index++;
+    } else if (unit >= 56320 && unit <= 57343) {
+      return "holds a lone surrogate";
+    }
+  }
+  return void 0;
+}
+function textProblem(value, what, max = 200) {
+  if (typeof value !== "string") return `${what} is not a string`;
+  if (value.length === 0) return `${what} is empty`;
+  if (value.length > max) return `${what} is over ${max} characters`;
+  if (CONTROL.test(value)) return `${what} holds a control character`;
+  const surrogate = surrogateProblem(value);
+  if (surrogate !== void 0) return `${what} ${surrogate}`;
+  return void 0;
+}
+function accountProblem(value) {
+  const text5 = textProblem(value, "the account", 32);
+  if (text5 !== void 0) return text5;
+  return ACCOUNT_ALIAS.test(value) ? void 0 : "the account is not an alias: lowercase letters, digits and underscores, starting with a letter";
+}
+function kidProblem(value) {
+  const text5 = textProblem(value, "the key id", 64);
+  if (text5 !== void 0) return text5;
+  return KID.test(value) ? void 0 : "the key id holds a character other than letters, digits, dot, underscore, colon or hyphen";
+}
+function jtiProblem(value) {
+  const text5 = textProblem(value, "the grant id", 128);
+  if (text5 !== void 0) return text5;
+  return JTI.test(value) ? void 0 : "the grant id holds a character other than letters, digits, dot, underscore, colon or hyphen";
+}
+function hashProblem(value, what) {
+  return typeof value === "string" && HASH.test(value) ? void 0 : `${what} is not a sha256:<64 lowercase hex digits> hash`;
+}
+var GrantInputError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "GrantInputError";
+  }
+};
+var INDEX = /^(?:0|[1-9]\d*)$/;
+var MAX_SCOPE_TEXT = 200;
+var CONTROL2 = /[\u0000-\u001f\u007f-\u009f]/;
+function emit(sink, text5) {
+  sink.bytes += Buffer.byteLength(text5, "utf8");
+  if (sink.bytes > MAX_INPUT_BYTES) throw new GrantInputError(`the canonical JSON is over ${MAX_INPUT_BYTES} bytes`);
+  sink.parts.push(text5);
+}
+function emitString(sink, text5) {
+  const surrogate = surrogateProblem(text5);
+  if (surrogate !== void 0) throw new GrantInputError(`a string ${surrogate}`);
+  emit(sink, JSON.stringify(text5));
+}
+function dataProperty(value, key, what) {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  if (descriptor === void 0 || !("value" in descriptor)) throw new GrantInputError(`${what} holds an accessor`);
+}
+function writeArray(value, depth, sink) {
+  if (depth > MAX_INPUT_DEPTH) throw new GrantInputError(`the input nests more than ${MAX_INPUT_DEPTH} objects or arrays deep`);
+  if (Object.getOwnPropertySymbols(value).length > 0) throw new GrantInputError("an array holds a symbol key");
+  const keys = Object.keys(value);
+  if (keys.length !== value.length) throw new GrantInputError("an array is sparse");
+  if (Object.getOwnPropertyNames(value).length !== keys.length + 1) throw new GrantInputError("an array holds a property that is not an index");
+  for (const key of keys) {
+    if (!INDEX.test(key)) throw new GrantInputError("an array holds a property that is not an index");
+    dataProperty(value, key, "an array");
+  }
+  emit(sink, "[");
+  for (let index = 0; index < value.length; index++) {
+    if (index > 0) emit(sink, ",");
+    write(value[index], depth + 1, sink);
+  }
+  emit(sink, "]");
+}
+function writeObject(value, depth, sink) {
+  if (depth > MAX_INPUT_DEPTH) throw new GrantInputError(`the input nests more than ${MAX_INPUT_DEPTH} objects or arrays deep`);
+  if (Object.getOwnPropertySymbols(value).length > 0) throw new GrantInputError("an object holds a symbol key");
+  const keys = Object.keys(value);
+  if (Object.getOwnPropertyNames(value).length !== keys.length) throw new GrantInputError("an object holds a non-enumerable property");
+  keys.sort();
+  emit(sink, "{");
+  for (let index = 0; index < keys.length; index++) {
+    const key = keys[index];
+    if (index > 0) emit(sink, ",");
+    emitString(sink, key);
+    emit(sink, ":");
+    dataProperty(value, key, "an object");
+    write(value[key], depth + 1, sink);
+  }
+  emit(sink, "}");
+}
+function write(value, depth, sink) {
+  if (value === null) {
+    emit(sink, "null");
+    return;
+  }
+  switch (typeof value) {
+    case "boolean":
+      emit(sink, value ? "true" : "false");
+      return;
+    case "number":
+      if (!Number.isSafeInteger(value)) throw new GrantInputError("a number is not a safe integer");
+      emit(sink, String(value));
+      return;
+    case "string":
+      emitString(sink, value);
+      return;
+    case "object":
+      break;
+    default:
+      throw new GrantInputError(`a ${typeof value} is not a JSON value`);
+  }
+  if (Array.isArray(value)) {
+    writeArray(value, depth, sink);
+    return;
+  }
+  if (isPlainObject2(value)) {
+    writeObject(value, depth, sink);
+    return;
+  }
+  throw new GrantInputError("a value is not a plain object or an array");
+}
+function canonicalJson(value) {
+  const sink = { parts: [], bytes: 0 };
+  write(value, 1, sink);
+  return sink.parts.join("");
+}
+function digestInput(input) {
+  const digest2 = createHash("sha256").update(canonicalJson(input), "utf8").digest("hex");
+  return `sha256:${digest2}`;
+}
+function scopeText(value) {
+  if (value.length === 0) throw new GrantInputError("a scope key or value is empty");
+  if (value.length > MAX_SCOPE_TEXT) throw new GrantInputError(`a scope key or value is over ${MAX_SCOPE_TEXT} characters`);
+  if (CONTROL2.test(value)) throw new GrantInputError("a scope key or value holds a control character");
+  const surrogate = surrogateProblem(value);
+  if (surrogate !== void 0) throw new GrantInputError(`a scope key or value ${surrogate}`);
+  return value;
+}
+function canonicalScope(scope2) {
+  if (scope2 === void 0) return {};
+  if (!isPlainObject2(scope2)) throw new GrantInputError("a scope must be a plain object");
+  const out = {};
+  for (const key of Object.keys(scope2).sort()) {
+    const value = scope2[key];
+    const canonicalKey2 = scopeText(key);
+    if (canonicalKey2 === "__proto__") throw new GrantInputError("a scope key is reserved");
+    if (typeof value === "string") {
+      out[canonicalKey2] = scopeText(value);
+      continue;
+    }
+    if (!Array.isArray(value)) throw new GrantInputError("a scope value is neither a string nor a list of strings");
+    if (value.length === 0) throw new GrantInputError("a scope list is empty");
+    const items = [];
+    for (const item2 of value) {
+      if (typeof item2 !== "string") throw new GrantInputError("a scope list holds a value that is not a string");
+      items.push(scopeText(item2));
+    }
+    out[canonicalKey2] = [...new Set(items)].sort();
+  }
+  return out;
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-EZNG7S5P.js
+import { createPrivateKey, createPublicKey, sign } from "node:crypto";
+import { TextDecoder as TextDecoder2 } from "node:util";
+import { verify as verifySignature } from "node:crypto";
+var MAX_JSON_DEPTH = 64;
+var StrictJsonError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "StrictJsonError";
+  }
+};
+var NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/;
+function strictJson(text5, what) {
+  let index = 0;
+  const fail4 = (detail2) => {
+    throw new StrictJsonError(`${what} ${detail2}`);
+  };
+  const duplicate = () => {
+    throw new StrictJsonError(`${what} holds a duplicate key`);
+  };
+  const skip = () => {
+    while (index < text5.length) {
+      const character = text5[index];
+      if (character === " " || character === "	" || character === "\n" || character === "\r") index++;
+      else break;
+    }
+  };
+  const parseString = () => {
+    if (text5[index] !== '"') fail4("is not JSON");
+    const start = index;
+    index++;
+    while (index < text5.length) {
+      const code = text5.charCodeAt(index);
+      if (code === 34) {
+        index++;
+        try {
+          return JSON.parse(text5.slice(start, index));
+        } catch {
+          return fail4("is not JSON");
+        }
+      }
+      if (code === 92) {
+        index += 2;
+        continue;
+      }
+      if (code < 32) fail4("is not JSON");
+      index++;
+    }
+    return fail4("is not JSON");
+  };
+  const parseNumber = () => {
+    const match = NUMBER.exec(text5.slice(index));
+    if (match === null) return fail4("is not JSON");
+    index += match[0].length;
+    return Number(match[0]);
+  };
+  const literal3 = (word, value) => {
+    if (!text5.startsWith(word, index)) fail4("is not JSON");
+    index += word.length;
+    return value;
+  };
+  const parseArray = (depth) => {
+    if (depth > MAX_JSON_DEPTH) fail4("nests too deep");
+    index++;
+    const out = [];
+    skip();
+    if (text5[index] === "]") {
+      index++;
+      return out;
+    }
+    while (true) {
+      out.push(parseValue(depth + 1));
+      skip();
+      if (text5[index] === ",") {
+        index++;
+        continue;
+      }
+      if (text5[index] === "]") {
+        index++;
+        return out;
+      }
+      fail4("is not JSON");
+    }
+  };
+  const parseObject = (depth) => {
+    if (depth > MAX_JSON_DEPTH) fail4("nests too deep");
+    index++;
+    const out = /* @__PURE__ */ Object.create(null);
+    const keys = /* @__PURE__ */ new Set();
+    skip();
+    if (text5[index] === "}") {
+      index++;
+      return out;
+    }
+    while (true) {
+      skip();
+      const key = parseString();
+      if (keys.has(key)) duplicate();
+      keys.add(key);
+      skip();
+      if (text5[index] !== ":") fail4("is not JSON");
+      index++;
+      out[key] = parseValue(depth + 1);
+      skip();
+      if (text5[index] === ",") {
+        index++;
+        continue;
+      }
+      if (text5[index] === "}") {
+        index++;
+        return out;
+      }
+      fail4("is not JSON");
+    }
+  };
+  const parseValue = (depth) => {
+    skip();
+    const character = text5[index];
+    if (character === "{") return parseObject(depth + 1);
+    if (character === "[") return parseArray(depth + 1);
+    if (character === '"') return parseString();
+    if (character === "t") return literal3("true", true);
+    if (character === "f") return literal3("false", false);
+    if (character === "n") return literal3("null", null);
+    if (character !== void 0 && (character === "-" || character >= "0" && character <= "9")) return parseNumber();
+    return fail4("is not JSON");
+  };
+  try {
+    skip();
+    const value = parseValue(1);
+    skip();
+    if (index !== text5.length) fail4("is not JSON");
+    return { ok: true, value };
+  } catch (error3) {
+    if (error3 instanceof StrictJsonError) return { ok: false, reason: error3.message };
+    throw error3;
+  }
+}
+var BASE64URL = /^[A-Za-z0-9_-]+$/;
+var PRIVATE_PEM = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
+var HEADER_KEYS = ["alg", "kid", "typ"];
+var CLAIM_KEYS = ["account", "act", "aud", "capability", "consumer", "digest", "exp", "iat", "jti", "manifest", "scope"];
+var decoder = new TextDecoder2("utf-8", { fatal: true });
+function decodeSegment(segment) {
+  if (segment.length === 0 || !BASE64URL.test(segment)) return void 0;
+  const bytes = Buffer.from(segment, "base64url");
+  return bytes.toString("base64url") === segment ? bytes : void 0;
+}
+function decodeText(bytes) {
+  try {
+    return decoder.decode(bytes);
+  } catch {
+    return void 0;
+  }
+}
+function malformed(reason) {
+  return { ok: false, code: "GRANT_MALFORMED", reason };
+}
+function parseToken(token) {
+  if (typeof token !== "string") return malformed("the grant is not a string");
+  if (token.length === 0) return malformed("the grant is empty");
+  if (token.length > MAX_GRANT_LENGTH) return malformed(`the grant is over ${MAX_GRANT_LENGTH} characters`);
+  const parts = token.split(".");
+  if (parts.length !== 3) return malformed("the grant is not header.payload.signature");
+  const [headerSegment, payloadSegment, signatureSegment] = parts;
+  const headerBytes = decodeSegment(headerSegment);
+  const payloadBytes = decodeSegment(payloadSegment);
+  const signature = decodeSegment(signatureSegment);
+  if (headerBytes === void 0) return malformed("the grant's header is not canonical base64url");
+  if (payloadBytes === void 0) return malformed("the grant's claims are not canonical base64url");
+  if (signature === void 0) return malformed("the grant's signature is not canonical base64url");
+  const headerText = decodeText(headerBytes);
+  if (headerText === void 0) return malformed("the grant's header is not UTF-8");
+  const headerJson = strictJson(headerText, "the grant's header");
+  if (!headerJson.ok) return malformed(headerJson.reason);
+  const headerValue = headerJson.value;
+  if (!isPlainObject2(headerValue)) return malformed("the grant's header is not an object");
+  const keys = Object.keys(headerValue);
+  if (keys.length !== HEADER_KEYS.length || !HEADER_KEYS.every((key) => keys.includes(key))) {
+    return malformed("the grant's header is not exactly alg, kid and typ");
+  }
+  const { alg, kid, typ } = headerValue;
+  if (typeof typ !== "string" || typ !== GRANT_TYP) return malformed(`the grant's typ is not ${GRANT_TYP}`);
+  if (typeof alg !== "string") return malformed("the grant's alg is not a string");
+  if (alg !== GRANT_ALG) return { ok: false, code: "GRANT_UNSUPPORTED_ALGORITHM", reason: `the grant's alg is not ${GRANT_ALG}` };
+  const kidText = kidProblem(kid);
+  if (kidText !== void 0) return malformed(kidText);
+  const payload = decodeText(payloadBytes);
+  if (payload === void 0) return malformed("the grant's claims are not UTF-8");
+  return {
+    ok: true,
+    header: { alg: GRANT_ALG, kid, typ: GRANT_TYP },
+    signingInput: Buffer.from(`${headerSegment}.${payloadSegment}`, "ascii"),
+    payload,
+    signature
+  };
+}
+function claimsFailure(reason) {
+  return { ok: false, code: "GRANT_CLAIMS_INVALID", reason };
+}
+function wholeSeconds(value, what) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? void 0 : `${what} is not a whole number of seconds`;
+}
+function readClaims(payload) {
+  const parsed = strictJson(payload, "the grant's claims");
+  if (!parsed.ok) return claimsFailure(parsed.reason);
+  const value = parsed.value;
+  if (!isPlainObject2(value)) return claimsFailure("the grant's claims are not an object");
+  const allowed = /* @__PURE__ */ new Set([...CLAIM_KEYS, "cfm"]);
+  if (Object.keys(value).some((key) => !allowed.has(key))) return claimsFailure("the grant holds a claim this verifier does not know");
+  for (const key of CLAIM_KEYS) {
+    if (!Object.hasOwn(value, key)) return claimsFailure(`the grant has no ${key} claim`);
+  }
+  const problems = [
+    [value["aud"], "the audience"],
+    [value["consumer"], "the consumer"],
+    [value["capability"], "the capability"],
+    [value["act"], "the action"]
+  ];
+  for (const [claim3, what] of problems) {
+    const problem = textProblem(claim3, what);
+    if (problem !== void 0) return claimsFailure(problem);
+  }
+  const account = accountProblem(value["account"]);
+  if (account !== void 0) return claimsFailure(account);
+  const digest2 = hashProblem(value["digest"], "the input digest");
+  if (digest2 !== void 0) return claimsFailure(digest2);
+  const manifest2 = hashProblem(value["manifest"], "the manifest hash");
+  if (manifest2 !== void 0) return claimsFailure(manifest2);
+  const iat = wholeSeconds(value["iat"], "the iat");
+  if (iat !== void 0) return claimsFailure(iat);
+  const exp = wholeSeconds(value["exp"], "the exp");
+  if (exp !== void 0) return claimsFailure(exp);
+  const jti = jtiProblem(value["jti"]);
+  if (jti !== void 0) return claimsFailure(jti);
+  let scope2;
+  try {
+    scope2 = canonicalScope(value["scope"]);
+  } catch (error3) {
+    return claimsFailure(error3 instanceof Error ? error3.message : "the scope cannot be read");
+  }
+  const confirmation = !Object.hasOwn(value, "cfm") ? "absent" : value["cfm"] === true ? "confirmed" : "invalid";
+  return {
+    ok: true,
+    claims: {
+      aud: value["aud"],
+      consumer: value["consumer"],
+      capability: value["capability"],
+      account: value["account"],
+      scope: scope2,
+      act: value["act"],
+      digest: value["digest"],
+      manifest: value["manifest"],
+      iat: value["iat"],
+      exp: value["exp"],
+      jti: value["jti"]
+    },
+    confirmation
+  };
+}
+function isKeyObject(value) {
+  return typeof value === "object" && value !== null && !(value instanceof Uint8Array) && typeof value.type === "string" && typeof value.asymmetricKeyType === "string" && typeof value.export === "function";
+}
+function toPublicKey(material) {
+  let key;
+  if (isKeyObject(material)) {
+    key = material;
+  } else if (typeof material === "string") {
+    if (PRIVATE_PEM.test(material)) return void 0;
+    try {
+      key = createPublicKey(material);
+    } catch {
+      return void 0;
+    }
+  } else if (material instanceof Uint8Array) {
+    try {
+      key = createPublicKey({ key: Buffer.from(material), format: "der", type: "spki" });
+    } catch {
+      return void 0;
+    }
+  } else {
+    return void 0;
+  }
+  return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
+}
+function failure2(code, reason) {
+  return {
+    ok: false,
+    code,
+    contractCode: GRANT_INVALID,
+    reason: reason.replace(/\s+/g, " ").trim().slice(0, 160)
+  };
+}
+function requestInvalid(reason) {
+  return { ok: false, code: "GRANT_REQUEST_INVALID", reason };
+}
+function normalizeRequest(request) {
+  if (!isPlainObject2(request)) return requestInvalid("the request is not an object");
+  const record5 = request;
+  const actProblem = textProblem(record5["act"], "the requested action");
+  if (actProblem !== void 0) return requestInvalid(actProblem);
+  const act = record5["act"];
+  const actions = record5["actions"];
+  if (!isPlainObject2(actions)) return requestInvalid("the request has no actions map");
+  if (!Object.hasOwn(actions, act)) return { ok: false, code: "GRANT_ACTION_DISALLOWED", reason: "the requested action is not one this verifier accepts" };
+  const rule = actions[act];
+  if (rule !== "required" && rule !== "optional") return requestInvalid("an action's confirmation rule is neither required nor optional");
+  const keysValue = record5["keys"];
+  if (!isPlainObject2(keysValue)) return requestInvalid("the request has no trusted keys");
+  if (!isPlainObject2(keysValue["keys"])) return requestInvalid("the trusted keys are not a map of key id to key");
+  const revoked = keysValue["revoked"];
+  if (revoked !== void 0 && (!Array.isArray(revoked) || revoked.some((kid) => typeof kid !== "string"))) {
+    return requestInvalid("the revoked key ids are not a list of strings");
+  }
+  const audience = textProblem(record5["audience"], "the expected audience");
+  if (audience !== void 0) return requestInvalid(audience);
+  const consumer = textProblem(record5["consumer"], "the expected consumer");
+  if (consumer !== void 0) return requestInvalid(consumer);
+  const capability = textProblem(record5["capability"], "the expected capability");
+  if (capability !== void 0) return requestInvalid(capability);
+  const account = accountProblem(record5["account"]);
+  if (account !== void 0) return requestInvalid(account);
+  const manifest2 = hashProblem(record5["manifest"], "the expected manifest hash");
+  if (manifest2 !== void 0) return requestInvalid(manifest2);
+  let scope2;
+  try {
+    scope2 = canonicalScope(record5["scope"]);
+  } catch (error3) {
+    return requestInvalid(error3 instanceof Error ? error3.message : "the expected scope cannot be read");
+  }
+  const now = record5["now"];
+  if (typeof now !== "number" || !Number.isFinite(now) || now < 0) return requestInvalid("the current time is not a number of seconds");
+  const store = record5["store"];
+  if (typeof store !== "object" || store === null || typeof store.consume !== "function") return requestInvalid("the request has no store");
+  const skew = record5["clockSkewSec"];
+  const clockSkewSec = skew === void 0 ? DEFAULT_CLOCK_SKEW_SEC : skew;
+  if (typeof clockSkewSec !== "number" || !Number.isFinite(clockSkewSec) || clockSkewSec < 0 || clockSkewSec > MAX_CLOCK_SKEW_SEC) {
+    return requestInvalid(`the clock skew is not between 0 and ${MAX_CLOCK_SKEW_SEC} seconds`);
+  }
+  const lifetime = record5["maxLifetimeSec"];
+  const maxLifetimeSec = lifetime === void 0 ? DEFAULT_MAX_LIFETIME_SEC : lifetime;
+  if (typeof maxLifetimeSec !== "number" || !Number.isFinite(maxLifetimeSec) || maxLifetimeSec < 1 || maxLifetimeSec > MAX_LIFETIME_SEC) {
+    return requestInvalid(`the maximum lifetime is not between 1 and ${MAX_LIFETIME_SEC} seconds`);
+  }
+  return {
+    ok: true,
+    value: {
+      grant: record5["grant"],
+      input: record5["input"],
+      act,
+      rule,
+      keys: keysValue,
+      audience: record5["audience"],
+      consumer: record5["consumer"],
+      capability: record5["capability"],
+      account: record5["account"],
+      scope: scope2,
+      manifest: record5["manifest"],
+      now,
+      store,
+      clockSkewSec,
+      maxLifetimeSec
+    }
+  };
+}
+async function verifyGrant(request) {
+  const checked = normalizeRequest(request);
+  if (!checked.ok) return failure2(checked.code, checked.reason);
+  const value = checked.value;
+  const token = parseToken(value.grant);
+  if (!token.ok) return failure2(token.code, token.reason);
+  const kid = token.header.kid;
+  if (value.keys.revoked?.includes(kid) === true) return failure2("GRANT_KEY_UNKNOWN", "the grant's key has been revoked");
+  if (!Object.hasOwn(value.keys.keys, kid)) return failure2("GRANT_KEY_UNKNOWN", "no trusted key has the grant's key id");
+  const publicKey = toPublicKey(value.keys.keys[kid]);
+  if (publicKey === void 0) return failure2("GRANT_REQUEST_INVALID", "the trusted key for the grant's key id is not an Ed25519 public key");
+  let signed = false;
+  try {
+    signed = verifySignature(null, token.signingInput, publicKey, token.signature);
+  } catch {
+    signed = false;
+  }
+  if (!signed) return failure2("GRANT_SIGNATURE_INVALID", "the grant's signature does not verify with its key");
+  const read = readClaims(token.payload);
+  if (!read.ok) return failure2(read.code, read.reason);
+  const claims = read.claims;
+  if (claims.aud !== value.audience) return failure2("GRANT_AUDIENCE_MISMATCH", "the grant is for another audience");
+  if (claims.consumer !== value.consumer) return failure2("GRANT_CONSUMER_MISMATCH", "the grant is for another consumer");
+  if (claims.capability !== value.capability) return failure2("GRANT_CAPABILITY_MISMATCH", "the grant is for another capability");
+  if (claims.account !== value.account) return failure2("GRANT_ACCOUNT_MISMATCH", "the grant is for another account");
+  if (JSON.stringify(claims.scope) !== JSON.stringify(value.scope)) return failure2("GRANT_SCOPE_MISMATCH", "the grant is for another scope");
+  if (claims.manifest !== value.manifest) return failure2("GRANT_MANIFEST_MISMATCH", "the grant is for another manifest");
+  if (claims.act !== value.act) return failure2("GRANT_ACTION_MISMATCH", "the grant is for another action");
+  if (claims.exp <= claims.iat || claims.exp - claims.iat > value.maxLifetimeSec) {
+    return failure2("GRANT_LIFETIME_INVALID", "the grant's lifetime is not positive and within the accepted maximum");
+  }
+  if (claims.iat > value.now + value.clockSkewSec) return failure2("GRANT_NOT_YET_VALID", "the grant is not valid yet");
+  if (claims.exp <= value.now) return failure2("GRANT_EXPIRED", "the grant has expired");
+  let digest2;
+  try {
+    digest2 = digestInput(value.input);
+  } catch (error3) {
+    return failure2("GRANT_INPUT_INVALID", error3 instanceof Error ? error3.message : "the input is not canonical JSON");
+  }
+  if (digest2 !== claims.digest) return failure2("GRANT_DIGEST_MISMATCH", "the input is not the input the grant was signed for");
+  if (value.rule === "required") {
+    if (read.confirmation === "absent") return failure2("GRANT_CONFIRMATION_REQUIRED", "the grant carries no confirmation, and the action requires one");
+    if (read.confirmation !== "confirmed") return failure2("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is not true");
+  } else if (read.confirmation === "invalid") {
+    return failure2("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is neither absent nor true");
+  }
+  const verified = { ...claims, ...read.confirmation === "confirmed" ? { cfm: true } : {} };
+  let firstUse;
+  try {
+    firstUse = await value.store.consume(verified);
+  } catch {
+    return failure2("GRANT_STORE_UNAVAILABLE", "the grant store could not record the grant");
+  }
+  if (firstUse === false) return failure2("GRANT_REPLAYED", "the grant has already been used");
+  if (firstUse !== true) return failure2("GRANT_STORE_UNAVAILABLE", "the grant store answered something other than true or false");
+  return { ok: true, kid, claims: verified };
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ERTRCEQ5.js
+import { createHash as createHash2 } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync, writeSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-function canonicalJson(value) {
-  return write(value, /* @__PURE__ */ new Set());
+import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync as readFileSync2, readSync, writeSync } from "node:fs";
+import { dirname, resolve as resolve2 } from "node:path";
+function canonicalJson2(value) {
+  return write2(value, /* @__PURE__ */ new Set());
 }
-function write(value, seen) {
+function write2(value, seen) {
   if (value === null) return "null";
   switch (typeof value) {
     case "string":
@@ -16981,7 +18097,7 @@ function write(value, seen) {
     const items = [];
     for (let index = 0; index < value.length; index += 1) {
       if (!(index in value)) throw new TypeError("telemetry: canonical JSON refuses sparse arrays");
-      items.push(write(value[index], seen));
+      items.push(write2(value[index], seen));
     }
     seen.delete(value);
     return `[${items.join(",")}]`;
@@ -16994,7 +18110,7 @@ function write(value, seen) {
   seen.add(value);
   const record22 = value;
   const keys = Object.keys(record22).sort();
-  const entries = keys.map((key) => `${JSON.stringify(key)}:${write(record22[key], seen)}`);
+  const entries = keys.map((key) => `${JSON.stringify(key)}:${write2(record22[key], seen)}`);
   seen.delete(value);
   return `{${entries.join(",")}}`;
 }
@@ -17083,10 +18199,10 @@ function auditHashInput(record22) {
     if (key === "hash" || value === void 0) continue;
     withoutHash[key] = value;
   }
-  return canonicalJson(withoutHash);
+  return canonicalJson2(withoutHash);
 }
 function computeAuditHash(record22) {
-  return createHash("sha256").update(auditHashInput(record22), "utf8").digest("hex");
+  return createHash2("sha256").update(auditHashInput(record22), "utf8").digest("hex");
 }
 function sealAuditRecord(record22) {
   const hash2 = computeAuditHash(record22);
@@ -18045,13 +19161,13 @@ function repairTornTail(path) {
 }
 function createEventLog(options) {
   if (typeof options?.path !== "string" || options.path.trim() === "") throw new TypeError("telemetry: the event log needs a path");
-  const path = resolve(options.path);
+  const path = resolve2(options.path);
   const catalogue = options.catalogue ?? CONTRACT_CATALOGUES;
   const chains = /* @__PURE__ */ new Map();
   let chainsLoaded = false;
   function readAll() {
     try {
-      const text22 = readFileSync(path, "utf8");
+      const text22 = readFileSync2(path, "utf8");
       const lines = text22.split("\n");
       if (lines.at(-1) === "") lines.pop();
       const events2 = [];
@@ -18180,21 +19296,11 @@ function createEventLog(options) {
 }
 var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-F7CDJPSS.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RWO4SPLJ.js
 import { hostname as hostname3, userInfo } from "node:os";
-import { homedir } from "node:os";
+import { homedir as homedir2 } from "node:os";
 import { join } from "node:path";
-var DEFAULT_ALIAS = "default";
-var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
-function isAlias(value) {
-  return typeof value === "string" && ALIAS_PATTERN.test(value);
-}
-function aliasProblem(value, where = "the account alias") {
-  if (typeof value !== "string") return `${where} must be a string`;
-  if (!ALIAS_PATTERN.test(value)) return `${where} must match ${ALIAS_PATTERN.source}: one lowercase letter, then up to 31 lowercase letters or digits`;
-  return void 0;
-}
-var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function localIdentity(identity2 = {}) {
   const user = identity2.user ?? safeUser();
   const host2 = identity2.host ?? safeHost();
@@ -18218,11 +19324,11 @@ function safeHost() {
 }
 function profileSchema(manifest2) {
   const properties = manifest2.options["properties"];
-  if (!plain(properties)) return void 0;
+  if (!plain2(properties)) return void 0;
   const accounts = properties["accounts"];
-  if (!plain(accounts)) return void 0;
+  if (!plain2(accounts)) return void 0;
   const additional = accounts["additionalProperties"];
-  return plain(additional) || typeof additional === "boolean" ? additional : void 0;
+  return plain2(additional) || typeof additional === "boolean" ? additional : void 0;
 }
 function profileProblems(schema, profile, alias) {
   if (schema === void 0) return [`options.accounts.${alias}: the manifest declares no profile schema`];
@@ -18246,7 +19352,7 @@ function accountsOf(manifest2, options = {}) {
   if (declared === void 0) return { ok: true, value: { plugin: manifest2.plugin.name, mechanism: void 0, accounts: [] } };
   const problems = [];
   const raw = options["accounts"];
-  if (raw !== void 0 && !plain(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
+  if (raw !== void 0 && !plain2(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
   const entries = raw === void 0 ? [] : Object.entries(raw);
   if (declared.via === "local" && entries.some(([alias]) => alias !== DEFAULT_ALIAS)) {
     problems.push("options.accounts: a local plugin has one account, named default");
@@ -18262,7 +19368,7 @@ function accountsOf(manifest2, options = {}) {
         problems.push(bad);
         continue;
       }
-      if (!plain(value)) {
+      if (!plain2(value)) {
         problems.push(`options.accounts.${alias}: must be an object`);
         continue;
       }
@@ -18298,13 +19404,13 @@ function resolveAccount(accounts, input = {}) {
 var ACCOUNT_STATES = ["ready", "needs_sign_in", "error"];
 var SHORTFALL_FIXES = ["sign_in", "settings", "provider_admin", "none"];
 var IDENTITY_MAX = 320;
-var REASON_MAX = 160;
+var REASON_MAX2 = 160;
 function redactReason(reason) {
   if (typeof reason !== "string" || reason.length === 0) return "No reason was given.";
   let text5 = reason.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
   if (text5.length === 0) text5 = "No reason was given.";
-  if (text5.length > REASON_MAX) {
-    let end = REASON_MAX - 1;
+  if (text5.length > REASON_MAX2) {
+    let end = REASON_MAX2 - 1;
     const code = text5.charCodeAt(end - 1);
     if (end > 0 && code >= 55296 && code <= 56319) end--;
     text5 = `${text5.slice(0, end)}\u2026`;
@@ -18370,14 +19476,14 @@ var STATUS_SCHEMA = {
             }
           },
           owner: { type: "object", additionalProperties: true },
-          reason: { type: "string", maxLength: REASON_MAX },
+          reason: { type: "string", maxLength: REASON_MAX2 },
           shortfalls: {
             type: "array",
             minItems: 1,
             items: {
               type: "object",
               properties: {
-                what: { type: "string", minLength: 1, maxLength: REASON_MAX },
+                what: { type: "string", minLength: 1, maxLength: REASON_MAX2 },
                 fix: { type: "string", enum: [...SHORTFALL_FIXES] },
                 signIn: { type: "object", additionalProperties: true }
               },
@@ -18397,744 +19503,26 @@ var STATUS_SCHEMA = {
   additionalProperties: false
 };
 function defaultEventLogPath(name2) {
-  const data = process.env["XDG_DATA_HOME"] || join(homedir(), ".local", "share");
+  const data = process.env["XDG_DATA_HOME"] || join(homedir2(), ".local", "share");
   return join(data, "opencode", "plugin-data", name2, "events.jsonl");
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AWHFUUPU.js
-var BUS_EVENTS = ["changed", "status", "account"];
-var BUS_STATES = ["ready", "needs_sign_in", "error"];
-var REASON_MAX2 = 160;
-var PLUGIN_NAME = /^[a-z0-9]{1,31}$/;
-function isPluginName(value) {
-  return typeof value === "string" && PLUGIN_NAME.test(value);
-}
-function assertPluginName(name2) {
-  if (isPluginName(name2)) return;
-  const shown = typeof name2 === "string" ? `"${name2}"` : typeof name2;
-  throw new Error(`bus: ${shown} is not a plugin name. Next step: use 1 to 31 lowercase letters or digits, with no hyphen (contract \xA73).`);
-}
-var CAPABILITY_SEGMENT = "[a-z][a-z0-9-]*";
-function capabilityPattern(name2) {
-  return `^${name2}\\.${CAPABILITY_SEGMENT}(?:\\.${CAPABILITY_SEGMENT})*$`;
-}
-function serialise(value) {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return void 0;
-  }
-}
-function holdsSecret(text5) {
-  return secretKinds(text5).length > 0;
-}
-var ACCOUNT = ALIAS_PATTERN;
-var ONE_LINE_RE = /^[^\r\n]+$/;
-var ACCOUNT_EXPECTATION = "must be an account alias: lowercase letters and digits, starting with a letter (contract \xA75)";
-function validatorsFor(name2) {
-  const capability = new RegExp(capabilityPattern(name2));
-  const changed = object({
-    capability: string2().refine((value) => capability.test(value), { error: `must be this plugin's capability id, ${name2}.<capability>` }),
-    account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }),
-    reason: string2().min(1, { error: "must not be empty" }).max(REASON_MAX2, { error: `must be at most ${REASON_MAX2} characters` }).refine((value) => ONE_LINE_RE.test(value), { error: `must be 1 to ${REASON_MAX2} characters on one line` })
-  }).strict();
-  const status2 = object({ state: _enum([...BUS_STATES]) }).strict();
-  const account = object({ account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }), state: _enum([...BUS_STATES]) }).strict();
-  return {
-    changed: validator("bus.changed", changed),
-    status: validator("bus.status", status2),
-    account: validator("bus.account", account)
-  };
-}
-var cache = /* @__PURE__ */ new Map();
-function busValidators(name2) {
-  assertPluginName(name2);
-  const existing = cache.get(name2);
-  if (existing !== void 0) return existing;
-  const built = validatorsFor(name2);
-  cache.set(name2, built);
-  return built;
-}
-function schemaOf(validator2) {
-  const schema = validator2.jsonSchema();
-  if (schema["type"] !== "object" || schema["additionalProperties"] !== false) {
-    throw new Error("bus: an event schema must be a closed object");
-  }
-  return schema;
-}
-function busEvents(name2) {
-  const validators = busValidators(name2);
-  return {
-    changed: { schema: schemaOf(validators.changed) },
-    status: { schema: schemaOf(validators.status) },
-    account: { schema: schemaOf(validators.account) }
-  };
-}
-function checkBusData(name2, event, value) {
-  if (!BUS_EVENTS.includes(event)) {
-    return { ok: false, problems: ["event: must be one of changed, status, account"] };
-  }
-  const checked = busValidators(name2)[event].check(value);
-  return checked.ok ? { ok: true, value: checked.value } : checked;
-}
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-64LK2YZF.js
-import { createHash as createHash2 } from "node:crypto";
-var GRANT_TYP = "plugin-contract-act+jwt";
-var GRANT_ALG = "Ed25519";
-var GRANT_INVALID = "GRANT_INVALID";
-var MAX_GRANT_LENGTH = 8192;
-var MAX_INPUT_BYTES = 65536;
-var MAX_INPUT_DEPTH = 16;
-var DEFAULT_CLOCK_SKEW_SEC = 5;
-var DEFAULT_MAX_LIFETIME_SEC = 60;
-var MAX_CLOCK_SKEW_SEC = 30;
-var MAX_LIFETIME_SEC = 300;
-var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-var ACCOUNT_ALIAS = /^[a-z][a-z0-9_]{0,31}$/;
-var KID = /^[A-Za-z0-9._:-]{1,64}$/;
-var JTI = /^[A-Za-z0-9._:-]{1,128}$/;
-var HASH = /^sha256:[0-9a-f]{64}$/;
-function isPlainObject2(value) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-function surrogateProblem(text5) {
-  for (let index = 0; index < text5.length; index++) {
-    const unit = text5.charCodeAt(index);
-    if (unit >= 55296 && unit <= 56319) {
-      const next = text5.charCodeAt(index + 1);
-      if (!(next >= 56320 && next <= 57343)) return "holds a lone surrogate";
-      index++;
-    } else if (unit >= 56320 && unit <= 57343) {
-      return "holds a lone surrogate";
-    }
-  }
-  return void 0;
-}
-function textProblem(value, what, max = 200) {
-  if (typeof value !== "string") return `${what} is not a string`;
-  if (value.length === 0) return `${what} is empty`;
-  if (value.length > max) return `${what} is over ${max} characters`;
-  if (CONTROL.test(value)) return `${what} holds a control character`;
-  const surrogate = surrogateProblem(value);
-  if (surrogate !== void 0) return `${what} ${surrogate}`;
-  return void 0;
-}
-function accountProblem(value) {
-  const text5 = textProblem(value, "the account", 32);
-  if (text5 !== void 0) return text5;
-  return ACCOUNT_ALIAS.test(value) ? void 0 : "the account is not an alias: lowercase letters, digits and underscores, starting with a letter";
-}
-function kidProblem(value) {
-  const text5 = textProblem(value, "the key id", 64);
-  if (text5 !== void 0) return text5;
-  return KID.test(value) ? void 0 : "the key id holds a character other than letters, digits, dot, underscore, colon or hyphen";
-}
-function jtiProblem(value) {
-  const text5 = textProblem(value, "the grant id", 128);
-  if (text5 !== void 0) return text5;
-  return JTI.test(value) ? void 0 : "the grant id holds a character other than letters, digits, dot, underscore, colon or hyphen";
-}
-function hashProblem(value, what) {
-  return typeof value === "string" && HASH.test(value) ? void 0 : `${what} is not a sha256:<64 lowercase hex digits> hash`;
-}
-var GrantInputError = class extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "GrantInputError";
-  }
-};
-var INDEX = /^(?:0|[1-9]\d*)$/;
-var MAX_SCOPE_TEXT = 200;
-var CONTROL2 = /[\u0000-\u001f\u007f-\u009f]/;
-function emit(sink, text5) {
-  sink.bytes += Buffer.byteLength(text5, "utf8");
-  if (sink.bytes > MAX_INPUT_BYTES) throw new GrantInputError(`the canonical JSON is over ${MAX_INPUT_BYTES} bytes`);
-  sink.parts.push(text5);
-}
-function emitString(sink, text5) {
-  const surrogate = surrogateProblem(text5);
-  if (surrogate !== void 0) throw new GrantInputError(`a string ${surrogate}`);
-  emit(sink, JSON.stringify(text5));
-}
-function dataProperty(value, key, what) {
-  const descriptor = Object.getOwnPropertyDescriptor(value, key);
-  if (descriptor === void 0 || !("value" in descriptor)) throw new GrantInputError(`${what} holds an accessor`);
-}
-function writeArray(value, depth, sink) {
-  if (depth > MAX_INPUT_DEPTH) throw new GrantInputError(`the input nests more than ${MAX_INPUT_DEPTH} objects or arrays deep`);
-  if (Object.getOwnPropertySymbols(value).length > 0) throw new GrantInputError("an array holds a symbol key");
-  const keys = Object.keys(value);
-  if (keys.length !== value.length) throw new GrantInputError("an array is sparse");
-  if (Object.getOwnPropertyNames(value).length !== keys.length + 1) throw new GrantInputError("an array holds a property that is not an index");
-  for (const key of keys) {
-    if (!INDEX.test(key)) throw new GrantInputError("an array holds a property that is not an index");
-    dataProperty(value, key, "an array");
-  }
-  emit(sink, "[");
-  for (let index = 0; index < value.length; index++) {
-    if (index > 0) emit(sink, ",");
-    write2(value[index], depth + 1, sink);
-  }
-  emit(sink, "]");
-}
-function writeObject(value, depth, sink) {
-  if (depth > MAX_INPUT_DEPTH) throw new GrantInputError(`the input nests more than ${MAX_INPUT_DEPTH} objects or arrays deep`);
-  if (Object.getOwnPropertySymbols(value).length > 0) throw new GrantInputError("an object holds a symbol key");
-  const keys = Object.keys(value);
-  if (Object.getOwnPropertyNames(value).length !== keys.length) throw new GrantInputError("an object holds a non-enumerable property");
-  keys.sort();
-  emit(sink, "{");
-  for (let index = 0; index < keys.length; index++) {
-    const key = keys[index];
-    if (index > 0) emit(sink, ",");
-    emitString(sink, key);
-    emit(sink, ":");
-    dataProperty(value, key, "an object");
-    write2(value[key], depth + 1, sink);
-  }
-  emit(sink, "}");
-}
-function write2(value, depth, sink) {
-  if (value === null) {
-    emit(sink, "null");
-    return;
-  }
-  switch (typeof value) {
-    case "boolean":
-      emit(sink, value ? "true" : "false");
-      return;
-    case "number":
-      if (!Number.isSafeInteger(value)) throw new GrantInputError("a number is not a safe integer");
-      emit(sink, String(value));
-      return;
-    case "string":
-      emitString(sink, value);
-      return;
-    case "object":
-      break;
-    default:
-      throw new GrantInputError(`a ${typeof value} is not a JSON value`);
-  }
-  if (Array.isArray(value)) {
-    writeArray(value, depth, sink);
-    return;
-  }
-  if (isPlainObject2(value)) {
-    writeObject(value, depth, sink);
-    return;
-  }
-  throw new GrantInputError("a value is not a plain object or an array");
-}
-function canonicalJson2(value) {
-  const sink = { parts: [], bytes: 0 };
-  write2(value, 1, sink);
-  return sink.parts.join("");
-}
-function digestInput(input) {
-  const digest2 = createHash2("sha256").update(canonicalJson2(input), "utf8").digest("hex");
-  return `sha256:${digest2}`;
-}
-function scopeText(value) {
-  if (value.length === 0) throw new GrantInputError("a scope key or value is empty");
-  if (value.length > MAX_SCOPE_TEXT) throw new GrantInputError(`a scope key or value is over ${MAX_SCOPE_TEXT} characters`);
-  if (CONTROL2.test(value)) throw new GrantInputError("a scope key or value holds a control character");
-  const surrogate = surrogateProblem(value);
-  if (surrogate !== void 0) throw new GrantInputError(`a scope key or value ${surrogate}`);
-  return value;
-}
-function canonicalScope(scope2) {
-  if (scope2 === void 0) return {};
-  if (!isPlainObject2(scope2)) throw new GrantInputError("a scope must be a plain object");
-  const out = {};
-  for (const key of Object.keys(scope2).sort()) {
-    const value = scope2[key];
-    const canonicalKey2 = scopeText(key);
-    if (canonicalKey2 === "__proto__") throw new GrantInputError("a scope key is reserved");
-    if (typeof value === "string") {
-      out[canonicalKey2] = scopeText(value);
-      continue;
-    }
-    if (!Array.isArray(value)) throw new GrantInputError("a scope value is neither a string nor a list of strings");
-    if (value.length === 0) throw new GrantInputError("a scope list is empty");
-    const items = [];
-    for (const item2 of value) {
-      if (typeof item2 !== "string") throw new GrantInputError("a scope list holds a value that is not a string");
-      items.push(scopeText(item2));
-    }
-    out[canonicalKey2] = [...new Set(items)].sort();
-  }
-  return out;
-}
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WDUFBWHZ.js
-import { createPrivateKey, createPublicKey, sign } from "node:crypto";
-import { TextDecoder as TextDecoder2 } from "node:util";
-import { verify as verifySignature } from "node:crypto";
-var MAX_JSON_DEPTH = 64;
-var StrictJsonError = class extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "StrictJsonError";
-  }
-};
-var NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/;
-function strictJson(text5, what) {
-  let index = 0;
-  const fail3 = (detail2) => {
-    throw new StrictJsonError(`${what} ${detail2}`);
-  };
-  const duplicate = () => {
-    throw new StrictJsonError(`${what} holds a duplicate key`);
-  };
-  const skip = () => {
-    while (index < text5.length) {
-      const character = text5[index];
-      if (character === " " || character === "	" || character === "\n" || character === "\r") index++;
-      else break;
-    }
-  };
-  const parseString = () => {
-    if (text5[index] !== '"') fail3("is not JSON");
-    const start = index;
-    index++;
-    while (index < text5.length) {
-      const code = text5.charCodeAt(index);
-      if (code === 34) {
-        index++;
-        try {
-          return JSON.parse(text5.slice(start, index));
-        } catch {
-          return fail3("is not JSON");
-        }
-      }
-      if (code === 92) {
-        index += 2;
-        continue;
-      }
-      if (code < 32) fail3("is not JSON");
-      index++;
-    }
-    return fail3("is not JSON");
-  };
-  const parseNumber = () => {
-    const match = NUMBER.exec(text5.slice(index));
-    if (match === null) return fail3("is not JSON");
-    index += match[0].length;
-    return Number(match[0]);
-  };
-  const literal3 = (word, value) => {
-    if (!text5.startsWith(word, index)) fail3("is not JSON");
-    index += word.length;
-    return value;
-  };
-  const parseArray = (depth) => {
-    if (depth > MAX_JSON_DEPTH) fail3("nests too deep");
-    index++;
-    const out = [];
-    skip();
-    if (text5[index] === "]") {
-      index++;
-      return out;
-    }
-    while (true) {
-      out.push(parseValue(depth + 1));
-      skip();
-      if (text5[index] === ",") {
-        index++;
-        continue;
-      }
-      if (text5[index] === "]") {
-        index++;
-        return out;
-      }
-      fail3("is not JSON");
-    }
-  };
-  const parseObject = (depth) => {
-    if (depth > MAX_JSON_DEPTH) fail3("nests too deep");
-    index++;
-    const out = /* @__PURE__ */ Object.create(null);
-    const keys = /* @__PURE__ */ new Set();
-    skip();
-    if (text5[index] === "}") {
-      index++;
-      return out;
-    }
-    while (true) {
-      skip();
-      const key = parseString();
-      if (keys.has(key)) duplicate();
-      keys.add(key);
-      skip();
-      if (text5[index] !== ":") fail3("is not JSON");
-      index++;
-      out[key] = parseValue(depth + 1);
-      skip();
-      if (text5[index] === ",") {
-        index++;
-        continue;
-      }
-      if (text5[index] === "}") {
-        index++;
-        return out;
-      }
-      fail3("is not JSON");
-    }
-  };
-  const parseValue = (depth) => {
-    skip();
-    const character = text5[index];
-    if (character === "{") return parseObject(depth + 1);
-    if (character === "[") return parseArray(depth + 1);
-    if (character === '"') return parseString();
-    if (character === "t") return literal3("true", true);
-    if (character === "f") return literal3("false", false);
-    if (character === "n") return literal3("null", null);
-    if (character !== void 0 && (character === "-" || character >= "0" && character <= "9")) return parseNumber();
-    return fail3("is not JSON");
-  };
-  try {
-    skip();
-    const value = parseValue(1);
-    skip();
-    if (index !== text5.length) fail3("is not JSON");
-    return { ok: true, value };
-  } catch (error3) {
-    if (error3 instanceof StrictJsonError) return { ok: false, reason: error3.message };
-    throw error3;
-  }
-}
-var BASE64URL = /^[A-Za-z0-9_-]+$/;
-var PRIVATE_PEM = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
-var HEADER_KEYS = ["alg", "kid", "typ"];
-var CLAIM_KEYS = ["account", "act", "aud", "capability", "consumer", "digest", "exp", "iat", "jti", "manifest", "scope"];
-var decoder = new TextDecoder2("utf-8", { fatal: true });
-function decodeSegment(segment) {
-  if (segment.length === 0 || !BASE64URL.test(segment)) return void 0;
-  const bytes = Buffer.from(segment, "base64url");
-  return bytes.toString("base64url") === segment ? bytes : void 0;
-}
-function decodeText(bytes) {
-  try {
-    return decoder.decode(bytes);
-  } catch {
-    return void 0;
-  }
-}
-function malformed(reason) {
-  return { ok: false, code: "GRANT_MALFORMED", reason };
-}
-function parseToken(token) {
-  if (typeof token !== "string") return malformed("the grant is not a string");
-  if (token.length === 0) return malformed("the grant is empty");
-  if (token.length > MAX_GRANT_LENGTH) return malformed(`the grant is over ${MAX_GRANT_LENGTH} characters`);
-  const parts = token.split(".");
-  if (parts.length !== 3) return malformed("the grant is not header.payload.signature");
-  const [headerSegment, payloadSegment, signatureSegment] = parts;
-  const headerBytes = decodeSegment(headerSegment);
-  const payloadBytes = decodeSegment(payloadSegment);
-  const signature = decodeSegment(signatureSegment);
-  if (headerBytes === void 0) return malformed("the grant's header is not canonical base64url");
-  if (payloadBytes === void 0) return malformed("the grant's claims are not canonical base64url");
-  if (signature === void 0) return malformed("the grant's signature is not canonical base64url");
-  const headerText = decodeText(headerBytes);
-  if (headerText === void 0) return malformed("the grant's header is not UTF-8");
-  const headerJson = strictJson(headerText, "the grant's header");
-  if (!headerJson.ok) return malformed(headerJson.reason);
-  const headerValue = headerJson.value;
-  if (!isPlainObject2(headerValue)) return malformed("the grant's header is not an object");
-  const keys = Object.keys(headerValue);
-  if (keys.length !== HEADER_KEYS.length || !HEADER_KEYS.every((key) => keys.includes(key))) {
-    return malformed("the grant's header is not exactly alg, kid and typ");
-  }
-  const { alg, kid, typ } = headerValue;
-  if (typeof typ !== "string" || typ !== GRANT_TYP) return malformed(`the grant's typ is not ${GRANT_TYP}`);
-  if (typeof alg !== "string") return malformed("the grant's alg is not a string");
-  if (alg !== GRANT_ALG) return { ok: false, code: "GRANT_UNSUPPORTED_ALGORITHM", reason: `the grant's alg is not ${GRANT_ALG}` };
-  const kidText = kidProblem(kid);
-  if (kidText !== void 0) return malformed(kidText);
-  const payload = decodeText(payloadBytes);
-  if (payload === void 0) return malformed("the grant's claims are not UTF-8");
-  return {
-    ok: true,
-    header: { alg: GRANT_ALG, kid, typ: GRANT_TYP },
-    signingInput: Buffer.from(`${headerSegment}.${payloadSegment}`, "ascii"),
-    payload,
-    signature
-  };
-}
-function claimsFailure(reason) {
-  return { ok: false, code: "GRANT_CLAIMS_INVALID", reason };
-}
-function wholeSeconds(value, what) {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? void 0 : `${what} is not a whole number of seconds`;
-}
-function readClaims(payload) {
-  const parsed = strictJson(payload, "the grant's claims");
-  if (!parsed.ok) return claimsFailure(parsed.reason);
-  const value = parsed.value;
-  if (!isPlainObject2(value)) return claimsFailure("the grant's claims are not an object");
-  const allowed = /* @__PURE__ */ new Set([...CLAIM_KEYS, "cfm"]);
-  if (Object.keys(value).some((key) => !allowed.has(key))) return claimsFailure("the grant holds a claim this verifier does not know");
-  for (const key of CLAIM_KEYS) {
-    if (!Object.hasOwn(value, key)) return claimsFailure(`the grant has no ${key} claim`);
-  }
-  const problems = [
-    [value["aud"], "the audience"],
-    [value["consumer"], "the consumer"],
-    [value["capability"], "the capability"],
-    [value["act"], "the action"]
-  ];
-  for (const [claim3, what] of problems) {
-    const problem = textProblem(claim3, what);
-    if (problem !== void 0) return claimsFailure(problem);
-  }
-  const account = accountProblem(value["account"]);
-  if (account !== void 0) return claimsFailure(account);
-  const digest2 = hashProblem(value["digest"], "the input digest");
-  if (digest2 !== void 0) return claimsFailure(digest2);
-  const manifest2 = hashProblem(value["manifest"], "the manifest hash");
-  if (manifest2 !== void 0) return claimsFailure(manifest2);
-  const iat = wholeSeconds(value["iat"], "the iat");
-  if (iat !== void 0) return claimsFailure(iat);
-  const exp = wholeSeconds(value["exp"], "the exp");
-  if (exp !== void 0) return claimsFailure(exp);
-  const jti = jtiProblem(value["jti"]);
-  if (jti !== void 0) return claimsFailure(jti);
-  let scope2;
-  try {
-    scope2 = canonicalScope(value["scope"]);
-  } catch (error3) {
-    return claimsFailure(error3 instanceof Error ? error3.message : "the scope cannot be read");
-  }
-  const confirmation = !Object.hasOwn(value, "cfm") ? "absent" : value["cfm"] === true ? "confirmed" : "invalid";
-  return {
-    ok: true,
-    claims: {
-      aud: value["aud"],
-      consumer: value["consumer"],
-      capability: value["capability"],
-      account: value["account"],
-      scope: scope2,
-      act: value["act"],
-      digest: value["digest"],
-      manifest: value["manifest"],
-      iat: value["iat"],
-      exp: value["exp"],
-      jti: value["jti"]
-    },
-    confirmation
-  };
-}
-function isKeyObject(value) {
-  return typeof value === "object" && value !== null && !(value instanceof Uint8Array) && typeof value.type === "string" && typeof value.asymmetricKeyType === "string" && typeof value.export === "function";
-}
-function toPublicKey(material) {
-  let key;
-  if (isKeyObject(material)) {
-    key = material;
-  } else if (typeof material === "string") {
-    if (PRIVATE_PEM.test(material)) return void 0;
-    try {
-      key = createPublicKey(material);
-    } catch {
-      return void 0;
-    }
-  } else if (material instanceof Uint8Array) {
-    try {
-      key = createPublicKey({ key: Buffer.from(material), format: "der", type: "spki" });
-    } catch {
-      return void 0;
-    }
-  } else {
-    return void 0;
-  }
-  return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
-}
-function failure2(code, reason) {
-  return {
-    ok: false,
-    code,
-    contractCode: GRANT_INVALID,
-    reason: reason.replace(/\s+/g, " ").trim().slice(0, 160)
-  };
-}
-function requestInvalid(reason) {
-  return { ok: false, code: "GRANT_REQUEST_INVALID", reason };
-}
-function normalizeRequest(request) {
-  if (!isPlainObject2(request)) return requestInvalid("the request is not an object");
-  const record5 = request;
-  const actProblem = textProblem(record5["act"], "the requested action");
-  if (actProblem !== void 0) return requestInvalid(actProblem);
-  const act = record5["act"];
-  const actions = record5["actions"];
-  if (!isPlainObject2(actions)) return requestInvalid("the request has no actions map");
-  if (!Object.hasOwn(actions, act)) return { ok: false, code: "GRANT_ACTION_DISALLOWED", reason: "the requested action is not one this verifier accepts" };
-  const rule = actions[act];
-  if (rule !== "required" && rule !== "optional") return requestInvalid("an action's confirmation rule is neither required nor optional");
-  const keysValue = record5["keys"];
-  if (!isPlainObject2(keysValue)) return requestInvalid("the request has no trusted keys");
-  if (!isPlainObject2(keysValue["keys"])) return requestInvalid("the trusted keys are not a map of key id to key");
-  const revoked = keysValue["revoked"];
-  if (revoked !== void 0 && (!Array.isArray(revoked) || revoked.some((kid) => typeof kid !== "string"))) {
-    return requestInvalid("the revoked key ids are not a list of strings");
-  }
-  const audience = textProblem(record5["audience"], "the expected audience");
-  if (audience !== void 0) return requestInvalid(audience);
-  const consumer = textProblem(record5["consumer"], "the expected consumer");
-  if (consumer !== void 0) return requestInvalid(consumer);
-  const capability = textProblem(record5["capability"], "the expected capability");
-  if (capability !== void 0) return requestInvalid(capability);
-  const account = accountProblem(record5["account"]);
-  if (account !== void 0) return requestInvalid(account);
-  const manifest2 = hashProblem(record5["manifest"], "the expected manifest hash");
-  if (manifest2 !== void 0) return requestInvalid(manifest2);
-  let scope2;
-  try {
-    scope2 = canonicalScope(record5["scope"]);
-  } catch (error3) {
-    return requestInvalid(error3 instanceof Error ? error3.message : "the expected scope cannot be read");
-  }
-  const now = record5["now"];
-  if (typeof now !== "number" || !Number.isFinite(now) || now < 0) return requestInvalid("the current time is not a number of seconds");
-  const store = record5["store"];
-  if (typeof store !== "object" || store === null || typeof store.consume !== "function") return requestInvalid("the request has no store");
-  const skew = record5["clockSkewSec"];
-  const clockSkewSec = skew === void 0 ? DEFAULT_CLOCK_SKEW_SEC : skew;
-  if (typeof clockSkewSec !== "number" || !Number.isFinite(clockSkewSec) || clockSkewSec < 0 || clockSkewSec > MAX_CLOCK_SKEW_SEC) {
-    return requestInvalid(`the clock skew is not between 0 and ${MAX_CLOCK_SKEW_SEC} seconds`);
-  }
-  const lifetime = record5["maxLifetimeSec"];
-  const maxLifetimeSec = lifetime === void 0 ? DEFAULT_MAX_LIFETIME_SEC : lifetime;
-  if (typeof maxLifetimeSec !== "number" || !Number.isFinite(maxLifetimeSec) || maxLifetimeSec < 1 || maxLifetimeSec > MAX_LIFETIME_SEC) {
-    return requestInvalid(`the maximum lifetime is not between 1 and ${MAX_LIFETIME_SEC} seconds`);
-  }
-  return {
-    ok: true,
-    value: {
-      grant: record5["grant"],
-      input: record5["input"],
-      act,
-      rule,
-      keys: keysValue,
-      audience: record5["audience"],
-      consumer: record5["consumer"],
-      capability: record5["capability"],
-      account: record5["account"],
-      scope: scope2,
-      manifest: record5["manifest"],
-      now,
-      store,
-      clockSkewSec,
-      maxLifetimeSec
-    }
-  };
-}
-async function verifyGrant(request) {
-  const checked = normalizeRequest(request);
-  if (!checked.ok) return failure2(checked.code, checked.reason);
-  const value = checked.value;
-  const token = parseToken(value.grant);
-  if (!token.ok) return failure2(token.code, token.reason);
-  const kid = token.header.kid;
-  if (value.keys.revoked?.includes(kid) === true) return failure2("GRANT_KEY_UNKNOWN", "the grant's key has been revoked");
-  if (!Object.hasOwn(value.keys.keys, kid)) return failure2("GRANT_KEY_UNKNOWN", "no trusted key has the grant's key id");
-  const publicKey = toPublicKey(value.keys.keys[kid]);
-  if (publicKey === void 0) return failure2("GRANT_REQUEST_INVALID", "the trusted key for the grant's key id is not an Ed25519 public key");
-  let signed = false;
-  try {
-    signed = verifySignature(null, token.signingInput, publicKey, token.signature);
-  } catch {
-    signed = false;
-  }
-  if (!signed) return failure2("GRANT_SIGNATURE_INVALID", "the grant's signature does not verify with its key");
-  const read = readClaims(token.payload);
-  if (!read.ok) return failure2(read.code, read.reason);
-  const claims = read.claims;
-  if (claims.aud !== value.audience) return failure2("GRANT_AUDIENCE_MISMATCH", "the grant is for another audience");
-  if (claims.consumer !== value.consumer) return failure2("GRANT_CONSUMER_MISMATCH", "the grant is for another consumer");
-  if (claims.capability !== value.capability) return failure2("GRANT_CAPABILITY_MISMATCH", "the grant is for another capability");
-  if (claims.account !== value.account) return failure2("GRANT_ACCOUNT_MISMATCH", "the grant is for another account");
-  if (JSON.stringify(claims.scope) !== JSON.stringify(value.scope)) return failure2("GRANT_SCOPE_MISMATCH", "the grant is for another scope");
-  if (claims.manifest !== value.manifest) return failure2("GRANT_MANIFEST_MISMATCH", "the grant is for another manifest");
-  if (claims.act !== value.act) return failure2("GRANT_ACTION_MISMATCH", "the grant is for another action");
-  if (claims.exp <= claims.iat || claims.exp - claims.iat > value.maxLifetimeSec) {
-    return failure2("GRANT_LIFETIME_INVALID", "the grant's lifetime is not positive and within the accepted maximum");
-  }
-  if (claims.iat > value.now + value.clockSkewSec) return failure2("GRANT_NOT_YET_VALID", "the grant is not valid yet");
-  if (claims.exp <= value.now) return failure2("GRANT_EXPIRED", "the grant has expired");
-  let digest2;
-  try {
-    digest2 = digestInput(value.input);
-  } catch (error3) {
-    return failure2("GRANT_INPUT_INVALID", error3 instanceof Error ? error3.message : "the input is not canonical JSON");
-  }
-  if (digest2 !== claims.digest) return failure2("GRANT_DIGEST_MISMATCH", "the input is not the input the grant was signed for");
-  if (value.rule === "required") {
-    if (read.confirmation === "absent") return failure2("GRANT_CONFIRMATION_REQUIRED", "the grant carries no confirmation, and the action requires one");
-    if (read.confirmation !== "confirmed") return failure2("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is not true");
-  } else if (read.confirmation === "invalid") {
-    return failure2("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is neither absent nor true");
-  }
-  const verified = { ...claims, ...read.confirmation === "confirmed" ? { cfm: true } : {} };
-  let firstUse;
-  try {
-    firstUse = await value.store.consume(verified);
-  } catch {
-    return failure2("GRANT_STORE_UNAVAILABLE", "the grant store could not record the grant");
-  }
-  if (firstUse === false) return failure2("GRANT_REPLAYED", "the grant has already been used");
-  if (firstUse !== true) return failure2("GRANT_STORE_UNAVAILABLE", "the grant store answered something other than true or false");
-  return { ok: true, kid, claims: verified };
-}
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FAXE7RFF.js
-var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SPVUUPG7.js
+var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
-  if (!plain2(value)) return void 0;
+  if (!plain3(value)) return void 0;
   const what = value["what"];
   const fix = value["fix"];
   if (typeof what !== "string" || what.trim() === "" || !SHORTFALL_FIXES.includes(fix)) return void 0;
   const signIn = value["signIn"];
-  if (signIn !== void 0 && !plain2(signIn)) return void 0;
+  if (signIn !== void 0 && !plain3(signIn)) return void 0;
   return { what: redactReason(what), fix, ...signIn === void 0 ? {} : { signIn } };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-CCZIVGZL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7X5ATUPA.js
 var MAX_CURSOR_LENGTH = 1024;
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SLGW2JRE.js
-var MANIFEST_VERSION = 1;
-var OPENCODE_RANGE = ">=2.4.1 <2.5.0";
-var TESTED_OPENCODE = "2.4.5";
-function hostInRange(version4) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version4));
-  if (match === null) return false;
-  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  return major === 2 && minor === 4 && patch >= 1;
-}
-var PLUGIN_NAME2 = /^[a-z0-9]{1,31}$/;
-var METHOD_CLASSES = ["read", "write", "send", "share", "delete", "export", "admin"];
-var METHOD_ACCOUNTS = ["optional", "none"];
-var METHOD_EFFECTS = ["ask", "deny"];
-var ACCOUNT_MECHANISMS = ["integration", "mcp", "local"];
-var SOURCE_SIGNALS = ["bus", "mcp-events", "webhook"];
-var COST_CLASSES = ["free", "metered", "billed"];
-var ACTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
-var ERROR_SURFACES = ["status"];
-var TOOL_LIST_EVENTS = ["sign_in", "sign_out", "account_change", "credential_refresh"];
-var MAX_BYTES_LIMIT = 1048576;
-var MAX_BYTES_DEFAULT = 65536;
-var SERVICE_ID_MAX = 128;
-var SERVICE_LABEL_MAX = 64;
-var SERVICE_NAME_MAX = 64;
-var OWNER_ORGS_LIMIT = 5;
-var THUMBNAIL_URL_MAX = 2048;
-var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JN5DW4SU.js
 var EVENT_KINDS = ["message", "meeting", "session", "bookmark", "issue", "pr", "commit", "doc", "event", "task", "file"];
 var EXTENSION_SEGMENT_MAX = 32;
 var EXTENSION_NAME = new RegExp(`^x-[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}/[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}$`);
@@ -19440,7 +19828,7 @@ function errorCodeOf(code) {
   return ERROR_CODES.includes(code) ? code : void 0;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-VWCUGZ54.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KNCORY2W.js
 var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -19598,7 +19986,7 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AID7VSIK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LRP6JOZX.js
 import { createHash as createHash3 } from "node:crypto";
 function canonicalJson3(value) {
   return write3(value, /* @__PURE__ */ new Set());
@@ -19673,20 +20061,41 @@ var host = strictObject({
   tested: array(string2().min(1).max(40)).min(1).describe(`The OpenCode releases CI ran. It includes ${TESTED_OPENCODE}.`)
 }).superRefine((value, context) => {
   if (!value.tested.includes(TESTED_OPENCODE)) context.addIssue({ code: "custom", path: ["tested"], message: `must include ${TESTED_OPENCODE}, the release this contract is tested on` });
+  for (const release of value.tested) {
+    if (!RELEASE.test(release) || !hostInRange(release)) {
+      context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${OPENCODE_RANGE}` });
+    }
+  }
   if (new Set(value.tested).size !== value.tested.length) context.addIssue({ code: "custom", path: ["tested"], message: "must not repeat a release" });
 }).describe("The OpenCode range, and the releases the plugin was tested on.");
 var RELEASE = /^\d+\.\d+\.\d+$/;
+var HISTORICAL_OPENCODE_RANGES = [">=2.5.1 <2.6.0", ">=2.4.1 <2.5.0"];
+function hostInDeclaredRange(range, version4) {
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version4));
+  if (match === null) return false;
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (range === OPENCODE_RANGE) return hostInRange(version4);
+  if (range === ">=2.5.1 <2.6.0") return major === 2 && minor === 5 && patch >= 1;
+  if (range === ">=2.4.1 <2.5.0") return major === 2 && minor === 4 && patch >= 1;
+  return false;
+}
 var hostHistorical = strictObject({
-  opencode: literal(OPENCODE_RANGE, { error: `must be exactly "${OPENCODE_RANGE}" in version 1 of the contract` }),
-  tested: array(string2().min(1).max(40)).min(1).describe(`The OpenCode releases CI ran, each inside ${OPENCODE_RANGE}.`)
+  opencode: union([
+    literal(OPENCODE_RANGE),
+    literal(HISTORICAL_OPENCODE_RANGES[0]),
+    literal(HISTORICAL_OPENCODE_RANGES[1])
+  ], { error: `must be "${OPENCODE_RANGE}" or a prior contract range` }),
+  tested: array(string2().min(1).max(40)).min(1).describe("The OpenCode releases CI ran, each inside the declared range.")
 }).superRefine((value, context) => {
   for (const release of value.tested) {
-    if (!RELEASE.test(release) || !hostInRange(release)) context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${OPENCODE_RANGE}` });
+    if (!RELEASE.test(release) || !hostInDeclaredRange(value.opencode, release)) {
+      context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${value.opencode}` });
+    }
   }
   if (new Set(value.tested).size !== value.tested.length) context.addIssue({ code: "custom", path: ["tested"], message: "must not repeat a release" });
 }).describe("The OpenCode range, and the releases the plugin was tested on.");
 var pluginOn = (hostSchema) => strictObject({
-  name: string2().regex(PLUGIN_NAME2, { error: "must be 1 to 31 lowercase letters or digits, with no hyphen" }),
+  name: string2().regex(PLUGIN_NAME, { error: "must be 1 to 31 lowercase letters or digits, with no hyphen" }),
   title: nonEmpty(80),
   summary: nonEmpty(300),
   vendor,
@@ -19695,10 +20104,20 @@ var pluginOn = (hostSchema) => strictObject({
 }).describe("The plugin's identity, title, summary, vendor, icons and OpenCode range.");
 var plugin = pluginOn(host);
 var pluginHistorical = pluginOn(hostHistorical);
+var ATTRIBUTION_HEADER = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
+var accountsAttribution = strictObject({
+  kind: _enum(["none", "on_behalf_of"]),
+  header: string2().regex(ATTRIBUTION_HEADER, { error: "must be an HTTP header name such as X-On-Behalf-Of" }).optional()
+}).superRefine((value, context) => {
+  if (value.kind === "none" && value.header !== void 0) {
+    context.addIssue({ code: "custom", path: ["header"], message: 'cannot declare header when attribution.kind is "none"' });
+  }
+});
 var accountsInfo = strictObject({
   via: _enum(ACCOUNT_MECHANISMS),
   profile: strictObject({ $ref: literal(PROFILE_REF, { error: `must be { "$ref": "${PROFILE_REF}" }` }) }).describe("A JSON-Schema $ref to the profile schema in options.").optional(),
-  owner: string2().regex(SCHEME, { error: "must be a scheme such as mailto" })
+  owner: string2().regex(SCHEME, { error: "must be a scheme such as mailto" }),
+  attribution: accountsAttribution.optional()
 }).describe("How accounts work. Absent: the plugin signs in to nothing.");
 var EGRESS_HOST = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var egressHost = string2().min(1).max(253, { error: "must be at most 253 characters, the longest a DNS name may be" }).regex(EGRESS_HOST, {
@@ -19874,6 +20293,11 @@ function inlineProblems(schema) {
 }
 var versionField = literal(MANIFEST_VERSION);
 var optionsField = record(string2(), unknown()).describe("JSON Schema 2020-12 of the plugin's options. It must include access.");
+var audiencesField = array(
+  string2().regex(AUDIENCE_NAME, { error: "must be a lowercase service audience such as artifacts or models" })
+).min(1).max(AUDIENCES_LIMIT, { error: `must declare at most ${AUDIENCES_LIMIT} audiences` }).superRefine((values, context) => {
+  if (new Set(values).size !== values.length) context.addIssue({ code: "custom", path: [], message: "must not repeat an audience" });
+}).describe("Service audiences this plugin requests short-lived resource tokens for via resourceToken(audience). Absent: it requests none.");
 var normalizedMCPTool = (tool) => tool.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCase();
 var guestToolsField = array(string2().regex(METHOD_NAME, { error: "must be a tool name such as done" })).max(64).describe("Tools a plugin's helper adds on another machine, such as the guest's done tool. They are names for T0, not methods this plugin registers.");
 var methodsField = record(methodName, methodItem).superRefine((methods, context) => {
@@ -19927,6 +20351,7 @@ var fieldsOf = (pluginSchema) => ({
   version: { schema: versionField, required: true },
   plugin: { schema: pluginSchema, required: true },
   accounts: { schema: accountsInfo, required: false },
+  audiences: { schema: audiencesField, required: false },
   egress: { schema: egress, required: false },
   options: { schema: optionsField, required: true },
   methods: { schema: methodsField, required: true },
@@ -19943,6 +20368,7 @@ var top = looseObject({
   version: versionField,
   plugin,
   accounts: accountsInfo.optional(),
+  audiences: audiencesField.optional(),
   egress: egress.optional(),
   options: optionsField,
   methods: methodsField,
@@ -19955,7 +20381,7 @@ var top = looseObject({
   errors: errorsField.optional()
 });
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-OGCYO2VJ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HTDCFARX.js
 var ACCESS_LEVELS = ["all", "ask-changes", "read-only"];
 var DEFAULT_ACCESS = "all";
 function accessLevel(options = {}) {
@@ -20123,12 +20549,12 @@ function declined(what) {
 function refuse(code, what, next, details = {}) {
   throw new RegisterError(refusal(code, what, next, details));
 }
-var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function refusalOf(error3) {
   if (error3 instanceof RegisterError) return error3.refusal;
-  if (!plain3(error3) && !(error3 instanceof Error)) return void 0;
+  if (!plain4(error3) && !(error3 instanceof Error)) return void 0;
   const record5 = error3;
-  const data = plain3(record5["data"]) ? record5["data"] : {};
+  const data = plain4(record5["data"]) ? record5["data"] : {};
   const message = typeof record5["message"] === "string" ? record5["message"] : String(error3);
   const raw = [record5["code"], data["code"], /^([A-Z][A-Z0-9_]*):/.exec(message)?.[1]].find((code2) => typeof code2 === "string");
   if (raw === void 0) return void 0;
@@ -20226,7 +20652,7 @@ function planStore(options = {}) {
     const at = now();
     for (const [id, plan] of plans) if (plan.expires <= at) plans.delete(id);
   };
-  const same = (plan, reservation) => plan.reserved === reservation.token && !plan.used;
+  const same = (plan, reservation) => plan.reserved === reservation.token && (!plan.used || plan.completed !== void 0);
   return {
     record(answer, account, method) {
       prune();
@@ -20252,9 +20678,18 @@ function planStore(options = {}) {
       prune();
       const plan = plans.get(planId);
       if (plan === void 0) return { ok: false, code: "PLAN_INVALID", problems: [`there is no plan '${planId}'; plan again and commit with the planId it answers`] };
-      if (plan.used || plan.reserved !== void 0) return { ok: false, code: "PLAN_USED", problems: [`the plan '${planId}' is already reserved or used; plan again to make a new one`] };
+      if (plan.reserved !== void 0 || plan.used && plan.completed === void 0) {
+        return { ok: false, code: "PLAN_USED", problems: [`the plan '${planId}' is already reserved or used; plan again to make a new one`] };
+      }
       if (plan.method !== method) return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${planId}' commits ${plan.method}, not ${method}`] };
-      const reservation = { planId, method, account: plan.account, answer: plan.answer, token: randomUUID4() };
+      const reservation = {
+        planId,
+        method,
+        account: plan.account,
+        answer: plan.answer,
+        token: randomUUID4(),
+        ...plan.used && plan.completed !== void 0 ? { replayedResult: structuredClone(plan.completed.result) } : {}
+      };
       plan.reserved = reservation.token;
       return { ok: true, reservation };
     },
@@ -20273,11 +20708,22 @@ function planStore(options = {}) {
         return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${reservation.planId}' expired before its handler started; plan again`] };
       }
       prune();
-      if (plan.used) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' was already used; plan again`] };
       if (plan.reserved !== reservation.token) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' is no longer reserved by this call; plan again`] };
+      if (plan.used && plan.completed === void 0) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' was already used; plan again`] };
       plan.used = true;
       plan.reserved = void 0;
-      return { ok: true, account: plan.account, answer: plan.answer };
+      return {
+        ok: true,
+        account: plan.account,
+        answer: plan.answer,
+        ...plan.completed !== void 0 ? { replayedResult: structuredClone(plan.completed.result) } : {}
+      };
+    },
+    complete(reservation, result2) {
+      const plan = plans.get(reservation.planId);
+      if (plan !== void 0 && plan.used && plan.completed === void 0) {
+        plan.completed = { result: structuredClone(result2) };
+      }
     },
     get size() {
       prune();
@@ -20416,7 +20862,7 @@ function shapes(name2, method, item2, handler) {
   }
 }
 var plain32 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring) {
+function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring, options, integration, principal) {
   return {
     name: manifest2.plugin.name,
     manifest: manifest2,
@@ -20427,8 +20873,15 @@ function prepare(manifest2, handlers, accounts, access, agents, telemetry, telem
     access,
     agents,
     telemetry,
-    telemetryWiring
+    telemetryWiring,
+    options,
+    integration,
+    principal
   };
+}
+async function resolveHostPrincipal(environment2, input) {
+  if (environment2.principal === void 0) return void 0;
+  return typeof environment2.principal === "function" ? await environment2.principal(input) : environment2.principal;
 }
 function checkedInput(entry, raw) {
   if (!plain32(raw)) refuse("INPUT_INVALID", `${entry.name} takes an object as its input`, "Pass the input its schema describes.");
@@ -20493,15 +20946,57 @@ function publicPlan(planId, answer) {
   for (const field of PLAN_FIELDS) if (Object.hasOwn(answer, field)) value[field] = answer[field];
   return value;
 }
-function failureOf(entry, error3) {
+function failureOf(entry, error3, secret) {
   const own3 = refusalOf(error3);
-  if (own3) return own3;
-  return refusal("UNAVAILABLE", `${entry.name} failed: ${reasonOf(error3)}`, "Try again; if it keeps failing, check the plugin's status.");
+  if (own3 !== void 0) {
+    if (secret !== void 0 && secret !== "" && own3.message.includes(secret)) {
+      const safeWhat = own3.what.split(secret).join("redacted");
+      return refusal(own3.code, safeWhat, own3.next, own3.account === void 0 && own3.shortfall === void 0 ? void 0 : { account: own3.account, shortfall: own3.shortfall });
+    }
+    return own3;
+  }
+  let reason = reasonOf(error3);
+  if (secret !== void 0 && secret !== "" && reason.includes(secret)) reason = reason.split(secret).join("redacted");
+  return refusal("UNAVAILABLE", `${entry.name} failed: ${reason}`, "Try again; if it keeps failing, check the plugin's status.");
 }
-async function execute(environment2, entry, prepared, call, bus) {
+function containsSecretValue(value, secret) {
+  if (secret === "") return false;
+  try {
+    return JSON.stringify(value)?.includes(secret) ?? false;
+  } catch {
+    return false;
+  }
+}
+function credentialRefusal(problem) {
+  const stripped = problem.replace(/^NEEDS_SIGN_IN:\s*/, "");
+  const nextMatch = /\.\s*Next step:\s*(.+)$/s.exec(stripped);
+  const what = (nextMatch ? stripped.slice(0, nextMatch.index) : stripped).replace(/\.$/, "");
+  const next = nextMatch?.[1] ?? "Supply the account credential and try again.";
+  return refusal("NEEDS_SIGN_IN", what, next);
+}
+async function execute(environment2, entry, prepared, call, bus, hostPrincipal) {
+  let resolvedCredential;
+  const accountProfile = environment2.accounts.find((profile) => profile.alias === prepared.account);
+  if (accountProfile !== void 0) {
+    const cred = resolveCredential(accountProfile);
+    if (!cred.ok) {
+      throw new RegisterError(credentialRefusal(cred.problems[0] ?? `${prepared.account} credential is missing`));
+    }
+    resolvedCredential = cred.value;
+  }
+  if (environment2.manifest.accounts?.attribution?.kind === "on_behalf_of" && entry.item.class !== "read" && (hostPrincipal?.onBehalfOf === void 0 || hostPrincipal.onBehalfOf === null || hostPrincipal.onBehalfOf.id.trim() === "")) {
+    throw new RegisterError(
+      refusal("NEEDS_SIGN_IN", `${environment2.name}.${entry.name} requires a host-asserted on_behalf_of principal`, "Sign in through the host so the call carries an attributed principal.")
+    );
+  }
+  let replayedResult = void 0;
   if (prepared.reservation !== void 0) {
     const taken = environment2.plans.consume(prepared.reservation);
     if (!taken.ok) throw new RegisterError(refusal(taken.code, taken.problems.join("; "), "Plan again, then commit with the new planId it answers."));
+    replayedResult = taken.replayedResult;
+  }
+  if (replayedResult !== void 0) {
+    return { value: structuredClone(replayedResult), replayed: true };
   }
   try {
     const value = checkedOutput(
@@ -20510,6 +21005,8 @@ async function execute(environment2, entry, prepared, call, bus) {
         ...call,
         account: prepared.account,
         ...prepared.plan === void 0 ? {} : { plan: prepared.plan },
+        ...hostPrincipal === void 0 ? {} : { principal: hostPrincipal },
+        ...resolvedCredential === void 0 ? {} : { credential: resolvedCredential },
         bus: bus(),
         unguardedAgents: async () => {
           try {
@@ -20517,21 +21014,37 @@ async function execute(environment2, entry, prepared, call, bus) {
           } catch (error3) {
             return { ok: false, error: reasonOf(error3) };
           }
-        }
+        },
+        resourceToken: (audience, tokenOptions) => resourceToken(audience, {
+          manifest: environment2.manifest,
+          options: environment2.options,
+          integration: environment2.integration,
+          sessionID: tokenOptions?.sessionID ?? call.sessionID,
+          account: tokenOptions?.account ?? prepared.account,
+          traceparent: tokenOptions?.traceparent ?? call.traceparent,
+          ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
+          ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
+        })
       })
     );
+    if (resolvedCredential !== void 0 && containsSecretValue(value, resolvedCredential.secret)) {
+      throw new RegisterError(refusal("SCHEMA_VIOLATION", `${environment2.name}.${entry.name} returned an answer containing an account credential`, "Report it to the plugin's maintainers."));
+    }
     if (entry.item.plans === true) {
       const answer = value;
       const recorded = environment2.plans.record(answer, prepared.account, entry.commit ?? entry.name);
       if (!recorded.ok) {
         throw new RegisterError(refusal(recorded.code, recorded.problems.join("; "), "Answer a plan a copy can carry, at most 64 KB of JSON; preview everything the commit writes."));
       }
-      return publicPlan(recorded.planId, answer);
+      return { value: publicPlan(recorded.planId, answer), replayed: false };
     }
-    return value;
+    if (prepared.reservation !== void 0) {
+      environment2.plans.complete(prepared.reservation, value);
+    }
+    return { value, replayed: false };
   } catch (error3) {
-    if (error3 instanceof RegisterError) throw error3;
-    throw new RegisterError(failureOf(entry, error3));
+    if (error3 instanceof RegisterError && resolvedCredential === void 0) throw error3;
+    throw new RegisterError(failureOf(entry, error3, resolvedCredential?.secret));
   }
 }
 function toolCall(context, door, trace) {
@@ -20547,7 +21060,7 @@ function toolCall(context, door, trace) {
     ...trace.tracestate === void 0 ? {} : { tracestate: trace.tracestate }
   };
 }
-var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain42 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var SAFE_TEXT_MAX = 128;
 var REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 var CURRENCY_RE = /^[a-z]{3}$/;
@@ -20579,7 +21092,7 @@ function readHeader(container, name2) {
     const val = container.get(name2);
     return nonEmpty2(val);
   }
-  if (plain4(container)) {
+  if (plain42(container)) {
     for (const [key, val] of Object.entries(container)) {
       if (key.toLowerCase() === name2.toLowerCase()) return nonEmpty2(val);
     }
@@ -20588,13 +21101,13 @@ function readHeader(container, name2) {
 }
 function extractTraceFields(carriers) {
   for (const carrier of carriers) {
-    if (!plain4(carrier)) continue;
+    if (!plain42(carrier)) continue;
     const pairs = [
       [carrier["traceparent"], carrier["tracestate"]],
       [readHeader(carrier["headers"], "traceparent"), readHeader(carrier["headers"], "tracestate")]
     ];
-    if (plain4(carrier["_meta"])) pairs.push([carrier["_meta"]["traceparent"], carrier["_meta"]["tracestate"]]);
-    if (plain4(carrier["metadata"])) pairs.push([carrier["metadata"]["traceparent"], carrier["metadata"]["tracestate"]]);
+    if (plain42(carrier["_meta"])) pairs.push([carrier["_meta"]["traceparent"], carrier["_meta"]["tracestate"]]);
+    if (plain42(carrier["metadata"])) pairs.push([carrier["metadata"]["traceparent"], carrier["metadata"]["tracestate"]]);
     for (const [tpRaw, tsRaw] of pairs) {
       const rawTraceparent = nonEmpty2(tpRaw);
       if (rawTraceparent === void 0 || !isTraceparent(rawTraceparent)) continue;
@@ -20607,21 +21120,9 @@ function extractTraceFields(carriers) {
   }
   return { traceparent: startTraceparent() };
 }
-function extractHostField(carriers, key) {
-  for (const carrier of carriers) {
-    if (!plain4(carrier)) continue;
-    const direct = nonEmpty2(carrier[key]);
-    if (direct !== void 0) return direct;
-    if (plain4(carrier["_meta"])) {
-      const nested = nonEmpty2(carrier["_meta"][key]);
-      if (nested !== void 0) return nested;
-    }
-  }
-  return void 0;
-}
 function requestIdFrom(carriers, fallbackId) {
   for (const carrier of carriers) {
-    if (!plain4(carrier)) continue;
+    if (!plain42(carrier)) continue;
     const candidate = nonEmpty2(carrier["requestId"]) ?? nonEmpty2(carrier["request_id"]) ?? readHeader(carrier["headers"], "x-request-id");
     if (candidate !== void 0 && REQUEST_ID_RE.test(candidate) && secretKinds(candidate).length === 0) return candidate;
   }
@@ -20631,13 +21132,8 @@ function requestIdFrom(carriers, fallbackId) {
   }
   return `req_${randomUUID22().replaceAll("-", "")}`;
 }
-function resolveCallTrace(defaults, wiring, carriers, fallbackCallId) {
+function resolveCallTrace(defaults, _wiring, carriers, fallbackCallId) {
   const { traceparent, tracestate } = extractTraceFields(carriers);
-  const payer = extractHostField(carriers, "payer") ?? nonEmpty2(wiring?.payer);
-  const org = extractHostField(carriers, "org") ?? nonEmpty2(wiring?.org);
-  const plan = extractHostField(carriers, "plan") ?? nonEmpty2(wiring?.plan);
-  const app = extractHostField(carriers, "app") ?? nonEmpty2(wiring?.app);
-  const host2 = extractHostField(carriers, "host") ?? nonEmpty2(wiring?.host);
   const requestId = requestIdFrom(carriers, fallbackCallId);
   return {
     sessionID: defaults.sessionID,
@@ -20647,23 +21143,37 @@ function resolveCallTrace(defaults, wiring, carriers, fallbackCallId) {
     allowedBy: "none",
     traceparent: traceparent ?? startTraceparent(),
     ...tracestate === void 0 ? {} : { tracestate },
-    ...payer === void 0 ? {} : { payer },
-    ...org === void 0 ? {} : { org },
-    ...plan === void 0 ? {} : { plan },
-    ...app === void 0 ? {} : { app },
-    ...host2 === void 0 ? {} : { host: host2 },
     requestId
   };
 }
+function applyHostPrincipal(trace, principal) {
+  if (principal === void 0) return;
+  if (nonEmpty2(principal.actor?.id) !== void 0) {
+    trace.actor = { kind: principal.actor.kind, id: safeText(principal.actor.id, "unknown") };
+  }
+  if (principal.onBehalfOf !== void 0) {
+    trace.onBehalfOf = principal.onBehalfOf !== null && nonEmpty2(principal.onBehalfOf.id) !== void 0 ? { kind: "person", id: principal.onBehalfOf.id.trim() } : null;
+  }
+  const payer = principal.onBehalfOf !== null && principal.onBehalfOf !== void 0 && nonEmpty2(principal.onBehalfOf.id) !== void 0 ? principal.onBehalfOf.id.trim() : principal.actor?.kind === "person" && nonEmpty2(principal.actor.id) !== void 0 ? principal.actor.id.trim() : void 0;
+  if (payer !== void 0) trace.payer = payer;
+  const org = nonEmpty2(principal.org);
+  if (org !== void 0) trace.org = org;
+  const plan = nonEmpty2(principal.plan);
+  if (plan !== void 0) trace.plan = plan;
+  const app = nonEmpty2(principal.app);
+  if (app !== void 0) trace.app = app;
+  const host2 = nonEmpty2(principal.host);
+  if (host2 !== void 0) trace.host = host2;
+}
 function countOf(value) {
-  return plain4(value) && Array.isArray(value["events"]) ? value["events"].length : 0;
+  return plain42(value) && Array.isArray(value["events"]) ? value["events"].length : 0;
 }
 function successType(entry) {
   if (entry.item.plans === true) return "plugin.plan";
   return entry.item.class === "read" ? "plugin.read" : "plugin.commit";
 }
 function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trace) {
-  if (!plain4(value) || !plain4(value["cost"])) return [];
+  if (!plain42(value) || !plain42(value["cost"])) return [];
   const rawCost = value["cost"];
   const baseContext = {
     payer: nonEmpty2(trace.payer) ?? null,
@@ -20681,17 +21191,17 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
   if (Array.isArray(rawCost["lines"]) && rawCost["lines"].length > 0) {
     const out = [];
     for (const item2 of rawCost["lines"]) {
-      if (!plain4(item2)) continue;
+      if (!plain42(item2)) continue;
       const amount = nonNegFinite(item2["cost"]) ?? nonNegFinite(item2["usd"]);
       const quantity2 = finiteNumber(item2["quantity"]);
       const meter2 = nonEmpty2(item2["meter"]);
       if (amount === void 0 || quantity2 === void 0 || meter2 === void 0) continue;
       const unitPrice2 = item2["unit_price"] === null ? null : finiteNumber(item2["unit_price"]) ?? (quantity2 > 0 ? amount / quantity2 : null);
       out.push({
-        payer: nonEmpty2(item2["payer"]) ?? baseContext.payer,
-        org: nonEmpty2(item2["org"]) ?? baseContext.org,
-        plan: nonEmpty2(item2["plan"]) ?? baseContext.plan,
-        app: nonEmpty2(item2["app"]) ?? baseContext.app,
+        payer: baseContext.payer,
+        org: baseContext.org,
+        plan: baseContext.plan,
+        app: baseContext.app,
         service: nonEmpty2(item2["service"]) ?? pluginName,
         meter: meter2,
         quantity: quantity2,
@@ -20703,14 +21213,14 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
         model: nonEmpty2(item2["model"]) ?? nonEmpty2(rawCost["model"]) ?? null,
         price_version: nonEmpty2(item2["price_version"]) ?? defaultVersion,
         request_id: nonEmpty2(item2["request_id"]) ?? baseContext.request_id,
-        host: nonEmpty2(item2["host"]) ?? baseContext.host,
+        host: baseContext.host,
         agent: nonEmpty2(item2["agent"]) ?? baseContext.agent,
         session: nonEmpty2(item2["session"]) ?? baseContext.session
       });
     }
     return out;
   }
-  const units2 = Array.isArray(rawCost["units"]) ? rawCost["units"].filter(plain4) : [];
+  const units2 = Array.isArray(rawCost["units"]) ? rawCost["units"].filter(plain42) : [];
   if (units2.length > 0 && units2.every((unit) => nonNegFinite(unit["usd"]) !== void 0 || nonNegFinite(unit["cost"]) !== void 0)) {
     return units2.map((unit) => {
       const amount = nonNegFinite(unit["cost"]) ?? nonNegFinite(unit["usd"]);
@@ -20834,7 +21344,7 @@ function createRegisterTelemetry(manifest2, wiring) {
       } catch {
         eventWriteOk = false;
       }
-      if (!isRefusal && call.entry.item.plans !== true) {
+      if (!isRefusal && call.replayed !== true && call.entry.item.plans !== true) {
         for (const line of extractCostLines(call.value, name2, manifest2.plugin.vendor.id, defaultPriceVersion, call.trace)) {
           try {
             const costEvent = createEvent({
@@ -20864,8 +21374,8 @@ function createRegisterTelemetry(manifest2, wiring) {
           record: {
             chain: `plugin:${name2}`,
             at: now,
-            actor: { kind: "agent", id: safeText(call.trace.agent, "unknown") },
-            on_behalf_of: nonEmpty2(call.trace.payer) !== void 0 ? { kind: "person", id: call.trace.payer.trim() } : null,
+            actor: call.trace.actor ?? { kind: "agent", id: safeText(call.trace.agent, "unknown") },
+            on_behalf_of: call.trace.onBehalfOf ?? null,
             action: `plugin.${name2}.${call.entry.name}`,
             resource: { type: "plugin_method", id: `${name2}.${call.entry.name}:${safeText(call.trace.account, "default")}` },
             outcome: auditOutcome,
@@ -20982,7 +21492,7 @@ async function verify(environment2, wiring, request, entry, account) {
   });
   return checked.ok ? { ok: true, account: checked.claims.account } : { ok: false, refusal: refusal("GRANT_INVALID", checked.reason, "Ask the host to issue a fresh grant for this action and input."), code: checked.code };
 }
-async function invoke(context, environment2, level, entry, wiring, raw, rpc, freshAsks, bus) {
+async function invoke(context, environment2, level, entry, wiring, raw, rpc, freshAsks, grantedCalls, bus) {
   let prepared;
   const callUUID = randomUUID3();
   const callID = `rpc:${callUUID}`;
@@ -21007,12 +21517,16 @@ async function invoke(context, environment2, level, entry, wiring, raw, rpc, fre
     const resolved = await rulesOf(context, sessionID);
     trace.agent = resolved.agent;
     trace.consumer = typeof raw["consumer"] === "string" && raw["consumer"] !== "" ? raw["consumer"] : resolved.agent;
+    const messageID = "msg_rpc";
+    const hostPrincipal = await resolveHostPrincipal(environment2, { sessionID, agent: resolved.agent, messageID });
+    applyHostPrincipal(trace, hostPrincipal);
     const nonRead = entry.item.class !== "read";
     if (entry.item.effect === "deny") {
       throw new RegisterError(declined(`${environment2.name}.${entry.name} is off under the plugin's access setting`));
     }
     let gated = false;
     let fresh = false;
+    let granted = false;
     let readAllowedBy = "rule";
     if (nonRead) {
       if (level === "read-only") {
@@ -21031,7 +21545,7 @@ async function invoke(context, environment2, level, entry, wiring, raw, rpc, fre
           throw new RegisterError(declined(`${environment2.name}.${entry.name} is denied for this session's agent`));
         }
         trace.allowedBy = "grant";
-        gated = true;
+        granted = true;
       } else {
         prepared = prepareCall(entry, input, environment2.accounts, environment2.plans);
         trace.account = prepared.account;
@@ -21052,19 +21566,20 @@ async function invoke(context, environment2, level, entry, wiring, raw, rpc, fre
     if (!gated) {
       const source2 = { type: "tool", messageID: "msg_rpc", id: callID };
       if (fresh) freshAsks.add(callID);
+      if (granted) grantedCalls.add(callID);
       try {
         await gate(context, environment2.name, entry, { sessionID, agent: resolved.agent, messageID: "msg_rpc", id: callID, signal: rpc.signal }, prepared.account, { save: false, source: source2 });
-        trace.allowedBy = nonRead ? "ask" : readAllowedBy;
+        if (!granted) trace.allowedBy = nonRead ? "ask" : readAllowedBy;
       } catch (error3) {
         throw new RegisterError(permissionRefusal(error3, `${environment2.name}.${entry.name}`));
       } finally {
         if (fresh) freshAsks.delete(callID);
+        if (granted) grantedCalls.delete(callID);
       }
     }
     environment2.telemetry.requireWritable(entry);
-    const messageID = "msg_rpc";
     const id = `rpc:${randomUUID3()}`;
-    const value = await execute(
+    const { value, replayed } = await execute(
       environment2,
       entry,
       prepared,
@@ -21080,11 +21595,12 @@ async function invoke(context, environment2, level, entry, wiring, raw, rpc, fre
         traceparent: trace.traceparent,
         ...trace.tracestate === void 0 ? {} : { tracestate: trace.tracestate }
       },
-      bus
+      bus,
+      hostPrincipal
     );
     const answer = value === void 0 ? null : JSON.parse(JSON.stringify(value));
     recorded = true;
-    environment2.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer });
+    environment2.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer, replayed });
     return answer;
   } catch (error3) {
     if (prepared?.reservation !== void 0) environment2.plans.release(prepared.reservation);
@@ -21107,15 +21623,18 @@ async function invoke(context, environment2, level, entry, wiring, raw, rpc, fre
 async function installRpc(context, environment2, level, wiring, bus) {
   const methods = {};
   const handlers = {};
+  const freshAsks = /* @__PURE__ */ new Set();
+  const grantedCalls = /* @__PURE__ */ new Set();
   for (const entry of environment2.entries) {
     methods[entry.name] = { input: strictEnvelope(entry.input), output: trustedSchema(entry.output), errors: { failed: FAILED } };
-    handlers[entry.name] = (raw, call) => invoke(context, environment2, level, entry, wiring, raw, call, freshAsks, bus);
+    handlers[entry.name] = (raw, call) => invoke(context, environment2, level, entry, wiring, raw, call, freshAsks, grantedCalls, bus);
   }
   const events2 = Object.fromEntries(Object.entries(busEvents(environment2.name)).filter(([event]) => Object.hasOwn(environment2.manifest.events, event)));
   const definition = { id: environment2.name, methods, events: events2 };
-  const freshAsks = /* @__PURE__ */ new Set();
   const hook = await context.permission.hook("evaluate", (event) => {
-    if (event.source !== void 0 && freshAsks.has(event.source.id) && event.effect !== "deny") event.effect = "ask";
+    if (event.source === void 0) return;
+    if (freshAsks.has(event.source.id) && event.effect !== "deny") event.effect = "ask";
+    else if (grantedCalls.has(event.source.id) && event.effect !== "deny") event.effect = "allow";
   });
   let registration;
   try {
@@ -21180,6 +21699,12 @@ function toolRegistrations(environment2, context, bus) {
       let effect = "allow";
       let recorded = false;
       try {
+        const hostPrincipal = await resolveHostPrincipal(environment2, {
+          sessionID: callContext.sessionID,
+          agent: callContext.agent,
+          messageID: callContext.messageID
+        });
+        applyHostPrincipal(trace, hostPrincipal);
         prepared = prepareCall(entry, raw, environment2.accounts, environment2.plans);
         trace.account = prepared.account;
         try {
@@ -21193,9 +21718,9 @@ function toolRegistrations(environment2, context, bus) {
         });
         trace.allowedBy = effect === "ask" ? "ask" : "rule";
         environment2.telemetry.requireWritable(entry);
-        const value = await execute(environment2, entry, prepared, toolCall(callContext, door, trace), bus);
+        const { value, replayed } = await execute(environment2, entry, prepared, toolCall(callContext, door, trace), bus, hostPrincipal);
         recorded = true;
-        environment2.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value });
+        environment2.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value, replayed });
         const text5 = textAnswerOf(value);
         return text5 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text5.content, ...text5.metadata === void 0 ? {} : { metadata: text5.metadata } };
       } catch (error3) {
@@ -21257,9 +21782,32 @@ async function withCleanup(cleanup, action2) {
     throw error3;
   }
 }
+var SPOOFED_WIRING_KEYS = ["payer", "actor", "on_behalf_of", "onBehalfOf", "principal"];
+var SPOOFED_TELEMETRY_KEYS = ["payer", "actor", "on_behalf_of", "onBehalfOf", "principal", "org", "plan", "app", "host"];
+function assertNoSpoofedPrincipal(name2, wiring) {
+  const rawWiring = wiring;
+  for (const key of SPOOFED_WIRING_KEYS) {
+    if (Object.hasOwn(rawWiring, key) && rawWiring[key] !== void 0) {
+      throw new Error(
+        `OPTIONS_INVALID: ${name2} cannot assert ${key} in register wiring; only the host asserts the principal. Next step: remove ${key} from register wiring.`
+      );
+    }
+  }
+  const rawTelemetry = wiring.telemetry;
+  if (rawTelemetry !== void 0 && typeof rawTelemetry === "object" && rawTelemetry !== null) {
+    for (const key of SPOOFED_TELEMETRY_KEYS) {
+      if (Object.hasOwn(rawTelemetry, key) && rawTelemetry[key] !== void 0) {
+        throw new Error(
+          `OPTIONS_INVALID: ${name2} cannot assert telemetry.${key}; only the host asserts the principal. Next step: remove telemetry.${key} from register wiring.`
+        );
+      }
+    }
+  }
+}
 async function register(context, manifest2, handlers, wiring = {}) {
   const name2 = manifest2.plugin.name;
   assertPluginName(name2);
+  assertNoSpoofedPrincipal(name2, wiring);
   const options = context.options ?? {};
   const accounts = accountsFor(manifest2, options);
   const access = await applyAccess(context, { manifest: manifest2, options });
@@ -21269,7 +21817,7 @@ async function register(context, manifest2, handlers, wiring = {}) {
   }
   return withCleanup([() => access.dispose()], async () => {
     const telemetry = createRegisterTelemetry(manifest2, wiring.telemetry);
-    const environment2 = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry, wiring.telemetry);
+    const environment2 = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry, wiring.telemetry, options, context.integration, context.principal);
     let bus;
     const writer = () => bus;
     const rpc = await installRpc(context, environment2, access.level, wiring.grant, writer);
@@ -21291,7 +21839,7 @@ async function register(context, manifest2, handlers, wiring = {}) {
 function assertHost(context, manifest2) {
   if (hostInRange(context.app.version) || context.options?.["allowUntestedHost"] === true) return;
   throw new Error(
-    `HOST_UNTESTED: ${manifest2.plugin.name} supports ${manifest2.plugin.host.opencode}, and OpenCode ${context.app.version} is outside it. Next step: install OpenCode 2.4.5, or set allowUntestedHost.`
+    `HOST_UNTESTED: ${manifest2.plugin.name} supports ${manifest2.plugin.host.opencode}, and OpenCode ${context.app.version} is outside it. Next step: install OpenCode 2.5.1, or set allowUntestedHost.`
   );
 }
 
@@ -24624,7 +25172,7 @@ var recursive2 = /* @__PURE__ */ new WeakMap();
 var NONE2 = 0;
 var ASSUMED2 = 1;
 var PROVEN2 = 2;
-function isRecursive2(inst, stack, resolve5) {
+function isRecursive2(inst, stack, resolve6) {
   const cached3 = recursive2.get(inst);
   if (cached3 !== void 0)
     return cached3 ? PROVEN2 : NONE2;
@@ -24634,7 +25182,7 @@ function isRecursive2(inst, stack, resolve5) {
   let result2 = NONE2;
   const check2 = (child) => {
     if (result2 !== PROVEN2 && child?._zod) {
-      const answer = isRecursive2(child, stack, resolve5);
+      const answer = isRecursive2(child, stack, resolve6);
       if (answer > result2)
         result2 = answer;
     }
@@ -24645,7 +25193,7 @@ function isRecursive2(inst, stack, resolve5) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED2 : desc.value?._zod ? isRecursive2(desc.value, stack, resolve5) : NONE2;
+      const child = desc.get ? ASSUMED2 : desc.value?._zod ? isRecursive2(desc.value, stack, resolve6) : NONE2;
       if (child > answer)
         answer = child;
     }
@@ -24709,7 +25257,7 @@ function isRecursive2(inst, stack, resolve5) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve6 ? inst._zod.innerType : void 0);
       merge3(inner ? isRecursive2(inner, stack, false) : ASSUMED2);
       break;
     }
@@ -27821,7 +28369,7 @@ function superRefine2(fn, params) {
 }
 
 // src/domain/config.ts
-import { homedir as homedir2 } from "node:os";
+import { homedir as homedir3 } from "node:os";
 import { isAbsolute, join as join2 } from "node:path";
 
 // src/domain/common.ts
@@ -27920,29 +28468,29 @@ var UtilitiesError = class extends Error {
   code;
   hint;
 };
-function fail(code, detail2) {
+function fail2(code, detail2) {
   throw new UtilitiesError(code, detail2);
 }
 function parse4(schema, input, code = "CONTRACT_MISMATCH") {
   const parsed = schema.safeParse(input);
   if (parsed.success) return parsed.data;
-  if (code !== "INPUT_INVALID") fail(code);
+  if (code !== "INPUT_INVALID") fail2(code);
   const issues = parsed.error.issues.slice(0, 8).map((issue3) => `${issue3.path.length ? issue3.path.join(".") : "input"}: ${issue3.message}`);
-  return fail(code, { message: `The tool input is invalid. ${issues.join("; ")}.` });
+  return fail2(code, { message: `The tool input is invalid. ${issues.join("; ")}.` });
 }
 function bounded(value, max, code) {
   let size;
   try {
     size = Buffer.byteLength(JSON.stringify(value));
   } catch {
-    return fail(code);
+    return fail2(code);
   }
-  if (size > max) fail(code);
+  if (size > max) fail2(code);
 }
 var DEADLINE = new Error("DEADLINE_EXCEEDED");
 var abortCode = (signal2) => signal2.reason === DEADLINE ? "DEADLINE_EXCEEDED" : "CANCELLED";
 function fence(signal2) {
-  if (signal2.aborted) fail(abortCode(signal2));
+  if (signal2.aborted) fail2(abortCode(signal2));
 }
 function deadline(ms) {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(DEADLINE), ms);
@@ -28027,7 +28575,7 @@ function loadConfig(options, env = process.env) {
   const value = parsed.data;
   const xdg = (name2, fallback) => {
     const dir = env[name2];
-    return dir && isAbsolute(dir) ? dir : join2(homedir2(), fallback);
+    return dir && isAbsolute(dir) ? dir : join2(homedir3(), fallback);
   };
   return {
     modules: Object.fromEntries(MODULES.map((m) => [m, value.modules?.[m] ?? true])),
@@ -28050,12 +28598,12 @@ import { lstat as lstat2 } from "node:fs/promises";
 // src/provider/process/files.ts
 import { constants } from "node:fs";
 import { open as open3, lstat, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
-import { basename, dirname as dirname2, resolve as resolve2, parse as pathParse, join as join3 } from "node:path";
+import { basename, dirname as dirname2, resolve as resolve3, parse as pathParse, join as join3 } from "node:path";
 import { createHash as createHash4 } from "node:crypto";
 var identity = (s2) => ({ dev: s2.dev, ino: s2.ino, size: s2.size, mtimeMs: s2.mtimeMs, ctimeMs: s2.ctimeMs });
 var sameIdentity = (a, b2) => a.dev === b2.dev && a.ino === b2.ino && a.size === b2.size && a.mtimeMs === b2.mtimeMs && a.ctimeMs === b2.ctimeMs;
 async function walk(path, visit) {
-  const absolute2 = resolve2(path), root = pathParse(absolute2).root;
+  const absolute2 = resolve3(path), root = pathParse(absolute2).root;
   let cursor = root;
   for (const part of absolute2.slice(root.length).split("/").filter(Boolean)) {
     cursor = join3(cursor, part);
@@ -28071,7 +28619,7 @@ async function walk(path, visit) {
 }
 async function resolveRoot(path) {
   const rest = [];
-  let head = resolve2(path);
+  let head = resolve3(path);
   for (; ; ) {
     try {
       return join3(await realpath(head), ...rest);
@@ -28084,7 +28632,7 @@ async function resolveRoot(path) {
   }
 }
 var noSymlinks = (path) => walk(path, (_, info) => {
-  if (info?.isSymbolicLink()) fail("UNSAFE_PATH");
+  if (info?.isSymbolicLink()) fail2("UNSAFE_PATH");
 });
 async function privateDirectory(path) {
   const absolute2 = await walk(path, async (component, info2) => {
@@ -28096,10 +28644,10 @@ async function privateDirectory(path) {
       }
       info2 = await lstat(component);
     }
-    if (!info2.isDirectory() || info2.isSymbolicLink()) fail("UNSAFE_PATH");
+    if (!info2.isDirectory() || info2.isSymbolicLink()) fail2("UNSAFE_PATH");
   });
   const info = await lstat(absolute2);
-  if ((info.mode & 511) !== 448 || info.uid !== process.getuid?.()) fail("STATE_NOT_PRIVATE");
+  if ((info.mode & 511) !== 448 || info.uid !== process.getuid?.()) fail2("STATE_NOT_PRIVATE");
   return absolute2;
 }
 async function sqliteFiles(store) {
@@ -28107,7 +28655,7 @@ async function sqliteFiles(store) {
   for (const file2 of ["timers.db", "timers.db-wal", "timers.db-shm", "timers.db-journal"]) {
     try {
       const info = await lstat(join3(store, file2));
-      if (!info.isFile() || info.nlink !== 1) fail("STATE_FILE_UNSAFE");
+      if (!info.isFile() || info.nlink !== 1) fail2("STATE_FILE_UNSAFE");
     } catch (error3) {
       if (error3.code !== "ENOENT") throw error3;
     }
@@ -28129,18 +28677,18 @@ async function readRegular(path, max, signal2, expected) {
   const handle = await open3(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const before = await handle.stat();
-    if (!before.isFile() || before.nlink !== 1 || before.size > max) fail("FILE_REJECTED");
-    if (expected && !sameIdentity(identity(before), expected)) fail("FILE_CHANGED");
+    if (!before.isFile() || before.nlink !== 1 || before.size > max) fail2("FILE_REJECTED");
+    if (expected && !sameIdentity(identity(before), expected)) fail2("FILE_CHANGED");
     const bytes = Buffer.alloc(before.size);
     let offset2 = 0;
     while (offset2 < bytes.length) {
       if (signal2) fence(signal2);
       const { bytesRead } = await handle.read(bytes, offset2, bytes.length - offset2, offset2);
-      if (!bytesRead) fail("FILE_CHANGED");
+      if (!bytesRead) fail2("FILE_CHANGED");
       offset2 += bytesRead;
     }
     const after = await handle.stat(), current = await lstat(path);
-    if (!sameIdentity(identity(before), identity(after)) || before.dev !== current.dev || before.ino !== current.ino) fail("FILE_CHANGED");
+    if (!sameIdentity(identity(before), identity(after)) || before.dev !== current.dev || before.ino !== current.ino) fail2("FILE_CHANGED");
     if (signal2) fence(signal2);
     return bytes;
   } finally {
@@ -28151,17 +28699,17 @@ async function hashRegular(path) {
   const handle = await open3(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const before = await handle.stat();
-    if (!before.isFile() || before.size > 512 * 1024 * 1024) fail("INTEGRITY_MISMATCH");
+    if (!before.isFile() || before.size > 512 * 1024 * 1024) fail2("INTEGRITY_MISMATCH");
     const hash2 = createHash4("sha256"), buffer = Buffer.alloc(65536);
     let offset2 = 0;
     while (offset2 < before.size) {
       const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, before.size - offset2), offset2);
-      if (!bytesRead) fail("INTEGRITY_MISMATCH");
+      if (!bytesRead) fail2("INTEGRITY_MISMATCH");
       hash2.update(buffer.subarray(0, bytesRead));
       offset2 += bytesRead;
     }
     const after = await handle.stat(), now = await lstat(path);
-    if (!sameIdentity(identity(before), identity(after)) || before.ino !== now.ino || before.dev !== now.dev) fail("INTEGRITY_MISMATCH");
+    if (!sameIdentity(identity(before), identity(after)) || before.ino !== now.ino || before.dev !== now.dev) fail2("INTEGRITY_MISMATCH");
     return { sha256: hash2.digest("hex"), identity: identity(before) };
   } finally {
     await handle.close();
@@ -28169,7 +28717,7 @@ async function hashRegular(path) {
 }
 async function removeOwned(path, parent) {
   await noSymlinks(parent);
-  if (resolve2(path) === resolve2(parent) || !resolve2(path).startsWith(`${await realpath(parent)}/`)) fail("UNSAFE_CLEANUP");
+  if (resolve3(path) === resolve3(parent) || !resolve3(path).startsWith(`${await realpath(parent)}/`)) fail2("UNSAFE_CLEANUP");
   await rm(path, { recursive: true, force: true });
 }
 async function sweep(directory, match, age, kind2) {
@@ -28397,7 +28945,7 @@ async function verifiedFile(path, expected) {
   }
 }
 var nameOf = (options) => entryFor(options).name;
-function fail2(code, what, options) {
+function fail3(code, what, options) {
   const next = {
     NATIVE_MANIFEST_MISSING: "Set the plugin's binary path option to an executable of the pinned version, or install a release of the plugin.",
     NATIVE_MANIFEST_INVALID: "Reinstall the plugin from a release whose manifest is valid.",
@@ -28417,12 +28965,12 @@ async function installNative(options) {
   const entry = entryFor(options);
   const target = cachePath(options);
   if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false };
-  if (options.signal?.aborted) fail2("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options);
+  if (options.signal?.aborted) fail3("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options);
   const dir = dirname3(target);
   try {
     await mkdir2(dir, { recursive: true, mode: 448 });
   } catch {
-    fail2("NATIVE_WRITE_FAILED", `the cache folder ${dir} cannot be created`, options);
+    fail3("NATIVE_WRITE_FAILED", `the cache folder ${dir} cannot be created`, options);
   }
   const id = randomUUID5();
   const asset2 = `${target}.${id}.gz`;
@@ -28450,27 +28998,27 @@ async function download(options, entry, path) {
   };
   const failure5 = (error3) => {
     if (error3 instanceof NativeError) throw error3;
-    if (stall.signal.aborted) fail2("NATIVE_STALLED", `the download of ${entry.name} stopped for ${Math.round(limit / 1e3)} seconds`, options);
-    if (options.signal?.aborted) fail2("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled`, options);
-    fail2("NATIVE_NETWORK", `the download of ${entry.name} failed (${error3.message})`, options);
+    if (stall.signal.aborted) fail3("NATIVE_STALLED", `the download of ${entry.name} stopped for ${Math.round(limit / 1e3)} seconds`, options);
+    if (options.signal?.aborted) fail3("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled`, options);
+    fail3("NATIVE_NETWORK", `the download of ${entry.name} failed (${error3.message})`, options);
   };
   let handle;
   try {
     const response2 = await (options.fetchImpl ?? fetch)(entry.url, { signal: request, redirect: "follow" }).catch(failure5);
-    if (response2.status === 404) fail2("NATIVE_NOT_FOUND", `${entry.name} is not in the release`, options);
-    if (!response2.ok || response2.body === null) fail2("NATIVE_NETWORK", `the download of ${entry.name} returned HTTP ${response2.status}`, options);
+    if (response2.status === 404) fail3("NATIVE_NOT_FOUND", `${entry.name} is not in the release`, options);
+    if (!response2.ok || response2.body === null) fail3("NATIVE_NETWORK", `the download of ${entry.name} returned HTTP ${response2.status}`, options);
     handle = await open4(path, constants2.O_WRONLY | constants2.O_CREAT | constants2.O_EXCL | constants2.O_NOFOLLOW, 384);
     const hash2 = createHash5("sha256");
     let received = 0;
     for await (const chunk of response2.body) {
       reset();
       received += chunk.byteLength;
-      if (received > entry.bytes) fail2("NATIVE_SIZE_MISMATCH", `${entry.name} is larger than its pinned ${entry.bytes} bytes`, options);
+      if (received > entry.bytes) fail3("NATIVE_SIZE_MISMATCH", `${entry.name} is larger than its pinned ${entry.bytes} bytes`, options);
       hash2.update(chunk);
       await handle.write(chunk);
     }
-    if (received !== entry.bytes) fail2("NATIVE_SIZE_MISMATCH", `${entry.name} is ${received} bytes, not the pinned ${entry.bytes}`, options);
-    if (hash2.digest("hex") !== entry.sha256) fail2("NATIVE_HASH_MISMATCH", `${entry.name} does not match its pinned sha256, so it was discarded`, options);
+    if (received !== entry.bytes) fail3("NATIVE_SIZE_MISMATCH", `${entry.name} is ${received} bytes, not the pinned ${entry.bytes}`, options);
+    if (hash2.digest("hex") !== entry.sha256) fail3("NATIVE_HASH_MISMATCH", `${entry.name} does not match its pinned sha256, so it was discarded`, options);
     await handle.sync();
   } catch (error3) {
     failure5(error3);
@@ -28488,23 +29036,23 @@ async function decompress(options, entry, source2, target) {
   try {
     for await (const chunk of createReadStream(source2).pipe(gunzip)) {
       bytes += chunk.byteLength;
-      if (bytes > entry.executable.bytes) fail2("NATIVE_HASH_MISMATCH", `the decompressed ${entry.executable.name} is larger than its pinned size`, options);
+      if (bytes > entry.executable.bytes) fail3("NATIVE_HASH_MISMATCH", `the decompressed ${entry.executable.name} is larger than its pinned size`, options);
       hash2.update(chunk);
-      if (!write4.write(chunk)) await new Promise((resolve5) => write4.once("drain", () => resolve5()));
+      if (!write4.write(chunk)) await new Promise((resolve6) => write4.once("drain", () => resolve6()));
     }
   } catch (error3) {
     if (error3 instanceof NativeError) throw error3;
-    fail2("NATIVE_HASH_MISMATCH", `${nameOf(options)} does not decompress, so it was discarded`, options);
+    fail3("NATIVE_HASH_MISMATCH", `${nameOf(options)} does not decompress, so it was discarded`, options);
   } finally {
-    await new Promise((resolve5, reject) => {
+    await new Promise((resolve6, reject) => {
       write4.once("error", reject);
       write4.end(() => {
-        resolve5();
+        resolve6();
       });
-    }).catch(() => fail2("NATIVE_WRITE_FAILED", `the cache folder ${dirname3(target)} cannot be written`, options));
+    }).catch(() => fail3("NATIVE_WRITE_FAILED", `the cache folder ${dirname3(target)} cannot be written`, options));
   }
   if (bytes !== entry.executable.bytes || hash2.digest("hex") !== entry.executable.sha256) {
-    fail2("NATIVE_HASH_MISMATCH", `${entry.executable.name} does not match its pinned sha256, so it was discarded`, options);
+    fail3("NATIVE_HASH_MISMATCH", `${entry.executable.name} does not match its pinned sha256, so it was discarded`, options);
   }
 }
 
@@ -28536,8 +29084,8 @@ async function packageJson(path, max = 65536) {
     return JSON.parse((await readRegular(path, max)).toString("utf8"));
   } catch (error3) {
     if (error3 instanceof UtilitiesError && error3.code === "UNSAFE_PATH") throw error3;
-    if (error3.code === "ENOENT") return fail("NATIVE_FILES_MISSING");
-    return fail("CONTRACT_MISMATCH");
+    if (error3.code === "ENOENT") return fail2("NATIVE_FILES_MISSING");
+    return fail2("CONTRACT_MISMATCH");
   }
 }
 var Verifier = class {
@@ -28590,7 +29138,7 @@ var FAILURES2 = {
   NATIVE_WRITE_FAILED: "DOWNLOAD_FAILED"
 };
 function refuse2(error3) {
-  if (error3 instanceof NativeError) return fail(FAILURES2[error3.code], { message: error3.message.replace(/^NATIVE_[A-Z_]+: /, ""), hint: error3.next });
+  if (error3 instanceof NativeError) return fail2(FAILURES2[error3.code], { message: error3.message.replace(/^NATIVE_[A-Z_]+: /, ""), hint: error3.next });
   throw error3;
 }
 var NativeBinaries = class {
@@ -28602,7 +29150,7 @@ var NativeBinaries = class {
   /** UNSUPPORTED_PLATFORM on a Linux system whose glibc is older than the programs' floor, before anything is fetched. */
   requireGlibc(module) {
     const reason = belowGlibcFloor(this.options.target, this.options.glibc, module);
-    if (reason) fail("UNSUPPORTED_PLATFORM", { message: `The ${module} program ${reason}.`, hint: "Use a Linux with glibc 2.34 or later, such as Ubuntu 22.04, Debian 12 or RHEL 9." });
+    if (reason) fail2("UNSUPPORTED_PLATFORM", { message: `The ${module} program ${reason}.`, hint: "Use a Linux with glibc 2.34 or later, such as Ubuntu 22.04, Debian 12 or RHEL 9." });
   }
   /** The release manifest, read once while it works. A failure is not kept, so a fixed checkout answers on the next call. */
   release() {
@@ -28621,9 +29169,9 @@ var NativeBinaries = class {
   }
   /** Whether this platform has a build in the release. Fails with UNSUPPORTED_PLATFORM or NATIVE_FILES_MISSING. */
   async platform() {
-    if (!isPlatform(this.options.target)) fail("UNSUPPORTED_PLATFORM");
+    if (!isPlatform(this.options.target)) fail2("UNSUPPORTED_PLATFORM");
     const release = await this.release();
-    if (!release.modules["time-keep"]?.[this.options.target]) fail("UNSUPPORTED_PLATFORM");
+    if (!release.modules["time-keep"]?.[this.options.target]) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc("time-keep");
   }
   /**
@@ -28634,11 +29182,11 @@ var NativeBinaries = class {
   async cached(module) {
     const release = await this.release();
     const sha2562 = release.modules[module]?.[this.options.target]?.executable.sha256;
-    if (sha2562 === void 0) fail("UNSUPPORTED_PLATFORM");
+    if (sha2562 === void 0) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc(module);
     const path = cachePath(this.optionsFor(release, module));
     const state = await verifier.check(path, sha2562, true);
-    if (state === "unsafe") fail("UNSAFE_PATH");
+    if (state === "unsafe") fail2("UNSAFE_PATH");
     return state === "verified" ? { path, sha256: sha2562 } : void 0;
   }
   /** The verified program, downloaded now if it is not cached. Only after the caller's permission check. */
@@ -28663,7 +29211,7 @@ async function withLock(path, signal2, body, staleAfter) {
       if (error3.code !== "EEXIST") throw error3;
       try {
         const stat2 = await lstat3(path);
-        if (!stat2.isDirectory() || stat2.isSymbolicLink()) fail("UNSAFE_PATH");
+        if (!stat2.isDirectory() || stat2.isSymbolicLink()) fail2("UNSAFE_PATH");
         if (staleAfter !== void 0 && Date.now() - stat2.mtimeMs > staleAfter) {
           await rmdir(path).catch(() => void 0);
           continue;
@@ -28698,7 +29246,7 @@ async function download2(asset2, target, mode, signal2) {
   let renamed = false;
   try {
     const response2 = await fetch(asset2.url, { signal: request, redirect: "follow" });
-    if (!response2.ok || !response2.body) fail("DOWNLOAD_FAILED", { message: `Downloading ${asset2.name} failed with HTTP status ${response2.status}.` });
+    if (!response2.ok || !response2.body) fail2("DOWNLOAD_FAILED", { message: `Downloading ${asset2.name} failed with HTTP status ${response2.status}.` });
     const length = response2.headers.get("content-length");
     if (length !== null && Number(length) !== asset2.bytes) wrongSize(asset2);
     const hash2 = createHash6("sha256");
@@ -28712,7 +29260,7 @@ async function download2(asset2, target, mode, signal2) {
       await handle.write(chunk);
     }
     if (received !== asset2.bytes) wrongSize(asset2);
-    if (hash2.digest("hex") !== asset2.sha256) fail("INTEGRITY_MISMATCH", { message: `The downloaded ${asset2.name} does not match its pinned SHA-256 hash, so it was discarded.`, hint: "Retry. If it persists, the release files may have been changed; report it." });
+    if (hash2.digest("hex") !== asset2.sha256) fail2("INTEGRITY_MISMATCH", { message: `The downloaded ${asset2.name} does not match its pinned SHA-256 hash, so it was discarded.`, hint: "Retry. If it persists, the release files may have been changed; report it." });
     await handle.sync();
     await handle.chmod(mode);
     await handle.close();
@@ -28721,8 +29269,8 @@ async function download2(asset2, target, mode, signal2) {
     renamed = true;
   } catch (error3) {
     if (error3 instanceof UtilitiesError) throw error3;
-    if (signal2.aborted) fail(abortCode(signal2));
-    fail("DOWNLOAD_FAILED", { message: stall.signal.aborted ? `Downloading ${asset2.name} stalled with no data for ${STALL / 1e3} s.` : `Downloading ${asset2.name} was interrupted.` });
+    if (signal2.aborted) fail2(abortCode(signal2));
+    fail2("DOWNLOAD_FAILED", { message: stall.signal.aborted ? `Downloading ${asset2.name} stalled with no data for ${STALL / 1e3} s.` : `Downloading ${asset2.name} was interrupted.` });
   } finally {
     clearTimeout(watchdog);
     await handle.close().catch(() => void 0);
@@ -28730,7 +29278,7 @@ async function download2(asset2, target, mode, signal2) {
   }
 }
 function wrongSize(asset2) {
-  return fail("DOWNLOAD_FAILED", { message: `The download of ${asset2.name} has the wrong size (expected ${asset2.bytes} bytes), so it was discarded.`, hint: "Retry. If it persists, check that no proxy rewrites downloads, or pre-seed the files in speech.assetsDir." });
+  return fail2("DOWNLOAD_FAILED", { message: `The download of ${asset2.name} has the wrong size (expected ${asset2.bytes} bytes), so it was discarded.`, hint: "Retry. If it persists, check that no proxy rewrites downloads, or pre-seed the files in speech.assetsDir." });
 }
 
 // src/provider/speech-assets/index.ts
@@ -28780,9 +29328,9 @@ var SpeechAssets = class {
     this.manifest ??= packageJson(join6(this.options.packageRoot, "manifest/speech-assets.json")).then((raw) => parse4(manifestSchema, raw));
     const manifest2 = await this.manifest, { target } = this.options;
     const engine = isPlatform(target) ? manifest2.engines[target] : void 0;
-    if (!engine) fail("UNSUPPORTED_PLATFORM", { message: "The speech engine has no build for this platform.", hint: "Time and weather tools are unaffected. Call utilities_status for details." });
+    if (!engine) fail2("UNSUPPORTED_PLATFORM", { message: "The speech engine has no build for this platform.", hint: "Time and weather tools are unaffected. Call utilities_status for details." });
     const below = belowGlibcFloor(target, this.options.glibc, "utilities-speech");
-    if (below) fail("UNSUPPORTED_PLATFORM", { message: `The speech engine ${below}.`, hint: "Time and weather tools are unaffected. Speech needs a Linux such as Ubuntu 24.04, Debian 13 or Fedora 40." });
+    if (below) fail2("UNSUPPORTED_PLATFORM", { message: `The speech engine ${below}.`, hint: "Time and weather tools are unaffected. Speech needs a Linux such as Ubuntu 24.04, Debian 13 or Fedora 40." });
     return new Map([["engine", engine], ...SPEECH_MODEL_ROLES.map((role) => [role, manifest2.models[role]])]);
   }
   cached(a) {
@@ -28795,17 +29343,17 @@ var SpeechAssets = class {
       const a = assets.get(role), executable = role === "engine";
       if (this.options.assetsDir !== void 0) {
         const path2 = join6(this.options.assetsDir, a.name), result3 = await verifier.check(path2, a.sha256, executable);
-        if (result3 === "unsafe") fail("UNSAFE_PATH");
+        if (result3 === "unsafe") fail2("UNSAFE_PATH");
         if (result3 === "verified") return { role, asset: a, path: path2, state: "pre-seeded" };
       }
       const path = this.cached(a), result2 = await verifier.check(path, a.sha256, executable);
-      if (result2 === "unsafe") fail("UNSAFE_PATH");
+      if (result2 === "unsafe") fail2("UNSAFE_PATH");
       return { role, asset: a, path, state: result2 === "verified" ? "cached" : "missing" };
     }));
   }
   /** Fails for missing files when pre-seeding is configured, because pre-seeded installs never download. */
   requireDownloadable(missing) {
-    if (missing.length && this.preseeded) fail("SPEECH_ASSETS_MISSING", { message: `The speech files ${missing.map((e) => e.asset.name).join(", ")} are missing from speech.assetsDir, or do not match their pinned hashes.`, hint: "Copy the files listed in the plugin's manifest/speech-assets.json into speech.assetsDir. The engine file must be executable." });
+    if (missing.length && this.preseeded) fail2("SPEECH_ASSETS_MISSING", { message: `The speech files ${missing.map((e) => e.asset.name).join(", ")} are missing from speech.assetsDir, or do not match their pinned hashes.`, hint: "Copy the files listed in the plugin's manifest/speech-assets.json into speech.assetsDir. The engine file must be executable." });
   }
   /**
    * Downloads the missing files, one at a time, each under a cross-instance lock. A file another process finished
@@ -28823,7 +29371,7 @@ var SpeechAssets = class {
           await withLock(join6(directory, ".lock"), work, async () => {
             if (await verifier.check(target, entry.asset.sha256, entry.role === "engine") === "verified") return;
             await download2(entry.asset, target, entry.role === "engine" ? 448 : 384, work);
-            if (await verifier.check(target, entry.asset.sha256, entry.role === "engine") !== "verified") fail("INTEGRITY_MISMATCH");
+            if (await verifier.check(target, entry.asset.sha256, entry.role === "engine") !== "verified") fail2("INTEGRITY_MISMATCH");
             downloaded.push({ ...entry, path: target, state: "cached" });
           }, INSTALL_DEADLINE + 6e4);
         } catch (error3) {
@@ -29939,8 +30487,8 @@ function createHandlers(deps) {
 }
 
 // src/manifest.ts
-import { readFileSync as readFileSync2 } from "node:fs";
-var pkg = JSON.parse(readFileSync2(new URL("../package.json", import.meta.url), "utf8"));
+import { readFileSync as readFileSync3 } from "node:fs";
+var pkg = JSON.parse(readFileSync3(new URL("../package.json", import.meta.url), "utf8"));
 var manifest = pkg.capabilities;
 var version3 = pkg.version;
 
@@ -29960,7 +30508,7 @@ function epoch(value) {
   const iso = value.replace(" ", "T");
   const zoned = /(?:Z|[+-]\d{2}:\d{2})$/u.test(iso) ? iso : `${value.length === 10 ? `${value}T00:00:00` : iso}Z`;
   const ms = Date.parse(zoned);
-  if (!Number.isFinite(ms)) fail("INPUT_INVALID", { message: "The tool input is invalid. A date is outside the range a date can hold." });
+  if (!Number.isFinite(ms)) fail2("INPUT_INVALID", { message: "The tool input is invalid. A date is outside the range a date can hold." });
   return ms;
 }
 function windowOf(window, now) {
@@ -29969,7 +30517,7 @@ function windowOf(window, now) {
   if ("hours" in window) return { from: now - window.hours * 36e5, to: now };
   const from = window.from === void 0 ? null : epoch(window.from);
   const to = window.to === void 0 ? null : epoch(window.to);
-  if (from !== null && to !== null && from > to) fail("INPUT_INVALID", { message: "The tool input is invalid. The window's from is after its to." });
+  if (from !== null && to !== null && from > to) fail2("INPUT_INVALID", { message: "The tool input is invalid. The window's from is after its to." });
   return { from, to };
 }
 var within = (at, window) => (window.from === null || at >= window.from) && (window.to === null || at <= window.to);
@@ -30053,7 +30601,7 @@ var object2 = (value) => {
     return void 0;
   }
 };
-var refuse3 = (what) => fail("CONTRACT_MISMATCH", {
+var refuse3 = (what) => fail2("CONTRACT_MISMATCH", {
   message: `OpenCode's session database is not the shape this stopgap reads: ${what}.`,
   hint: "Update the plugin, or find the session with opencode.session.search instead."
 });
@@ -30091,7 +30639,7 @@ function checkSchema(database) {
     found.push(`${table2}(${names.slice(0, 24).join(", ")})`);
     for (const column of columns) if (!names.includes(column)) missing.push(`${table2}.${column}`);
   }
-  if (missing.length > 0) fail("CONTRACT_MISMATCH", {
+  if (missing.length > 0) fail2("CONTRACT_MISMATCH", {
     message: `OpenCode's session database is not the schema this stopgap reads: missing ${missing.slice(0, 8).join(", ")}. Found ${found.join("; ") || "no such tables"}.`,
     hint: "Update the plugin, or find the session with opencode.session.search instead."
   });
@@ -30206,7 +30754,7 @@ async function sessions2(raw, source2) {
     return output;
   } catch (error3) {
     if (isUtilitiesFailure(error3)) throw error3;
-    fail("OPERATION_FAILED", {
+    fail2("OPERATION_FAILED", {
       message: "The OpenCode session list could not be read.",
       hint: "Find the session with opencode.session.search, or retry once OpenCode has finished loading."
     });
@@ -30217,7 +30765,7 @@ async function readOne(sessionID, source2) {
   try {
     return await source2.get({ sessionID });
   } catch {
-    fail("INPUT_INVALID", { message: "The tool input is invalid. session: no session has that id.", hint: "Find a session with opencode.session.search, then pass its id." });
+    fail2("INPUT_INVALID", { message: "The tool input is invalid. session: no session has that id.", hint: "Find a session with opencode.session.search, then pass its id." });
   }
 }
 function capRows(rows, skeleton) {
@@ -30230,7 +30778,7 @@ async function grep(raw, source2) {
   const input = parse4(grepInput, raw, "INPUT_INVALID");
   const from = input.from === void 0 ? null : epoch(input.from);
   const to = input.to === void 0 ? null : epoch(input.to);
-  if (from !== null && to !== null && from > to) fail("INPUT_INVALID", { message: "The tool input is invalid. from is after to." });
+  if (from !== null && to !== null && from > to) fail2("INPUT_INVALID", { message: "The tool input is invalid. from is after to." });
   const limit = input.limit ?? 20;
   let database;
   try {
@@ -30248,12 +30796,12 @@ async function grep(raw, source2) {
       trust: "untrusted"
     };
     if (byteLength(JSON.stringify(output)) > TOTAL) {
-      fail("OUTPUT_LIMIT", { message: "The search found more matching text than the tool returns in one answer.", hint: "Lower limit, or pass from and to to narrow the window." });
+      fail2("OUTPUT_LIMIT", { message: "The search found more matching text than the tool returns in one answer.", hint: "Lower limit, or pass from and to to narrow the window." });
     }
     return output;
   } catch (error3) {
     if (isUtilitiesFailure(error3)) throw error3;
-    return fail("OPERATION_FAILED", {
+    return fail2("OPERATION_FAILED", {
       message: "OpenCode's session database could not be read for this search.",
       hint: "Check the sessionsDatabasePath option, and that OpenCode has created its database. To find a session, use opencode.session.search."
     });
@@ -30405,7 +30953,7 @@ function messageRow(row, query) {
 // src/provider/runtime.ts
 import { createHash as createHash8, randomUUID as randomUUID8 } from "node:crypto";
 import { lstat as lstat6, readdir as readdir2, writeFile as writeFile3 } from "node:fs/promises";
-import { extname, join as join13, resolve as resolve4 } from "node:path";
+import { extname, join as join13, resolve as resolve5 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/provider/artifacts/audio.ts
@@ -30416,26 +30964,26 @@ import { dirname as dirname5, join as join7 } from "node:path";
 
 // src/provider/artifacts/wav.ts
 function validateWav(bytes, maxBytes = 20 * 1024 * 1024) {
-  if (bytes.length < 44 || bytes.length > maxBytes || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE" || bytes.readUInt32LE(4) + 8 !== bytes.length) fail("WAV_INVALID");
+  if (bytes.length < 44 || bytes.length > maxBytes || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE" || bytes.readUInt32LE(4) + 8 !== bytes.length) fail2("WAV_INVALID");
   let offset2 = 12, format2, dataBytes;
   while (offset2 < bytes.length) {
-    if (offset2 + 8 > bytes.length) fail("WAV_INVALID");
+    if (offset2 + 8 > bytes.length) fail2("WAV_INVALID");
     const type = bytes.toString("ascii", offset2, offset2 + 4), size = bytes.readUInt32LE(offset2 + 4), start = offset2 + 8;
-    if (start + size > bytes.length) fail("WAV_INVALID");
+    if (start + size > bytes.length) fail2("WAV_INVALID");
     if (type === "fmt ") {
-      if (format2 || size !== 16 || bytes.readUInt16LE(start) !== 1) fail("WAV_UNSUPPORTED");
+      if (format2 || size !== 16 || bytes.readUInt16LE(start) !== 1) fail2("WAV_UNSUPPORTED");
       const channels = bytes.readUInt16LE(start + 2), rate = bytes.readUInt32LE(start + 4), byteRate = bytes.readUInt32LE(start + 8), block = bytes.readUInt16LE(start + 12), bits = bytes.readUInt16LE(start + 14);
-      if (channels < 1 || channels > 2 || rate < 8e3 || rate > 48e3 || bits !== 16 || block !== channels * bits / 8 || byteRate !== rate * block) fail("WAV_UNSUPPORTED");
+      if (channels < 1 || channels > 2 || rate < 8e3 || rate > 48e3 || bits !== 16 || block !== channels * bits / 8 || byteRate !== rate * block) fail2("WAV_UNSUPPORTED");
       format2 = { channels, rate, block, bits };
     } else if (type === "data") {
-      if (!format2 || dataBytes !== void 0 || !size) fail("WAV_INVALID");
+      if (!format2 || dataBytes !== void 0 || !size) fail2("WAV_INVALID");
       dataBytes = size;
     }
     offset2 = start + size + size % 2;
   }
-  if (offset2 !== bytes.length || !format2 || dataBytes === void 0 || dataBytes % format2.block !== 0) fail("WAV_INVALID");
+  if (offset2 !== bytes.length || !format2 || dataBytes === void 0 || dataBytes % format2.block !== 0) fail2("WAV_INVALID");
   const duration4 = dataBytes / format2.block / format2.rate;
-  if (duration4 > 600) fail("AUDIO_DURATION_LIMIT");
+  if (duration4 > 600) fail2("AUDIO_DURATION_LIMIT");
   return { sampleRate: format2.rate, channels: format2.channels, duration: duration4 };
 }
 
@@ -30443,14 +30991,14 @@ function validateWav(bytes, maxBytes = 20 * 1024 * 1024) {
 var MAX_SOURCE = 20 * 1024 * 1024;
 var MAX_OUTPUT = 50 * 1024 * 1024;
 async function identifySource(path) {
-  const s2 = await lstat4(path).catch(() => fail("SOURCE_REJECTED"));
-  if (!s2.isFile() || s2.nlink !== 1 || s2.size > MAX_SOURCE) fail("SOURCE_REJECTED");
+  const s2 = await lstat4(path).catch(() => fail2("SOURCE_REJECTED"));
+  if (!s2.isFile() || s2.nlink !== 1 || s2.size > MAX_SOURCE) fail2("SOURCE_REJECTED");
   return identity(s2);
 }
 async function readSource(path, source2, signal2) {
   const bytes = await readRegular(path, MAX_SOURCE, signal2, source2).catch((error3) => {
     if (error3 instanceof UtilitiesError && (error3.code === "CANCELLED" || error3.code === "DEADLINE_EXCEEDED")) throw error3;
-    return fail("SOURCE_CHANGED");
+    return fail2("SOURCE_CHANGED");
   });
   validateWav(bytes);
   fence(signal2);
@@ -30470,7 +31018,7 @@ async function saveOutput(engineOutput, target, signal2) {
   else await mkdir4(dirname5(target.path), { recursive: true });
   fence(signal2);
   const file2 = await open6(target.path, constants4.O_WRONLY | constants4.O_CREAT | constants4.O_EXCL | constants4.O_NOFOLLOW, target.owned ? 384 : 438).catch((error3) => {
-    if (error3.code === "EEXIST") fail("OUTPUT_EXISTS");
+    if (error3.code === "EEXIST") fail2("OUTPUT_EXISTS");
     throw error3;
   });
   try {
@@ -30500,33 +31048,33 @@ var BRIDGE = {
   MODEL_MISSING: "SPEECH_ASSETS_MISSING"
 };
 async function invoke2(op, input, ctx, job) {
-  const asset2 = (role) => job.assets.get(role) ?? fail("SPEECH_ASSETS_MISSING");
+  const asset2 = (role) => job.assets.get(role) ?? fail2("SPEECH_ASSETS_MISSING");
   const engineOutput = join8(ctx.stage, "output.wav");
   let payload;
   if (op === "transcribe") {
-    const i = input, source2 = job.source, identity2 = source2?.identity ?? fail("SOURCE_REJECTED");
+    const i = input, source2 = job.source, identity2 = source2?.identity ?? fail2("SOURCE_REJECTED");
     payload = { inputPath: await stageSource(source2.path, identity2, ctx.stage, ctx.signal), modelPath: asset2("tiny-q5_1"), ...i.language ? { language: i.language } : {} };
   } else {
     const i = input;
-    if (job.output && await lstat5(job.output.path).then(() => true, () => false)) fail("OUTPUT_EXISTS");
+    if (job.output && await lstat5(job.output.path).then(() => true, () => false)) fail2("OUTPUT_EXISTS");
     payload = { text: i.text, outputPath: engineOutput, modelPath: asset2("kitten-model"), voicesPath: asset2("kitten-voices"), configPath: asset2("kitten-config"), ...i.voice ? { voice: i.voice } : {} };
   }
   fence(ctx.signal);
   const requestId = randomUUID7();
   const result2 = parse4(response, await ctx.run([], { stdin: `${JSON.stringify({ protocolVersion: 1, requestId, operation: op, cacheRoot: join8(ctx.stage, "speech-cache"), payload })}
 ` }));
-  if (result2.requestId !== requestId) fail("BRIDGE_CORRELATION");
+  if (result2.requestId !== requestId) fail2("BRIDGE_CORRELATION");
   if (!result2.ok) {
     const code = BRIDGE[result2.error.code];
-    return fail(code ?? "SPEECH_FAILED", code ? void 0 : { message: `The speech engine failed (${result2.error.code}).` });
+    return fail2(code ?? "SPEECH_FAILED", code ? void 0 : { message: `The speech engine failed (${result2.error.code}).` });
   }
   if (op === "transcribe") {
     const bridge = parse4(sttBridge, result2.result);
     const output2 = parse4(speechOutputs.transcribe, { text: bridge.text, language: bridge.language, duration_secs: bridge.duration_secs, segments: bridge.segments.map(({ start, end, text: text5 }) => ({ start, end, text: text5 })) });
     return output2;
   }
-  const value = parse4(strictObject2({ meta: ttsMeta, outputPath: text3(4096) }), result2.result), target = job.output ?? fail("OUTPUT_PATH_MISMATCH");
-  if (value.outputPath !== engineOutput) fail("OUTPUT_PATH_MISMATCH");
+  const value = parse4(strictObject2({ meta: ttsMeta, outputPath: text3(4096) }), result2.result), target = job.output ?? fail2("OUTPUT_PATH_MISMATCH");
+  if (value.outputPath !== engineOutput) fail2("OUTPUT_PATH_MISMATCH");
   const saved = await saveOutput(engineOutput, target, ctx.signal);
   const output = { path: target.path, ...saved, voice: value.meta.voice };
   return output;
@@ -30626,8 +31174,8 @@ var BackendFailure = class extends UtilitiesError {
 };
 async function run(request) {
   fence(request.signal);
-  if (request.stdin && Buffer.byteLength(request.stdin) > LIMITS.input) fail("INPUT_LIMIT");
-  return new Promise((resolve5, reject) => {
+  if (request.stdin && Buffer.byteLength(request.stdin) > LIMITS.input) fail2("INPUT_LIMIT");
+  return new Promise((resolve6, reject) => {
     fence(request.signal);
     request.beforeSpawn?.();
     const child = spawn(request.executable, request.args, { cwd: request.cwd, env: environment(request.cwd, request.env), shell: false, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
@@ -30681,7 +31229,7 @@ async function run(request) {
       if (request.signal.aborted) return reject(new UtilitiesError(abortCode(request.signal)));
       if (code !== 0) return reject(new BackendFailure(json3(stderr)));
       try {
-        resolve5(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))));
+        resolve6(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))));
       } catch {
         reject(new UtilitiesError("BACKEND_JSON_INVALID"));
       }
@@ -30787,7 +31335,7 @@ async function businessDays(input, ctx) {
       return parse4(timeOutputs.business_days, { ...step, input_date: input.date, days_moved: days2, mode: "country_holidays", country_code: country3, region: region2, coverage: coverage2 ?? null });
     }
   }
-  return fail("HOLIDAY_COVERAGE");
+  return fail2("HOLIDAY_COVERAGE");
 }
 async function timers(op, input, ctx) {
   const run2 = async (args, mutation = false) => {
@@ -30802,17 +31350,17 @@ async function timers(op, input, ctx) {
       const i = input;
       const existing = parse4(timerList, await run2(timeArgv("timer_list", { offset: 0, limit: 20 }, paths(ctx))));
       const found = existing.timers.some((t) => t.name === i.name);
-      if (found && !i.replace) fail("TIMER_EXISTS", { message: `A timer named '${i.name}' already exists in this project.` });
-      if (!found && existing.count >= LIMITS.timers) fail("TIMER_QUOTA");
+      if (found && !i.replace) fail2("TIMER_EXISTS", { message: `A timer named '${i.name}' already exists in this project.` });
+      if (!found && existing.count >= LIMITS.timers) fail2("TIMER_QUOTA");
       const storeBytes = existing.timers.filter((t) => t.name !== i.name).reduce((n2, t) => n2 + Buffer.byteLength(JSON.stringify(t)) + 384, 0);
-      if (storeBytes + Buffer.byteLength(JSON.stringify(i)) + 1024 > 768 * 1024) fail("TIMER_BYTE_QUOTA");
+      if (storeBytes + Buffer.byteLength(JSON.stringify(i)) + 1024 > 768 * 1024) fail2("TIMER_BYTE_QUOTA");
     }
     fence(ctx.signal);
     let output;
     try {
       output = await run2(timeArgv(op, input, paths(ctx)), op === "timer_set" || op === "timer_delete");
     } catch (error3) {
-      if (error3 instanceof BackendFailure && notFound(error3.report)) fail("TIMER_NOT_FOUND", { message: `No timer named '${input.name}' exists in this project.` });
+      if (error3 instanceof BackendFailure && notFound(error3.report)) fail2("TIMER_NOT_FOUND", { message: `No timer named '${input.name}' exists in this project.` });
       throw error3;
     }
     if (op !== "timer_list" && op !== "timer_check") return parse4(timeOutputs[op], output);
@@ -30860,12 +31408,12 @@ async function invoke4(op, input, ctx, commercial) {
   }
   const native = parse4(weatherNativeOutputs[op], raw), i = input;
   if (Array.isArray(native)) {
-    if ("count" in i && native.length > i.count) fail("CONTRACT_MISMATCH");
+    if ("count" in i && native.length > i.count) fail2("CONTRACT_MISMATCH");
     return result({ locations: native, attribution: WEATHER_ATTRIBUTION });
   }
-  if ("days" in native && "days" in i && native.days.length > i.days) fail("CONTRACT_MISMATCH");
-  if ("daily" in native && "days" in i && native.daily.time.length > i.days) fail("CONTRACT_MISMATCH");
-  if ("hourly" in native && "hours" in i && native.hourly.time.length > i.hours) fail("CONTRACT_MISMATCH");
+  if ("days" in native && "days" in i && native.days.length > i.days) fail2("CONTRACT_MISMATCH");
+  if ("daily" in native && "days" in i && native.daily.time.length > i.days) fail2("CONTRACT_MISMATCH");
+  if ("hourly" in native && "hours" in i && native.hourly.time.length > i.hours) fail2("CONTRACT_MISMATCH");
   const units2 = op === "current" || op === "daily" || op === "hourly" ? { units: UNITS[op] } : {};
   return result({ ...native, ...units2, attribution: WEATHER_ATTRIBUTION });
 }
@@ -30888,9 +31436,9 @@ var Queue = class {
     if (this.active[module] < LIMITS.concurrency[module]) this.active[module]++;
     else {
       const waiting = this.waiting[module];
-      if (waiting.length >= LIMITS.queued[module]) fail("QUEUE_FULL");
-      await new Promise((resolve5, reject) => {
-        const waiter = { signal: signal2, resolve: resolve5, abort: () => {
+      if (waiting.length >= LIMITS.queued[module]) fail2("QUEUE_FULL");
+      await new Promise((resolve6, reject) => {
+        const waiter = { signal: signal2, resolve: resolve6, abort: () => {
           const index = waiting.indexOf(waiter);
           if (index >= 0) waiting.splice(index, 1);
           reject(new UtilitiesError(abortCode(signal2)));
@@ -30915,17 +31463,17 @@ var Queue = class {
 };
 
 // src/provider/files.ts
-import { homedir as homedir3 } from "node:os";
-import { isAbsolute as isAbsolute2, join as join12, parse as parse5, relative, resolve as resolve3 } from "node:path";
+import { homedir as homedir4 } from "node:os";
+import { isAbsolute as isAbsolute2, join as join12, parse as parse5, relative, resolve as resolve4 } from "node:path";
 var contains = (parent, child) => {
   const path = relative(parent, child);
   return path === "" || !isAbsolute2(path) && path !== ".." && !path.startsWith("../");
 };
 var slashes = (path) => path.replaceAll("\\", "/");
 async function fileAccess({ directory, projectDirectory }, path) {
-  const home = homedir3();
-  const project = resolve3(projectDirectory);
-  const absolute2 = resolve3(directory, path === "~" ? home : path.startsWith("~/") ? join12(home, path.slice(2)) : path);
+  const home = homedir4();
+  const project = resolve4(projectDirectory);
+  const absolute2 = resolve4(directory, path === "~" ? home : path.startsWith("~/") ? join12(home, path.slice(2)) : path);
   const inside = contains(directory, absolute2) || project !== parse5(project).root && contains(project, absolute2);
   return { absolute: absolute2, resource: slashes(inside ? relative(directory, absolute2) || "." : absolute2) };
 }
@@ -30947,7 +31495,7 @@ async function createRuntime(given) {
     given.speechAssetsDir === void 0 ? void 0 : resolveRoot(given.speechAssetsDir)
   ]);
   const options = { ...given, packageRoot: packageRoot2, stateRoot, cacheRoot, ...speechAssetsDir === void 0 ? {} : { speechAssetsDir } };
-  const target = options.target ?? detectTarget(), directory = resolve4(options.location.directory);
+  const target = options.target ?? detectTarget(), directory = resolve5(options.location.directory);
   const glibc = options.glibc === void 0 ? detectGlibc() : options.glibc;
   const location2 = { directory, projectDirectory: options.location.projectDirectory };
   const hash2 = (value) => createHash8("sha256").update(JSON.stringify(value)).digest("hex");
@@ -30967,12 +31515,12 @@ async function createRuntime(given) {
     const { module, operation } = TOOLS[tool];
     if (module === "time") {
       const executable = await binaries.cached(NATIVE_OF.time);
-      if (!executable) fail("NATIVE_FILES_MISSING", { hint: installHint(NATIVE_OF.time) });
+      if (!executable) fail2("NATIVE_FILES_MISSING", { hint: installHint(NATIVE_OF.time) });
       return { executable };
     }
     if (module === "weather") {
       const executable = await binaries.cached(NATIVE_OF.weather);
-      if (!executable) fail("NATIVE_FILES_MISSING", { hint: installHint(NATIVE_OF.weather) });
+      if (!executable) fail2("NATIVE_FILES_MISSING", { hint: installHint(NATIVE_OF.weather) });
       const key = await options.weatherKey?.(), commercial = key !== void 0;
       return { executable, commercial, env: { XDG_CACHE_HOME: paths2.weatherCache, ...key === void 0 ? {} : { OPEN_METEO_API_KEY: key } } };
     }
@@ -30980,7 +31528,7 @@ async function createRuntime(given) {
     const missing = entries.filter((e) => e.state === "missing");
     if (missing.length > 0) {
       assets.requireDownloadable(missing);
-      fail("SPEECH_ASSETS_MISSING", { hint: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." });
+      fail2("SPEECH_ASSETS_MISSING", { hint: assets.preseeded ? "Copy the missing speech files into speech.assetsDir." : "Call tools.utilities.plan_speech_install, then tools.utilities.speech_install with its planId, to download them." });
     }
     let source2, output;
     if (op === "transcribe") {
@@ -30990,7 +31538,7 @@ async function createRuntime(given) {
     } else if (op === "synthesize") {
       const i = input;
       const file2 = i.path === void 0 ? void 0 : await fileAccess(location2, i.path);
-      if (file2 && extname(file2.absolute).toLowerCase() !== ".wav") fail("INPUT_INVALID", { message: "The tool input is invalid. path: the file name must end with .wav." });
+      if (file2 && extname(file2.absolute).toLowerCase() !== ".wav") fail2("INPUT_INVALID", { message: "The tool input is invalid. path: the file name must end with .wav." });
       output = file2 ? { path: file2.absolute, owned: false } : { path: join13(paths2.output, `${randomUUID8()}.wav`), owned: true };
     }
     return { speech: { roles, ...source2 ? { source: source2 } : {}, ...output ? { output } : {} } };
@@ -31007,7 +31555,7 @@ async function createRuntime(given) {
         let executable = step.executable, speechAssets;
         if (step.speech) {
           const entries = await assets.inspect(step.speech.roles);
-          if (entries.some((e) => e.state === "missing")) fail("SPEECH_ASSETS_MISSING");
+          if (entries.some((e) => e.state === "missing")) fail2("SPEECH_ASSETS_MISSING");
           speechAssets = new Map(entries.map((e) => [e.role, e.path]));
           const engine = entries.find((e) => e.role === "engine");
           executable = { path: engine.path, sha256: engine.asset.sha256 };
@@ -31029,8 +31577,8 @@ async function createRuntime(given) {
           signal: work,
           async run(args, runOptions = {}) {
             const checked = await verifier.check(program.path, program.sha256, true);
-            if (checked === "unsafe") fail("UNSAFE_PATH");
-            if (checked !== "verified") fail("INTEGRITY_MISMATCH");
+            if (checked === "unsafe") fail2("UNSAFE_PATH");
+            if (checked !== "verified") fail2("INTEGRITY_MISMATCH");
             fence(work);
             return run({
               executable: program.path,
@@ -31054,26 +31602,26 @@ async function createRuntime(given) {
         bounded(output, LIMITS.output, "OUTPUT_LIMIT");
         return output;
       } catch (error3) {
-        if (mutationStarted && !(error3 instanceof UtilitiesError && error3.code === "TIMER_NOT_FOUND")) fail("TIMER_STATE_UNKNOWN");
+        if (mutationStarted && !(error3 instanceof UtilitiesError && error3.code === "TIMER_NOT_FOUND")) fail2("TIMER_STATE_UNKNOWN");
         if (error3 instanceof UtilitiesError) throw error3;
-        return fail(work.aborted ? abortCode(work) : "OPERATION_FAILED");
+        return fail2(work.aborted ? abortCode(work) : "OPERATION_FAILED");
       }
     } finally {
       limit.clear();
       try {
         if (job) await removeOwned(job, paths2.jobs);
       } catch {
-        fail(mutationStarted ? "TIMER_STATE_UNKNOWN" : "CLEANUP_FAILED");
+        fail2(mutationStarted ? "TIMER_STATE_UNKNOWN" : "CLEANUP_FAILED");
       } finally {
         release();
       }
     }
   }
   async function execute2(tool, raw, signal2) {
-    if (closed) fail("CLOSED");
+    if (closed) fail2("CLOSED");
     const module = TOOLS[tool].module, work = AbortSignal.any([signal2, shutdown.signal]);
     fence(work);
-    if (!options.modules[module]) fail("DISABLED");
+    if (!options.modules[module]) fail2("DISABLED");
     bounded(raw, LIMITS.input, "INPUT_LIMIT");
     const input = parse4(INPUTS[module][TOOLS[tool].operation], raw, "INPUT_INVALID");
     const step = await plan(tool, input);
@@ -31139,7 +31687,7 @@ async function createRuntime(given) {
     };
   }
   async function installNatives(install = {}) {
-    if (closed) fail("CLOSED");
+    if (closed) fail2("CLOSED");
     const signal2 = install.signal ? AbortSignal.any([install.signal, shutdown.signal]) : shutdown.signal;
     const downloaded = [];
     for (const module of ["time-keep", "weather-signal"]) {
@@ -31151,8 +31699,8 @@ async function createRuntime(given) {
     return { downloaded, bytes: downloaded.reduce((n2, e) => n2 + e.bytes, 0), cacheDirectory: options.cacheRoot };
   }
   async function installSpeech(install = {}) {
-    if (closed) fail("CLOSED");
-    if (!options.modules.speech) fail("DISABLED");
+    if (closed) fail2("CLOSED");
+    if (!options.modules.speech) fail2("DISABLED");
     const signal2 = install.signal ? AbortSignal.any([install.signal, shutdown.signal]) : shutdown.signal;
     const missing = (await assets.inspect(ALL_ROLES)).filter((e) => e.state === "missing");
     assets.requireDownloadable(missing);
@@ -31257,7 +31805,7 @@ async function createProvider({ context, config: config3, packageRoot: packageRo
 
 // src/skills.ts
 var import_yaml = __toESM(require_dist(), 1);
-import { readdirSync, readFileSync as readFileSync3 } from "node:fs";
+import { readdirSync, readFileSync as readFileSync4 } from "node:fs";
 import { join as join14 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { Skill } from "@opencode/plugin";
@@ -31298,7 +31846,7 @@ function readSkills(directory = SKILLS) {
     const file2 = `skills/${name2}/SKILL.md`;
     let text5;
     try {
-      text5 = readFileSync3(join14(directory, name2, "SKILL.md"), "utf8");
+      text5 = readFileSync4(join14(directory, name2, "SKILL.md"), "utf8");
     } catch {
       throw invalid2(file2, "is missing");
     }

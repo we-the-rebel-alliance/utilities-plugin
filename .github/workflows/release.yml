@@ -143,7 +143,7 @@ jobs:
     needs: native
     permissions:
       contents: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@d4ae29804df00b27eacbb1acc3490d5416725e0d
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9
     with:
       runner: boxd-public
       # The staged files join `release/` before the sums is written, so the Release carries one sums over all of them.
