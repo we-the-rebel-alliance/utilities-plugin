@@ -107,9 +107,12 @@ const expression = (body: string) => `$${`{{ ${body} }}`}`
 
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
 
-/** The org's reusable workflows, pinned to the commit this repository reviewed. */
-const REUSABLE = "d4ae29804df00b27eacbb1acc3490d5416725e0d"
-const reusable = (name: string) => `we-the-rebel-alliance/.github/.github/workflows/${name}@${REUSABLE}`
+/** The org's release workflow, pinned to the commit this repository reviewed. A CI-class workflow may follow `master`
+ * instead, which decision 0058 allows. */
+const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9"
+const WORKFLOWS = "we-the-rebel-alliance/.github/.github/workflows/"
+/** A CI-class workflow: `master`, or a 40-character commit the repository reviewed. */
+const ciClass = (name: string) => new RegExp(`^${WORKFLOWS}${name}@(?:master|[a-f0-9]{40})$`, "u")
 
 describe("the repository style", () => {
   test("the README is titled with the product's name, not a package", () => {
@@ -153,12 +156,32 @@ describe("the repository style", () => {
   })
 
   test("the README says nothing that happened", () => {
-    const text = prose(read("README.md"))
+    // A link's target is not prose: the managed header links `#30-second-start`, which is an anchor, not issue 30.
+    const text = prose(read("README.md")).replace(/\]\([^)\s]+\)/gu, "]")
     for (const [pattern, what] of HISTORY) expect(text, `the README names ${what}`).not.toMatch(pattern)
   })
 
   test("the README names the released tag a consumer pins", () => {
     expect(read("README.md")).toMatch(/github:we-the-rebel-alliance\/utilities-plugin#v\d+\.\d+\.\d+/u)
+  })
+
+  test("the tree names the release it carries: the version, the contract and the host it runs on", () => {
+    const pkg = JSON.parse(read("package.json")) as {
+      readonly version: string
+      readonly devDependencies?: Readonly<Record<string, string>>
+      readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
+    }
+    expect(pkg.version).toBe("0.0.10")
+    expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+    )
+    expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.5.1")
+    expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.5.1")
+    expect(pkg.capabilities.plugin.host).toEqual({ opencode: ">=2.4.5 <2.6.0", tested: ["2.5.1"] })
+    const lock = read("package-lock.json")
+    expect(lock).toContain("b3af392c48abf670a85706b13230af0db119d63e")
+    expect(lock, "package-lock.json resolves the contract over a git+ssh URL").not.toContain("git+ssh:")
+    expect(lock, "package-lock.json holds a stale contract commit").not.toContain("998140ecede77730e394dbde4dbdbc5fdb253557")
   })
 
   test("every relative link in the README and the docs resolves", () => {
@@ -231,17 +254,24 @@ describe("the repository style", () => {
     expect(requirements.filter((line) => !line.includes("=="))).toEqual([])
   })
 
-  test("CI calls the org's reusable plugin CI on the public runner", () => {
+  test("CI calls the org's reusable plugin CI at master, on OpenCode 2.5.1, on the public runner", () => {
     const plugin = workflow(".github/workflows/ci.yml").jobs?.["plugin"]
-    expect(plugin?.uses).toBe(reusable("reusable-plugin-ci.yml"))
-    expect(plugin?.["with"]).toMatchObject({ runner: "boxd-public", install: true })
+    expect(plugin?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master")
+    expect(plugin?.["with"]).toMatchObject({ runner: "boxd-public", install: true, "opencode-version": "2.5.1" })
+  })
+
+  test("CI calls the org's repository standards check, and the required check needs it", () => {
+    const standards = workflow(".github/workflows/ci.yml").jobs?.["repo-check"]
+    expect(standards?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
+    expect(standards?.["with"]).toMatchObject({ runner: "boxd-public", kind: "plugin" })
+    expect([workflow(".github/workflows/ci.yml").jobs?.["ci"]?.needs ?? []].flat()).toContain("repo-check")
   })
 
   test("the required check is named exactly ci, needs every job, and fails closed", () => {
     const jobs = workflow(".github/workflows/ci.yml").jobs ?? {}
     const ci = jobs["ci"]
     expect(ci?.name).toBe("ci")
-    expect([ci?.needs ?? []].flat()).toEqual(expect.arrayContaining(["plugin", "native", "brand"]))
+    expect([ci?.needs ?? []].flat()).toEqual(expect.arrayContaining(["plugin", "native", "brand", "repo-check"]))
     expect(ci?.if ?? "").toMatch(/always\(\)/u)
     expect(ci?.steps?.some((step) => step.env?.["RESULTS"]?.includes("needs.*.result"))).toBe(true)
   })
@@ -258,7 +288,7 @@ describe("the repository style", () => {
   test("the docs site builds strictly, and the Pages publish calls the reusable workflow", () => {
     expect(read("mkdocs.yml")).toMatch(/^strict: true$/mu)
     const pages = workflow(".github/workflows/docs.yml").jobs?.["pages"]
-    expect(pages?.uses).toBe(reusable("reusable-docs-publish.yml"))
+    expect(pages?.uses).toMatch(ciClass("reusable-docs-publish.yml"))
     expect(pages?.permissions).toEqual({ contents: "read", pages: "write", "id-token": "write" })
     expect(workflow(".github/workflows/docs.yml").jobs?.["pages"]?.["with"]).toMatchObject({ runner: "boxd-public" })
     expect(read(".github/workflows/docs.yml")).toMatch(/workflow_dispatch:/u)
@@ -286,7 +316,7 @@ describe("the repository style", () => {
     // The claim is symmetric: the Pages workflow runs no action, and the workflow it calls carries the bundle.
     const pages = workflow(".github/workflows/docs.yml").jobs?.["pages"]
     expect(pages?.steps ?? [], "docs.yml runs a step of its own").toEqual([])
-    expect(pages?.uses).toBe(reusable("reusable-docs-publish.yml"))
+    expect(pages?.uses).toMatch(ciClass("reusable-docs-publish.yml"))
   })
 
   test("every job runs on our runner, named directly, apart from the two hosted macOS jobs", () => {
@@ -313,14 +343,14 @@ describe("the repository style", () => {
     // `reusable-docs-publish.yml` declares `concurrency: group: pages`, and the Pages call deadlocks when its caller
     // declares the same group: GitHub cancels the run at once. A calling workflow leaves concurrency to the callee.
     const pages = workflow(".github/workflows/docs.yml")
-    expect(pages.jobs?.["pages"]?.uses).toBe(reusable("reusable-docs-publish.yml"))
+    expect(pages.jobs?.["pages"]?.uses).toMatch(ciClass("reusable-docs-publish.yml"))
     expect(pages.concurrency, "docs.yml repeats the reusable workflow's `pages` concurrency group").toBeUndefined()
   })
 
   test("the Release calls the reusable release workflow, which writes bare-name SHA256SUMS", () => {
     const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
     const release = jobs["release"]
-    expect(release?.uses).toBe(reusable("reusable-plugin-release.yml"))
+    expect(release?.uses).toBe(RELEASE)
     expect(release?.permissions).toMatchObject({ contents: "write" })
     expect(release?.["with"]).toMatchObject({
       runner: "boxd-public",
@@ -421,12 +451,14 @@ describe("the repository style", () => {
     expect(verify).toContain('if [ "$PRESENT" = "true" ]; then expected=12; fi')
   })
 
-  test("every org reusable workflow is pinned to the reviewed commit", () => {
+  test("a CI-class reusable workflow follows master or a reviewed commit, and a release workflow pins one", () => {
     for (const path of [".github/workflows/ci.yml", ".github/workflows/docs.yml", ".github/workflows/release.yml"]) {
-      for (const job of Object.values(workflow(path).jobs ?? {})) {
+      for (const [name, job] of Object.entries(workflow(path).jobs ?? {})) {
         if (!job.uses) continue
-        expect(job.uses, `${path}: ${job.uses}`).toMatch(/^we-the-rebel-alliance\/\.github\/\.github\/workflows\/[a-z-]+\.yml@[a-f0-9]{40}$/u)
-        expect(job.uses, `${path}: ${job.uses}`).toContain(`@${REUSABLE}`)
+        const uses = job.uses
+        if (uses === RELEASE) continue
+        expect(uses, `${path}: ${name}: ${uses}`).toMatch(/^we-the-rebel-alliance\/\.github\/\.github\/workflows\/reusable-[a-z-]+\.yml@(?:master|[a-f0-9]{40})$/u)
+        expect(uses, `${path}: ${name} calls a release workflow without a commit pin`).not.toMatch(/reusable-[a-z-]*release[a-z-]*\.yml@master$/u)
       }
     }
   })

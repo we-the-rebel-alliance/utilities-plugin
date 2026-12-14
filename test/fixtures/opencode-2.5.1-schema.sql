@@ -1,4 +1,4 @@
--- The OpenCode 2.4.5 session schema, captured read-only from a real database on 2026-12-08.
+-- The OpenCode 2.5.1 session schema, captured read-only from a real database on 2026-12-14.
 -- Tables only, with their indexes: no data, no personal information. Fixtures build from this file.
 CREATE TABLE `project` (
           `id` text PRIMARY KEY,

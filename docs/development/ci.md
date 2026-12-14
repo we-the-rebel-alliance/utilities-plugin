@@ -1,21 +1,25 @@
 # CI
 
 Four workflows, all in `.github/workflows`. A job that runs on the org's fleet asks for `boxd-public` by name, never a
-matrix variable, and every `uses:` of an org reusable workflow is pinned to the commit this repository reviewed. That
-includes the two Linux arm64 builds, which cross-build inside the same pinned containers as the x64 builds. The two
-macOS builds stay on GitHub's hosted runners, in jobs of their own, because the org's fleet has no macOS host.
+matrix variable. Decision 0058 fixes how the org's reusable workflows are called: a CI-class workflow follows `master`,
+so a standards fix inherits, and a release-class workflow pins the commit this repository reviewed, so a release changes
+only when this repository says so.
+
+The two Linux arm64 builds cross-build inside the same pinned containers as the x64 builds. The two macOS builds stay
+on GitHub's hosted runners, in jobs of their own, because the org's fleet has no macOS host.
 
 ## `ci.yml`
 
 | Job | Does |
 |---|---|
-| `plugin` | Calls `reusable-plugin-ci.yml`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.4.5 install smoke test. |
+| `plugin` | Calls `reusable-plugin-ci.yml` at `master` with `opencode-version: "2.5.1"`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.5.1 install smoke test. |
 | `brand` | Runs `scripts/brand-guard.mjs --self-test`, then `scripts/brand-guard.mjs`: no product brand in the runtime code, and no allowlist entry the tree no longer writes. |
 | `native` | This repository's own job: the strict native build, then `npm run check` with the real `time-keep` and `weather-signal` programs, the pack test and the recorded conformance fixture. |
-| `ci` | The one required check. It needs `plugin`, `native` and `brand`, runs however they ended (`if: always()`), and fails unless each result is `success`. |
+| `repo-check` | Calls `reusable-repository-check.yml` at `master` with `kind: plugin`: the README's sections and managed header, the `AGENTS.md` baseline and its budget, CODEOWNERS, the docs' OpenMono pins, the workflow pins and runner labels, and the house style. |
+| `ci` | The one required check. It needs `plugin`, `native`, `brand` and `repo-check`, runs however they ended (`if: always()`), and fails unless each result is `success`. |
 
 A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`: the check the
-organisation's ruleset requires is named exactly `ci`, and that is the fourth job.
+organisation's ruleset requires is named exactly `ci`, and that is the last job.
 
 The runner's egress signs TLS with a certificate of its own, and Node trusts only its bundled roots, so a workflow that
 runs an action on our runners sets `NODE_EXTRA_CA_CERTS` to the runner's CA bundle: `ci.yml`, `release.yml` and
@@ -45,7 +49,8 @@ uploads them. It publishes nothing: the release job reads this run's artifacts.
 
 ## `release.yml`
 
-Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml`, which checks that the tag is on `master` and names
+Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml` at
+`df619fa03ec7fcd69cf0c415170edc204c6418b9`, the commit this repository reviewed, which checks that the tag is on `master` and names
 `package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, copies in the files of
 the `extra-artifact` the caller names, writes bare-name `SHA256SUMS` once over every file in `release/`, checks them
 against it and creates the GitHub Release. `native`, which runs before the Release exists, stages the successful
@@ -59,7 +64,8 @@ three. A tag whose commit has no successful native run is not released.
 
 ## `docs.yml`
 
-Builds the site on every push to `master` and on a manual run through `reusable-docs-publish.yml`, and deploys it to
+Builds the site on every push to `master` and on a manual run through `reusable-docs-publish.yml` at the commit this
+repository reviewed, and deploys it to
 GitHub Pages. The deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so a pull
 request, or a manual run from another branch, builds and stops. The calling job grants `contents: read` beside
 `pages: write` and `id-token: write`: a calling job's permissions replace the workflow's, and the called workflow needs

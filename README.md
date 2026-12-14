@@ -1,9 +1,39 @@
 # Utilities plugin for OpenCode
 
+<!-- header:start -->
+<!-- header:meta {"title":"Utilities","tagline_1":"Local time, weather, speech and session lookup.","tagline_2":"Deterministic offline tools for OpenCode.","strip":"plugin-contract \u00b7 native speech \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
+
+<div align="center">
+
 [![ci](https://github.com/we-the-rebel-alliance/utilities-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/utilities-plugin/actions/workflows/ci.yml)
-[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/utilities-plugin/)
-[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/utilities-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/utilities-plugin/releases/latest)
-[![licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg)](https://we-the-rebel-alliance.github.io/utilities-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/utilities-plugin?include_prereleases&label=release&logo=github)](https://github.com/we-the-rebel-alliance/utilities-plugin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-TypeScript-orange.svg)](#development)
+
+</div>
+
+```text
+ _   _ _   _ _ _ _   _
+| | | | |_(_) (_) |_(_) ___  ___
+| | | | __| | | | __| |/ _ \/ __|
+| |_| | |_| | | | |_| |  __/\__ \
+ \___/ \__|_|_|_|\__|_|\___||___/
+
+   Local time, weather, speech and session lookup.
+   Deterministic offline tools for OpenCode.
+```
+
+<div align="center">
+
+**Local time, weather, speech and session lookup. Deterministic offline tools for OpenCode.**
+plugin-contract · native speech · OpenMono docs
+
+[Docs](https://we-the-rebel-alliance.github.io/utilities-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/utilities-plugin/security/policy)
+
+</div>
+
+<!-- header:end -->
 
 Utilities gives an OpenCode agent the small, exact answers it otherwise guesses: the time in a named zone, a date's
 weekday and ISO week, holidays and working days, project timers, Open-Meteo weather, and on-device speech. Every answer
@@ -49,8 +79,8 @@ who wants those answers to be right without a web search or a second service.
   SHA-256; a tag whose commit has no successful native run is not released. The release owner's bot adds the `utilities-speech` engines
   and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
   `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.5.0`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
-  by commit `998140ecede77730e394dbde4dbdbc5fdb253557`; OpenCode's plugin API and SDK 2.4.5, pinned by version and `sha512`
+- **Consumes:** plugin-contract at `v0.6.0`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
+  by commit `b3af392c48abf670a85706b13230af0db119d63e`; OpenCode's plugin API and SDK 2.5.1, pinned by version and `sha512`
   integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and `native/weather-signal` in this
   repository by `scripts/native-build.sh` with `--locked`; the speech bridge's `aurum-core` at revision
   `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
@@ -68,14 +98,14 @@ who wants those answers to be right without a web search or a second service.
   still wins.
 - **One manifest, three doors.** Every method is an agent tool, a Code Mode call and an RPC method, and five skills carry
   the call shapes instead of a pinned signature on every turn.
-- **A tested host range.** `>=2.4.1 <2.5.0`, checked before anything registers, with `HOST_UNTESTED` outside it.
+- **A tested host range.** `>=2.4.5 <2.6.0`, checked before anything registers, with `HOST_UNTESTED` outside it.
 - **Generated tables.** The capability and error tables below come from `package.json` `capabilities`, so the docs cannot
   drift from the manifest.
 
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.9
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.10
 opencode
 ```
 
@@ -223,7 +253,7 @@ sentence, so a tool can say `INPUT_INVALID: TIME_AMBIGUOUS: …` while the envel
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |

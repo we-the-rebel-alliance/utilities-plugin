@@ -1,5 +1,3 @@
-# Labels this repository's workflows name that GitHub does not host. Every job runs on one of the org's runners
-# (decision 0025): `boxd-public` here, and the other labels stay named so a later job does not fail actionlint.
 self-hosted-runner:
   labels:
     - boxd

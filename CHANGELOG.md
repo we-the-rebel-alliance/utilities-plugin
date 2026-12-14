@@ -1,9 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.0.10 (2026-12-14)
 
-No method, option or behaviour changes. A Release is created once, and none of its assets is ever replaced.
+Moves the plugin to OpenCode 2.5.1 and plugin-contract v0.6.0, and adopts the organisation's repository standards check.
+No method, option or behaviour changes, the Release is created once, and none of its assets is ever replaced.
 
+- **OpenCode 2.5.1.** `@opencode/plugin` and `@opencode/sdk` move from 2.4.5 to 2.5.1, and `capabilities.plugin.host`
+  becomes `>=2.4.5 <2.6.0` with `tested: ["2.5.1"]`. The host tests, the pack test and the conformance fixture run on
+  2.5.1. The plugin still registers its skills through `ctx.skill.transform`, because 2.5.1 does not scan an installed
+  plugin package's `skills/` folder either.
+- **`plugin-contract` 0.6.0.** The pin moves from the tag `v0.5.0` to the tag `v0.6.0`, which names the commit
+  `b3af392c48abf670a85706b13230af0db119d63e`, and `NOTICE` names the new version. `register(...)` receives
+  `{ telemetry: { version } }`. `package-lock.json` resolves the contract over `git+https`, with no `git+ssh` URL.
+- **The session schema is recorded again.** `test/fixtures/opencode-2.5.1-schema.sql` replaces the 2.4.5 recording,
+  captured read-only from a real 2.5.1 database. The four tables and their eight indexes are byte for byte the same, so
+  no SQL or column list changes.
+- **The organisation's reusable workflows.** `ci.yml` calls `reusable-plugin-ci.yml` at `master` with
+  `opencode-version: "2.5.1"`, and adds the `repo-check` job, which calls `reusable-repository-check.yml` at `master`
+  with `kind: plugin`; the required `ci` check needs it too. `release.yml` pins
+  `df619fa03ec7fcd69cf0c415170edc204c6418b9`.
+- **Decision 0058's house style.** `LICENSE` names `we-the-rebel-alliance` as the copyright holder, `AGENTS.md` carries
+  the organisation baseline inside its 120-line budget with no stale release literal, and the README carries the
+  managed header. The install pins are `#v0.0.10`.
 - `release.yml` waits for the `native.yml` run on the tagged commit to finish and fails the release unless it
   succeeded. It used to ask only for a run that had already succeeded, and published a Release with no `native.json`
   and no programs when the run was still going (v0.0.9) or had failed (v0.0.8). A host then refuses such a Release
@@ -29,8 +47,8 @@ No method, option or behaviour changes. A Release is created once, and none of i
 - `release.yml` passes the staged native files to the reusable release workflow as `extra-artifact`, which joins them to
   `release/` before `SHA256SUMS` is written. The `attach` job is gone, so nothing uploads an asset after the Release
   exists and no `--clobber` appears.
-- The reusable release workflow is pinned at `d4ae29804df00b27eacbb1acc3490d5416725e0d`, the commit that accepts
-  `extra-artifact`.
+- The reusable release workflow is pinned at `df619fa03ec7fcd69cf0c415170edc204c6418b9`, the reviewed commit that
+  accepts `extra-artifact`.
 - `scripts/release-sums.mjs` is the checker only: `sumsProblems` holds a finished Release to the rule a host applies,
   and `sumsText` and the `--check-present` weaker check went with the second write they served.
 - `verify` keeps reading the Release back: every asset is downloaded, `sha256sum -c SHA256SUMS` passes over all twelve

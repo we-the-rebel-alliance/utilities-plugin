@@ -34,7 +34,7 @@ function writeSums(directory: string, names: readonly string[]): void {
 
 /** The twelve files a Release with a native run carries. */
 const TWELVE = [
-  "we-the-rebel-alliance-utilities-plugin-0.0.9.tgz",
+  "we-the-rebel-alliance-utilities-plugin-0.0.10.tgz",
   "conformance.json",
   "native.json",
   "time-keep-darwin-arm64.gz",
