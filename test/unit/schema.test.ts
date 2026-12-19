@@ -14,7 +14,7 @@ import { speechInputs, speechOutputs } from "../../src/provider/modules/speech/c
 import { timeInputs, timeOutputs } from "../../src/provider/modules/time/contracts.js"
 import { weatherInputs, weatherOutputs } from "../../src/provider/modules/weather/contracts.js"
 
-const handler = createHandlers({ provider: {} as Provider, manifest, version, hostVersion: "2.5.1", access: "all" }) as unknown as Record<string, { input?: unknown; output?: unknown }>
+const handler = createHandlers({ provider: {} as Provider, manifest, version, hostVersion: "2.6.4", access: "all" }) as unknown as Record<string, { input?: unknown; output?: unknown }>
 
 const INPUTS = { time: timeInputs, weather: weatherInputs, speech: speechInputs } as const
 const OUTPUTS = { time: timeOutputs, weather: weatherOutputs, speech: speechOutputs } as const

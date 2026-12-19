@@ -12,7 +12,7 @@ on GitHub's hosted runners, in jobs of their own, because the org's fleet has no
 
 | Job | Does |
 |---|---|
-| `plugin` | Calls `reusable-plugin-ci.yml` at `master` with `opencode-version: "2.5.1"`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.5.1 install smoke test. |
+| `plugin` | Calls `reusable-plugin-ci.yml` at `master` with `opencode-version: "2.6.4"`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.6.4 install smoke test. |
 | `brand` | Runs `scripts/brand-guard.mjs --self-test`, then `scripts/brand-guard.mjs`: no product brand in the runtime code, and no allowlist entry the tree no longer writes. |
 | `native` | This repository's own job: the strict native build, then `npm run check` with the real `time-keep` and `weather-signal` programs, the pack test and the recorded conformance fixture. |
 | `repo-check` | Calls `reusable-repository-check.yml` at `master` with `kind: plugin`: the README's sections and managed header, the `AGENTS.md` baseline and its budget, CODEOWNERS, the docs' OpenMono pins, the workflow pins and runner labels, and the house style. |
