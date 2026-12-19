@@ -197,7 +197,7 @@ function fixture(options: FixtureOptions = {}) {
     id: "ses_fixture", project_id: "project-fixture", parent_id: null, slug: "fixture", title: `Fixture ${SECRETS.github}`,
     cost: 1, tokens_input: 1, tokens_output: 1, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0,
     time_created: now, time_updated: now + 1_000, time_busy: null, time_idle: null, time_archived: null,
-    directory: "/project", version: "2.5.1", agent: "build", model: "{}",
+    directory: "/project", version: "2.6.4", agent: "build", model: "{}",
   })
   const messageData = options.badMessage ? { body: "x" } : { type: "user", time: { created: now }, text: "please review needle-1" }
   insert("session_message", { id: "msg_1", session_id: "ses_fixture", type: "user", seq: 1, time_created: now, time_updated: now, data: JSON.stringify(messageData) })

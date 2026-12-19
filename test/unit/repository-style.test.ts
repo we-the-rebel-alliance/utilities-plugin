@@ -171,15 +171,15 @@ describe("the repository style", () => {
       readonly devDependencies?: Readonly<Record<string, string>>
       readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
     }
-    expect(pkg.version).toBe("0.0.10")
+    expect(pkg.version).toBe("0.0.11")
     expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.9.0",
     )
-    expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.5.1")
-    expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.5.1")
-    expect(pkg.capabilities.plugin.host).toEqual({ opencode: ">=2.4.5 <2.6.0", tested: ["2.5.1"] })
+    expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.6.4")
+    expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.6.4")
+    expect(pkg.capabilities.plugin.host).toEqual({ opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
     const lock = read("package-lock.json")
-    expect(lock).toContain("b3af392c48abf670a85706b13230af0db119d63e")
+    expect(lock).toContain("d4a0d0db5b48e06d883555ab9fb39ba94e6c692a")
     expect(lock, "package-lock.json resolves the contract over a git+ssh URL").not.toContain("git+ssh:")
     expect(lock, "package-lock.json holds a stale contract commit").not.toContain("998140ecede77730e394dbde4dbdbc5fdb253557")
   })
@@ -254,10 +254,10 @@ describe("the repository style", () => {
     expect(requirements.filter((line) => !line.includes("=="))).toEqual([])
   })
 
-  test("CI calls the org's reusable plugin CI at master, on OpenCode 2.5.1, on the public runner", () => {
+  test("CI calls the org's reusable plugin CI at master, on OpenCode 2.6.4, on the public runner", () => {
     const plugin = workflow(".github/workflows/ci.yml").jobs?.["plugin"]
     expect(plugin?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master")
-    expect(plugin?.["with"]).toMatchObject({ runner: "boxd-public", install: true, "opencode-version": "2.5.1" })
+    expect(plugin?.["with"]).toMatchObject({ runner: "boxd-public", install: true, "opencode-version": "2.6.4" })
   })
 
   test("CI calls the org's repository standards check, and the required check needs it", () => {

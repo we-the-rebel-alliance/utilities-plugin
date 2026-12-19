@@ -24,7 +24,7 @@ export interface SqliteDatabase {
 export type OpenDatabase = (path: string) => Promise<SqliteDatabase>
 
 /**
- * The tables and columns this stopgap reads, from OpenCode 2.5.1's schema (`session_v2`, `session_message`,
+ * The tables and columns this stopgap reads, from OpenCode 2.6.4's schema (`session_v2`, `session_message`,
  * `session_part`). A missing table or column is refused with the schema that was found, never a stack trace.
  */
 const SCHEMA = {

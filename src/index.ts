@@ -12,7 +12,7 @@ const packageRoot = fileURLToPath(new URL("../", import.meta.url))
 
 /**
  * `assertHost`, the skills, one `register` call, and the host wiring the contract does not own: the provider's
- * integration and the package's skills, which OpenCode 2.5.1 loads only through `ctx.skill.transform`.
+ * integration and the package's skills, which OpenCode 2.6.4 loads only through `ctx.skill.transform`.
  */
 export default Plugin.define({
   id: manifest.plugin.name,

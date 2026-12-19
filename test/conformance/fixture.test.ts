@@ -39,7 +39,7 @@ const provider: Provider = {
   close: async () => {},
 }
 
-const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.5.1", access: "all" })
+const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.6.4", access: "all" })
 
 /** One handler call, with only what the recorded methods read. */
 function call(emitted: string[]): Pick<MethodCall, "account" | "signal" | "unguardedAgents" | "bus"> {

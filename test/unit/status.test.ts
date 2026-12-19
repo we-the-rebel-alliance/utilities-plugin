@@ -28,7 +28,7 @@ function provider(overrides: Partial<Provider> = {}): Provider {
     ...overrides,
   }
 }
-const handlers = (overrides: Partial<Provider> = {}) => createHandlers({ provider: provider(overrides), manifest, version, hostVersion: "2.5.1", access: "all" })
+const handlers = (overrides: Partial<Provider> = {}) => createHandlers({ provider: provider(overrides), manifest, version, hostVersion: "2.6.4", access: "all" })
 type Unguarded = { readonly ok: true; readonly agents: readonly string[] } | { readonly ok: false; readonly error: string }
 function call(emitted: { event: string; data: unknown }[] = [], agents: () => Promise<Unguarded> = async () => ({ ok: true, agents: [] })): MethodCall {
   return {
@@ -51,7 +51,7 @@ describe("status", () => {
     expect(answer).toEqual({
       name: "utilities",
       version,
-      host: { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: ["2.5.1"] },
+      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
       state: "ready",
       accounts: [],
       unguardedAgents: ["locked"],
@@ -72,7 +72,7 @@ describe("diagnose", () => {
     const answer = await handlers()["diagnose"]!.run({}, call()) as Record<string, unknown>
     expect(answer).toMatchObject({
       version,
-      host: { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: true },
+      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: true },
       state: "ready",
       access: "all",
       platform: { target: "linux-x64-gnu", availability: "AVAILABLE" },

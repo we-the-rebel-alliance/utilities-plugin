@@ -60,7 +60,7 @@ fixtures/                conformance evidence
 
 1. **The manifest is the source of truth.** Add or change a method in `package.json` `capabilities.methods` first, then
    its handler in `src/handlers/`, then its test. Never register a tool or an RPC method by hand: `register` does it.
-2. **Register the skills.** OpenCode 2.5.1 does not scan an installed plugin package's `skills/` folder: its roots are
+2. **Register the skills.** OpenCode 2.6.4 does not scan an installed plugin package's `skills/` folder: its roots are
    the config and agent directories, and `ctx.skill.transform` is the only loader. `src/skills.ts` reads every
    `skills/*/SKILL.md`, parses the front matter with YAML (so `>` and `|` block descriptions fold to their text) and
    registers each after `register`. Every skill is checked before anything registers, so a missing or malformed file
@@ -86,7 +86,7 @@ fixtures/                conformance evidence
     than deprecate. The one documented exception is `sessions_grep`'s read-only SQLite connection (standard §4 rule 1).
 12. **One endpoint list**, in `src/provider/`: the Open-Meteo hosts in `provider/modules/weather/argv.ts` and the release
     URL in `provider/process/install.ts`.
-13. **Public OpenCode API only** (`@opencode/plugin` 2.5.1); the kit's forbidden list is final.
+13. **Public OpenCode API only** (`@opencode/plugin` 2.6.4); the kit's forbidden list is final.
 
 ## Adding a capability
 

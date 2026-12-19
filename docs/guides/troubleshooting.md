@@ -24,7 +24,7 @@ checks the same hashes and downloads nothing.
 
 ## `HOST_UNTESTED`
 
-OpenCode is outside `>=2.4.5 <2.6.0`. Use a tested release, or set `allowUntestedHost` if you accept an untested one.
+OpenCode is outside `>=2.5.1 <2.7.0`. Use a tested release, or set `allowUntestedHost` if you accept an untested one.
 That option covers the host version only: a program or a database that does not match is still refused.
 
 ## `WEATHER_KEY_REJECTED`

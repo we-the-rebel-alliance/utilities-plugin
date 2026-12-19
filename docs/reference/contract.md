@@ -49,8 +49,8 @@ release artefact.
 
 | What | Pin |
 |---|---|
-| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.6.0 | the tag `#v0.6.0` over `git+https` in `package.json`, and commit `b3af392c48abf670a85706b13230af0db119d63e` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
-| OpenCode's plugin API and SDK 2.5.1 | the exact version and `sha512` integrity in `package-lock.json`; the runtime host range is `>=2.4.5 <2.6.0`, tested on 2.5.1 |
+| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.9.0 | the tag `#v0.9.0` over `git+https` in `package.json`, and commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
+| OpenCode's plugin API and SDK 2.5.1 | the exact version and `sha512` integrity in `package-lock.json`; the runtime host range is `>=2.5.1 <2.7.0`, tested on 2.6.4 |
 | `time-keep` | the crate at `native/time-keep` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
 | `weather-signal` | the crate at `native/weather-signal` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
 | [aurum-core](https://github.com/joe-broadhead/aurum) | revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70` in `native/speech-bridge/Cargo.toml` and `Cargo.lock`; the released speech engine is pinned by SHA-256 in `manifest/speech-assets.json` |
@@ -67,7 +67,7 @@ because the host that wants it installs it, not a service deployment.
 
 ## The line in code
 
-Utilities imports the public `@opencode/plugin` 2.5.1 API and plugin-contract's `register`, `manifest`, `accounts` and
+Utilities imports the public `@opencode/plugin` 2.6.4 API and plugin-contract's `register`, `manifest`, `accounts` and
 `access` modules; esbuild bundles plugin-contract into `dist/index.js` and keeps the host API external, because OpenCode
 provides it. It runs `time-keep` and `weather-signal` as programs built from the crates in this repository, and builds the
 `utilities-speech` bridge in `native/speech-bridge` over `aurum-core`. It imports no host, app or other plugin's
