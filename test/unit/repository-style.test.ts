@@ -171,7 +171,7 @@ describe("the repository style", () => {
       readonly devDependencies?: Readonly<Record<string, string>>
       readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
     }
-    expect(pkg.version).toBe("0.0.11")
+    expect(pkg.version).toBe("0.0.12")
     expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
       "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0",
     )

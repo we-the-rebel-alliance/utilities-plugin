@@ -1,6 +1,6 @@
 # Changelog
 
-**Pending changes**
+## 0.0.12 (2026-12-20)
 
 - Pin `plugin-contract` `v0.10.0`, commit `2b82d278d07186852382fba26b51f974f3529466`.
 - Check the connection metadata and exported artwork in the packed plugin.
