@@ -57,8 +57,9 @@ describe("the tarball", () => {
     expect(files.filter(file => /\.(?:tsx|jsx|ts)$/.test(file))).toEqual([])
     // The programs and the speech files come from the release: none is packed.
     expect(files.filter(file => /^bin\//.test(file) || /(?:^|\/)(?:time-keep|weather-signal|utilities-speech-[a-z0-9-]+|ggml-[^/]+|kitten[^/]*)$/.test(file))).toEqual([])
+    expect(files).toContain("presentation.v1.json")
     expect(files).toEqual([...files].filter(file =>
-      file === "package.json" || file === "dist/index.js" || file === "README.md" || file === "LICENSE" || file === "NOTICE" || file === "CHANGELOG.md" ||
+      file === "package.json" || file === "presentation.v1.json" || file === "dist/index.js" || file === "README.md" || file === "LICENSE" || file === "NOTICE" || file === "CHANGELOG.md" ||
       file.startsWith("assets/") || file.startsWith("skills/") || file.startsWith("manifest/")))
     // Every skill the plugin ships is packed, with its SKILL.md.
     expect(files.filter(file => /^skills\/[^/]+\/SKILL\.md$/.test(file)).length).toBeGreaterThan(0)

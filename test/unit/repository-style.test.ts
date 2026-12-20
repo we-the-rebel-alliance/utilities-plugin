@@ -173,13 +173,13 @@ describe("the repository style", () => {
     }
     expect(pkg.version).toBe("0.0.11")
     expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.9.0",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0",
     )
     expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.6.4")
     expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.6.4")
     expect(pkg.capabilities.plugin.host).toEqual({ opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
     const lock = read("package-lock.json")
-    expect(lock).toContain("d4a0d0db5b48e06d883555ab9fb39ba94e6c692a")
+    expect(lock).toContain("2b82d278d07186852382fba26b51f974f3529466")
     expect(lock, "package-lock.json resolves the contract over a git+ssh URL").not.toContain("git+ssh:")
     expect(lock, "package-lock.json holds a stale contract commit").not.toContain("998140ecede77730e394dbde4dbdbc5fdb253557")
   })

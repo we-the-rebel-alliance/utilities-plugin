@@ -79,12 +79,19 @@ who wants those answers to be right without a web search or a second service.
   SHA-256; a tag whose commit has no successful native run is not released. The release owner's bot adds the `utilities-speech` engines
   and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
   `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.9.0`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
-  by commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`; OpenCode's plugin API and SDK 2.6.4, pinned by version and `sha512`
+- **Consumes:** plugin-contract at `v0.10.0`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
+  by commit `2b82d278d07186852382fba26b51f974f3529466`; OpenCode's plugin API and SDK 2.6.4, pinned by version and `sha512`
   integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and `native/weather-signal` in this
   repository by `scripts/native-build.sh` with `--locked`; the speech bridge's `aurum-core` at revision
   `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and the host a product builds; not `deploy`.
+
+### Connection display
+
+Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
+Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.10.0/docs/reference/presentation.md).
+This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
 
