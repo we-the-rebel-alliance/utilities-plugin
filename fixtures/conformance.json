@@ -7,7 +7,7 @@
     ],
     "status": {
       "name": "utilities",
-      "version": "0.0.11",
+      "version": "0.0.12",
       "host": {
         "version": "2.6.4",
         "range": ">=2.5.1 <2.7.0",
