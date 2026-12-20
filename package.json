@@ -20,12 +20,18 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./server": "./dist/index.js"
+    "./server": "./dist/index.js",
+    "./package.json": "./package.json",
+    "./presentation.v1.json": "./presentation.v1.json",
+    "./icon.svg": "./assets/icon.svg",
+    "./icon-128.png": "./assets/icon-128.png",
+    "./icon-256.png": "./assets/icon-256.png"
   },
   "files": [
     "dist",
     "skills",
     "assets",
+    "presentation.v1.json",
     "README.md",
     "LICENSE",
     "manifest",
@@ -916,7 +922,7 @@
   "scripts": {
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --maxWorkers=2",
+    "test": "node scripts/check-presentation.mjs && vitest run --maxWorkers=2",
     "bundle": "node scripts/build.mjs",
     "test:pack": "bun test test/pack",
     "native:build": "bash scripts/native-build.sh",
@@ -933,7 +939,7 @@
     "@opencode/plugin": "2.6.4",
     "@opencode/sdk": "2.6.4",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.9.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.0.5",
