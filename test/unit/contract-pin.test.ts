@@ -27,7 +27,7 @@ const BRANDS = [["jel", "ly"].join(""), ["to", "qan"].join(""), ["ru", "ne"].joi
 const BRAND = new RegExp(`(?:^|[^a-z0-9])(?:${BRANDS[0]}|${BRANDS[1]})`, "iu")
 const THIRD = new RegExp(`(?:^|[^a-z0-9])${BRANDS[2]}(?:s|[^a-z0-9]|$)`, "iu")
 const brandIn = (text: string) => BRAND.exec(text) ?? THIRD.exec(text)
-const PIN = /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v(\d+\.\d+\.\d+)$/u
+const PIN = /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u
 const RESOLVED = /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#([a-f0-9]{40})$/u
 
 interface Lockfile {

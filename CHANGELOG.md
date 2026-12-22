@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Move the `plugin-contract` pin from `v0.10.0` (commit `2b82d278d07186852382fba26b51f974f3529466`) to the pretag
+  `v0.0.0-beta` (commit `06404083bb6a9f201e05c95410afefcbee0ca570`), over `git+https` in `package.json` and
+  `package-lock.json`.
+- Widen the contract-pin checks and the repository style check so that a prerelease tag is accepted.
+- `NOTICE`, `README.md` and the contract and testing pages name the new version and commit.
+
 ## 0.0.12 (2026-12-20)
 
 - Pin `plugin-contract` `v0.10.0`, commit `2b82d278d07186852382fba26b51f974f3529466`.
