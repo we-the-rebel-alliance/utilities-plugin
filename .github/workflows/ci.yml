@@ -6,7 +6,7 @@ name: CI
 #
 # `plugin` is the canonical plugin gate: lint, typecheck, the committed `dist/` the sources produce, the tests,
 # `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint and the OpenCode
-# 2.5.1 install smoke test. A called workflow's checks report as `<caller> / <callee>`, so this job cannot be the
+# 2.6.6 install smoke test. A called workflow's checks report as `<caller> / <callee>`, so this job cannot be the
 # required check.
 #
 # `native` is this repository's own job: the strict native build, the real `time-keep` and `weather-signal` tests the
@@ -47,7 +47,7 @@ jobs:
     with:
       runner: boxd-public
       install: true
-      opencode-version: "2.6.4"
+      opencode-version: "2.6.7"
 
   brand:
     name: brand

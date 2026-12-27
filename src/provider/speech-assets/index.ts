@@ -44,7 +44,6 @@ export interface Entry { readonly role: SpeechAssetRole; readonly asset: SpeechA
 export class SpeechAssets {
   private manifest: Promise<SpeechAssetManifest> | undefined
   constructor(private readonly options: { packageRoot: string; cacheRoot: string; assetsDir?: string; target: string; glibc?: string | null }) {}
-  get cacheRoot() { return this.options.cacheRoot }
   get preseeded() { return this.options.assetsDir !== undefined }
   /**
    * The assets for this platform, by role. Fails with UNSUPPORTED_PLATFORM when no engine is built for it, or on a Linux

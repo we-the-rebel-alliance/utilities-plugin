@@ -1,13 +1,13 @@
 ---
 name: utilities-weather
-description: Current weather and forecasts from Open-Meteo, with the attribution it requires, and whether the free tier allows business use, instead of a web search.
+description: Current weather and forecasts from Open-Meteo, with attribution, instead of a web search. Not for charts (Charts) or cloud machines (Boxd).
 ---
 
 # Weather
 
-Weather comes from Open-Meteo over the network. By default the call runs. A user rule can still deny it.
+Weather comes from Open-Meteo over the network. A weather read runs by default; a user rule can still deny it. With a commercial API key connected in OpenCode, the call uses the `customer-` hosts; without one, it uses the public free tier.
 
-Call shapes (`?` is optional): `weather_geocode({query, country?, count?})`, `weather_current({location, country?})`, `weather_daily({location, country?, days?})`, `weather_hourly({location, country?, hours?})`, `weather_demand_signal({location, country?, days?})`, `weather_summary({location, country?, days?})`.
+Call shapes (`?` is optional): `utilities_weather_geocode({query, country?, count?})`, `utilities_weather_current({location, country?})`, `utilities_weather_daily({location, country?, days?})`, `utilities_weather_hourly({location, country?, hours?})`, `utilities_weather_demand_signal({location, country?, days?})`, `utilities_weather_summary({location, country?, days?})`.
 
 ## When the user declines
 
@@ -33,15 +33,15 @@ If the permission is declined, say that no weather was fetched, and stop. Do not
 - `null` means the reading is unavailable. Say so; do not treat it as zero.
 - Credit every answer that uses the data: "Weather data by Open-Meteo.com (CC BY 4.0)".
 
-## Free tier and business use
+## Free tier and commercial keys
 
-Without a key, Open-Meteo's free tier is for non-commercial use only and is rate-limited. Business use, such as a shop's staffing sheet, needs an Open-Meteo API key: the user runs `/connect` and chooses Open-Meteo. The key goes nowhere else: not in an environment variable, and not in the plugin options. `utilities_diagnose` shows the tier in use and whether the key works. Answer such questions from it, with no weather call.
+Without a key, Open-Meteo's public free tier is for non-commercial use only and is rate-limited. Business use, such as a shop's staffing sheet, needs a commercial API key. OpenCode holds the key in its `open-meteo` integration; the plugin reads it and passes it to the `weather-signal` child process in `OPEN_METEO_API_KEY`, never in argv, plugin options, answers or logs, and routes commercial calls to the `customer-` hosts. `utilities_diagnose` shows the tier and key state, with no weather call; answer such questions from it.
 
 ## Errors
 
 - `BACKEND_FAILED`, "found no place with that name": check the spelling, add `country`, use `utilities_weather_geocode`, or pass coordinates.
 - `BACKEND_FAILED`, "rate limit was reached": tell the user and wait. Do not loop.
-- `WEATHER_KEY_REJECTED`: the user runs `/connect` again with a valid key, or `opencode auth logout open-meteo` for the free tier.
+- `WEATHER_KEY_REJECTED`: Open-Meteo rejected the connected API key. Tell the user to run `/connect` and choose Open-Meteo to enter a valid key, or `opencode auth logout open-meteo` to use the free tier.
 
 An OpenCode automation can call the weather methods with no model: it runs as the agent of the session it names, under
 that session's rules, so a `deny` or an `ask` still applies and an ask is refused when no one is there to answer it.

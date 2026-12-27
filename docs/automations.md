@@ -21,16 +21,17 @@ Timers never alert by themselves.
 
 A write emits `rpc.utilities.changed` with `{ capability, account, reason }`:
 
-| Capability | Emitted after |
+| Change | Emitted after |
 |---|---|
-| `utilities.timers` | `timer_set`, `timer_delete` |
-| `utilities.speech` | `speech_synthesize`, `speech_install` |
-| `utilities.native` | `native_install` |
+| timer writes | `timer_set`, `timer_delete` |
+| speech writes and installs | `speech_synthesize`, `speech_install` |
+| native installs | `native_install` |
 
 The event is a nudge: an app re-reads `timer_list` or `diagnose` through RPC; it never treats the event as content.
 
 ## Weather
 
 Weather calls are reads with no cursor. An automation that wants a daily forecast calls
-`tools.utilities.weather_daily` itself, and the provider's own cache (30 minutes for forecasts, 30 days for places)
-keeps the calls cheap.
+`tools.utilities.weather_daily` itself on the public non-commercial free tier, and the provider's own cache (30 minutes
+for forecasts, 30 days for places) reduces repeated calls. With an Open-Meteo commercial key connected, the
+call uses that subscription instead.

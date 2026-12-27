@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url"
 import { Plugin } from "@opencode/plugin"
-import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
+import { assertHost, register as contractRegister, type HostRegistration } from "@we-the-rebel-alliance/plugin-contract/register"
 import { loadConfig } from "./domain/config.js"
 import { createHandlers } from "./handlers/index.js"
 import { manifest, version } from "./manifest.js"
@@ -12,11 +12,11 @@ const packageRoot = fileURLToPath(new URL("../", import.meta.url))
 
 /**
  * `assertHost`, the skills, one `register` call, and the host wiring the contract does not own: the provider's
- * integration and the package's skills, which OpenCode 2.6.4 loads only through `ctx.skill.transform`.
+ * integration and the package's skills, which OpenCode 2.6.7 loads only through `ctx.skill.transform`.
  */
 export default Plugin.define({
   id: manifest.plugin.name,
-  async setup(ctx) {
+  async setup(ctx, hostRegister?: HostRegistration["register"]) {
     assertHost(ctx, manifest)
     const config = loadConfig(ctx.options)
     // Check every skill before anything registers, so a malformed file fails setup with one clear error.
@@ -24,6 +24,8 @@ export default Plugin.define({
     const provider = await createProvider({ context: ctx, config, packageRoot })
     let dispose = async (): Promise<void> => {}
     try {
+      // No grant wiring is read from ctx or plugin input: the public 2.6.7 host context has no authority extension.
+      const register = hostRegister ?? contractRegister
       const registration = await register(ctx, manifest, createHandlers({
         provider,
         manifest,
@@ -32,7 +34,7 @@ export default Plugin.define({
         access: config.access,
       }), { telemetry: { version } })
       dispose = () => registration.dispose()
-      // A host surface, not a method: 2.5.1 does not scan a plugin package's skills/ folder for them.
+      // A host surface, not a method: 2.6.7 does not scan a plugin package's skills/ folder for them.
       const skillRegistration = await registerSkills(ctx, skills)
       return async () => {
         await skillRegistration.dispose()

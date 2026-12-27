@@ -1,4 +1,4 @@
-// One real embedded OpenCode 2.6.4 host in a fresh process, so no skill registered by another host can leak in, and the
+// One real embedded OpenCode 2.6.7 host in a fresh process, so no skill registered by another host can leak in, and the
 // event log this run appends is the only one read. The parent test sets an isolated HOME/XDG and passes the plugin entry
 // and the location directory.
 // Usage: node test/support/host-probe.mjs <entry> <directory>
@@ -14,9 +14,28 @@ if (!entry || !directory) throw new Error("usage: node test/support/host-probe.m
 const timer = `timer-${randomUUID()}`
 
 const { OpenCode } = await import("@opencode/sdk")
-const plugin = (await import(pathToFileURL(entry).href)).default
+const { createHostRegistration } = await import("@we-the-rebel-alliance/plugin-contract/register")
+const definition = (await import(pathToFileURL(entry).href)).default
+const hostRegistration = createHostRegistration({
+  authenticateInvocation(request) {
+    return { sessionID: request.claimedSessionID, agent: "build", consumer: "build", messageID: "msg_probe_rpc" }
+  },
+})
+const plugin = {
+  id: definition.id,
+  setup(context) {
+    const principal = { actor: { kind: "agent", id: "build" }, onBehalfOf: { kind: "person", id: "acct_utilities_probe" } }
+    const proxy = new Proxy(context, {
+      get(target, property) {
+        if (property === "principal") return principal
+        return Reflect.get(target, property)
+      },
+    })
+    return definition.setup(proxy, hostRegistration.register)
+  },
+}
 const host = await OpenCode.create({
-  app: { name: "opencode", version: "2.6.4" },
+  app: { name: "opencode", version: "2.6.7" },
   plugins: [plugin],
   database: { path: join(process.env.TMPDIR ?? tmpdir(), `opencode-probe-${randomUUID()}.db`) },
   models: { fetch: false },

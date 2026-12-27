@@ -7,14 +7,12 @@
     ],
     "status": {
       "name": "utilities",
-      "version": "0.0.12",
+      "version": "0.0.0-beta",
       "host": {
-        "version": "2.6.4",
-        "range": ">=2.5.1 <2.7.0",
-        "tested": [
-          "2.6.4",
-          "2.5.1"
-        ]
+        "version": "2.6.7",
+        "range": "2.6.7",
+        "tested": [],
+        "note": "OpenCode 2.6.7 is the supported target for utilities, and has not been recorded as tested yet."
       },
       "state": "ready",
       "accounts": [],
@@ -38,5 +36,5 @@
       "plan_speech_install": {}
     }
   },
-  "namespace": "Time, holidays, working days, timers, Open-Meteo weather, on-device speech, and read-only past-session status and exact-text search: stopgaps until OpenCode has them. Load the utilities-time, -weather, -speech or -sessions skill for call shapes. To find a session, use opencode.session.search."
+  "namespace": "Time, holidays, working days, timers, Open-Meteo weather (free tier or your commercial key), on-device WAV speech, read-only session status and search; stopgaps until OpenCode ships them. Load utilities-time, -weather, -speech or -sessions. Not for charts (Charts), Boxd or hosted Speech."
 }

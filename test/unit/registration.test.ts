@@ -7,7 +7,7 @@ import type { Provider } from "../../src/provider/index.js"
 
 /** A provider that is never called: this suite checks the table and its schemas. */
 const provider = new Proxy({} as Provider, { get: () => async () => { throw new Error("the table is not run here") } })
-const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.6.4", access: "all" })
+const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.6.7", access: "all" })
 
 describe("the manifest and the handler table", () => {
   test("declare the same methods, and nothing else", () => {
@@ -64,20 +64,27 @@ describe("the manifest and the handler table", () => {
 
 describe("the host gate", () => {
   const context = (host: string, options: Record<string, unknown> = {}) => ({ app: { version: host }, options })
-  test("a tested release starts", () => {
-    expect(() => assertHost(context("2.6.4"), manifest)).not.toThrow()
+  test("the one supported release starts", () => {
+    expect(manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
+    expect(() => assertHost(context("2.6.7"), manifest)).not.toThrow()
   })
-  test("the compatibility floor starts", () => {
-    expect(() => assertHost(context("2.5.1"), manifest)).not.toThrow()
+  test("an untested release starts and reports untested status, with no override", () => {
+    const supported = assertHost(context("2.6.7"), manifest)
+    expect(supported).toMatchObject({ version: "2.6.7", range: "2.6.7", testedOn: [], tested: false })
+    expect(supported.note).toContain("OpenCode 2.6.7 is the supported target for utilities")
+    for (const host of ["2.6.4", "2.5.1", "2.6.6", "2.7.0"]) {
+      const status = assertHost(context(host), manifest)
+      expect(status, host).toMatchObject({ version: host, range: "2.6.7", testedOn: [], tested: false })
+      expect(status.note, host).toContain(`OpenCode ${host} is untested with utilities`)
+      expect(assertHost(context(host, { allowUntestedHost: true }), manifest), host).toEqual(status)
+    }
   })
-  test("an untested release refuses with HOST_UNTESTED and a next step", () => {
-    let thrown: Error | undefined
-    try { assertHost(context("2.7.0"), manifest) } catch (error) { thrown = error as Error }
-    expect(thrown?.message).toMatch(/^HOST_UNTESTED: /)
-    expect(thrown?.message).toContain("Next step: ")
-    expect(thrown?.message).toContain("allowUntestedHost")
-  })
-  test("allowUntestedHost starts it anyway", () => {
-    expect(() => assertHost(context("2.7.0", { allowUntestedHost: true }), manifest)).not.toThrow()
+  test("a missing required API refuses, naming every missing API", () => {
+    const broken = { ...context("2.6.7"), agent: { list: async () => ({ data: [] }) } }
+    expect(() => assertHost(broken, manifest)).toThrow(/^UNAVAILABLE: /)
+    try { assertHost(broken, manifest) } catch (error) {
+      const message = (error as Error).message
+      for (const api of ["ctx.agent.transform", "ctx.agent.get", "ctx.tool.transform", "ctx.session.get", "ctx.permission.assert", "ctx.permission.hook", "ctx.rpc.register"]) expect(message).toContain(api)
+    }
   })
 })

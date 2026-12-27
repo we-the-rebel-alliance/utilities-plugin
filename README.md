@@ -38,8 +38,8 @@ plugin-contract · native speech · OpenMono docs
 Utilities gives an OpenCode agent the small, exact answers it otherwise guesses: the time in a named zone, a date's
 weekday and ISO week, holidays and working days, project timers, Open-Meteo weather, and on-device speech. Every answer
 runs on the machine that runs the agent, except a weather request, and every tool says what it does and what it refuses.
-It is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, for a person
-who wants those answers to be right without a web search or a second service.
+It is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.1 with
+manifest version 2, for a person who wants those answers to be right without a web search or a second service.
 
 ## What it does
 
@@ -52,14 +52,16 @@ who wants those answers to be right without a web search or a second service.
   `timer_get`, `timer_list`, `timer_check`, `plan_timer_delete` and `timer_delete` read and manage it. A timer never
   alerts on its own: an OpenCode automation checks it on a cadence.
 - **Answers weather questions.** `weather_current`, `weather_daily`, `weather_hourly`, `weather_summary` and
-  `weather_demand_signal` answer from Open-Meteo with the attribution its licence asks for, and `weather_geocode` settles
-  a place name before the forecast.
+  `weather_demand_signal` answer from Open-Meteo's public free tier with the attribution its licence asks for, and
+  `weather_geocode` settles a place name before the forecast. The free tier is for non-commercial use only and is
+  rate-limited. With an Open-Meteo commercial key connected in OpenCode, calls use the `customer-` hosts instead.
 - **Transcribes and speaks on this machine.** `speech_transcribe` turns a 16-bit PCM WAV into text with timed segments,
   `plan_speech_synthesize` previews the text to speak and `speech_synthesize` commits the spoken WAV, with a local engine
   and models and no service in the loop.
-- **Reads past sessions.** `sessions` reports a window's outcome, cost and tokens, and `sessions_grep` searches tool
-  calls, outputs and file touches for exact text, read-only. Both are stopgaps, and each names the OpenCode feature that
-  deletes it.
+- **Reads past sessions in this project.** `sessions` reports a window's outcome, cost and tokens, and `sessions_grep`
+  searches tool calls, outputs and file touches for exact text, read-only, confined to the host-verified project.
+  `sessions_grep` masks recognised credential patterns best-effort; other secrets can remain. Both are stopgaps, and each
+  names the OpenCode feature that deletes it.
 
 ## Contract
 
@@ -74,45 +76,54 @@ who wants those answers to be right without a web search or a second service.
   [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin)'s. `sessions` and `sessions_grep` are read-only
   stopgaps, and each names the OpenCode feature that deletes it.
 - **Publishes:** the tag `v<version>` on the 0.0.x line and its GitHub Release, carrying the packed npm tarball of
-  `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` on plugin-contract v0 and a `SHA256SUMS` that names every
-  asset by bare file name, plus `native.json` at schema 1 with the `time-keep` and `weather-signal` programs it pins by
-  SHA-256; a tag whose commit has no successful native run is not released. The release owner's bot adds the `utilities-speech` engines
-  and the four speech files, each pinned by SHA-256 in `manifest/speech-assets.json`. The tag installs the committed
-  `dist/index.js`, whose manifest is at `capabilities.version` 1 on plugin-contract v0; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.0.0-beta`, pinned in `package.json` by tag over `git+https` and in `package-lock.json`
-  by commit `06404083bb6a9f201e05c95410afefcbee0ca570`; OpenCode's plugin API and SDK 2.6.4, pinned by version and `sha512`
-  integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and `native/weather-signal` in this
-  repository by `scripts/native-build.sh` with `--locked`; the speech bridge's `aurum-core` at revision
-  `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 API, which carries no version pin.
+  `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` from plugin-kit on plugin-contract v0.0.0-beta.1 and a
+  `SHA256SUMS` that names every asset by bare file name, plus `native.json` at schema 1 with the `time-keep` and
+  `weather-signal` programs it pins by SHA-256; a tag whose commit has no successful native run is not released. The
+  release owner's bot adds the `utilities-speech` engines and the four speech files, each pinned by SHA-256 in
+  `manifest/speech-assets.json`. The tag installs the committed `dist/index.js`, whose manifest is at
+  `capabilities.version` 2 on plugin-contract v0.0.0-beta.1; nothing is published to npm.
+- **Consumes:** plugin-contract at `v0.0.0-beta.1`, pinned in `package.json` by tag over `git+https` and in
+  `package-lock.json` by commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`; OpenCode's plugin API and SDK
+  2.6.7, pinned by version and `sha512` integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and
+  `native/weather-signal` in this repository by `scripts/native-build.sh` with `--locked`; the speech bridge's
+  `aurum-core` at revision
+  `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70`; and Open-Meteo's v1 public free tier, which carries no version pin.
+  With a commercial key connected, calls go to Open-Meteo's `customer-` hosts.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and the host a product builds; not `deploy`.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
 This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
 
 - **Offline by default.** Time, dates, holidays, timers and speech run on this machine; only a weather call leaves it.
 - **No accounts.** There is nothing to sign in to. The one optional credential is an Open-Meteo commercial key, held by
-  OpenCode's `open-meteo` integration, and the free tier works without it for non-commercial use.
+  OpenCode's `open-meteo` integration. The plugin passes it to the `weather-signal` program in its environment, for
+  requests to Open-Meteo's `customer-` hosts. Without a key the public free tier works for non-commercial use.
 - **A read never downloads.** With the programs or speech files missing, a read refuses `NATIVE_FILES_MISSING` or
   `SPEECH_ASSETS_MISSING` and names the planning read and install commit. `native_install` and `speech_install` are the
-  only downloads, and every file is pinned by size and SHA-256.
-- **Three access levels.** `all`, `ask-changes` and `read-only` decide what a change may do, and a later rule or a `deny`
-  still wins.
+  only downloads, both admin actions that ask for confirmation even under `all`, and every file is pinned by size and
+  SHA-256. Speech assets are pinned independently in `manifest/speech-assets.json`.
+- **Access and consent.** `all`, `ask-changes` and `read-only` decide what a change may do, and a later rule or a `deny`
+  still wins. Delete, export and admin methods (`timer_delete`, `speech_synthesize`, `native_install`, `speech_install`)
+  ask for confirmation under every level, even `all`. On stock OpenCode, commits ask through `ctx.permission.assert`
+  and run through the plugin-local single-use journal; a host-supplied grant that fails verification still fails
+  closed.
 - **One manifest, three doors.** Every method is an agent tool, a Code Mode call and an RPC method, and five skills carry
   the call shapes instead of a pinned signature on every turn.
-- **A tested host range.** `>=2.5.1 <2.7.0`, checked before anything registers, with `HOST_UNTESTED` outside it.
+- **One supported beta host.** OpenCode `2.6.7` is the supported beta target with `tested` empty pending release
+  qualification; other versions start and report untested status, refusing only when a required API is missing.
 - **Generated tables.** The capability and error tables below come from `package.json` `capabilities`, so the docs cannot
   drift from the manifest.
 
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta
 opencode
 ```
 
@@ -161,12 +172,8 @@ guide.
 
 ## Release
 
-A release is the tag `v<version>` on a `master` commit whose CI passed. The version and the `CHANGELOG.md` section are
-prepared in a `chore(release): prepare vX.Y.Z` pull request. The owner then runs `npx plugin-kit release <version>` on
-that `master` commit, which checks the gate and cuts the tag locally, and pushes it; only the 0.0.x line releases. The
-release workflow checks the tag again, runs `plugin-kit check` against the committed `dist/`, packs the tarball with the
-conformance report and `SHA256SUMS`, and includes the native programs and `native.json` from the tagged commit's native
-run when that run exists, in the one `SHA256SUMS` it writes, so a host installs the Release. Nothing is published to npm
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`release.yml`; the version and the `CHANGELOG.md` section are prepared in one pull request. Nothing is published to npm
 and no published asset is ever replaced: a consumer pins the tag, and the committed `dist/index.js` is what the tag
 installs.
 
@@ -218,12 +225,12 @@ MIT. See [LICENSE](LICENSE).
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
 
 ### Actions
 
-| Action | Effect | Preview | Commit |
+| Action | Effects | Preview | Commit |
 |---|---|---|---|
 | `utilities.timer.set` | local | `plan_timer_set` | `timer_set` |
 | `utilities.timer.delete` | local | `plan_timer_delete` | `timer_delete` |

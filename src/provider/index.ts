@@ -53,8 +53,14 @@ export async function createProvider({ context, config, packageRoot }: ProviderI
     list: input => context.session.list(input),
     get: input => context.session.get(input),
     directory: context.location.directory,
+    projectDirectory: context.location.project.directory,
+    project: context.location.project.id,
   }
-  const database: GrepSource = { databasePath: config.sessionsDatabasePath }
+  const database: GrepSource = {
+    databasePath: config.sessionsDatabasePath,
+    directory: context.location.project.directory,
+    project: context.location.project.id,
+  }
   try {
     await registerWeatherIntegration(context.integration)
   } catch (error) {

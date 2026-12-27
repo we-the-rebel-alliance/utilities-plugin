@@ -1,7 +1,7 @@
 name: native
 
 # Builds the time-keep and weather-signal programs and the speech engine for each platform, then the release files and
-# the candidate manifest the release commit pins (NATIVE-DESIGN.md, section 4). Every job runs on our runners, except
+# the release manifest the release commit pins (NATIVE-DESIGN.md, section 4). Every job runs on our runners, except
 # the two macOS builds, which use GitHub's hosted images.
 # On Linux the programs build on Ubuntu 22.04, so they run on glibc 2.34 or later, and the speech engine on Ubuntu
 # 24.04, because the ONNX Runtime library it links needs glibc 2.38 and GCC 13's libstdc++ (GLIBC_FLOORS in
@@ -357,7 +357,7 @@ jobs:
           done
           find "$staged" -type f | sort
 
-      - name: Upload the candidate manifest
+      - name: Upload the native manifest
         if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

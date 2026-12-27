@@ -97,7 +97,6 @@ const FAILURES: Readonly<Record<NativeCode, FailureCode>> = {
   NATIVE_MANIFEST_MISSING: "NATIVE_FILES_MISSING",
   NATIVE_MANIFEST_INVALID: "CONTRACT_MISMATCH",
   NATIVE_UNSUPPORTED_PLATFORM: "UNSUPPORTED_PLATFORM",
-  NATIVE_NOT_INSTALLED: "NATIVE_FILES_MISSING",
   NATIVE_NETWORK: "DOWNLOAD_FAILED",
   NATIVE_NOT_FOUND: "DOWNLOAD_FAILED",
   NATIVE_HASH_MISMATCH: "INTEGRITY_MISMATCH",
@@ -142,7 +141,7 @@ export class NativeBinaries {
   }
 
   private optionsFor(release: NativeManifest, module: NativeBinary) {
-    return { manifest: release, module, key: this.options.target, cacheRoot: this.options.cacheRoot, installCommand: "/utilities-install" }
+    return { manifest: release, module, key: this.options.target, cacheRoot: this.options.cacheRoot }
   }
 
   /** Whether this platform has a build in the release. Fails with UNSUPPORTED_PLATFORM or NATIVE_FILES_MISSING. */

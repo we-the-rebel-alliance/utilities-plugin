@@ -8,7 +8,7 @@ import { dirname, join } from "node:path"
 import { createRuntime } from "../../src/provider/runtime.js"
 import { belowGlibcFloor, detectGlibc, olderGlibc } from "../../src/provider/backends.js"
 import { GLIBC_FLOORS } from "../../src/domain/contract.js"
-import { fixture, signal, VERSION } from "../fixtures.js"
+import { fixture, signal, NATIVE_TAG } from "../fixtures.js"
 
 const cleanups: Array<() => Promise<unknown>> = []
 afterEach(async () => { for (const close of cleanups.splice(0).reverse()) await close() })
@@ -21,7 +21,7 @@ async function linux(glibc: string | null) {
     await writeFile(path, (await readFile(path, "utf8")).replaceAll("darwin-arm64", "linux-x64-gnu"))
   }
   for (const module of ["time-keep", "weather-signal"] as const) {
-    const to = join(f.cache, "native", `v${VERSION}`, module, "linux-x64-gnu", module)
+    const to = join(f.cache, "native", NATIVE_TAG, module, "linux-x64-gnu", module)
     await mkdir(dirname(to), { recursive: true, mode: 0o700 }); await rename(f.binary(module), to)
   }
   // The engine's file name names its platform too, and the cache keeps a file under its name.

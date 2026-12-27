@@ -28,20 +28,20 @@ suite and the fence. [OpenCode](https://github.com/sst/opencode) hosts and loads
 
 ## Publishes
 
-Each release is a tag `v<version>` on the 0.0.x line, on a `master` commit whose `ci` check passed, and the GitHub Release
-that the tag creates. The Release carries:
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. `v0.0.0-beta` is a beta release for
+OpenCode 2.6.7. The Release carries:
 
 | File | What it is |
 |---|---|
 | the packed tarball of `@we-the-rebel-alliance/utilities-plugin` | the package at the tag's version, with its committed `dist/index.js`, skills, assets and manifest |
-| `conformance.json` | the plugin-kit conformance report, on plugin-contract v0 |
+| `conformance.json` | the plugin-kit conformance report, on plugin-contract v0.0.0-beta.1 |
 | `SHA256SUMS` | every asset's SHA-256 digest, by bare file name, except its own and its signature's; a file the release carries and the sums omits is a release a host refuses |
 | `native.json` and the programs it pins | the native manifest at schema 1, and `time-keep` and `weather-signal` for each platform, each pinned by SHA-256; present in every Release, because a tag whose commit has no successful native run is not released |
 | `utilities-speech-*` and the four speech files | the on-device speech engines and speech files, each pinned by SHA-256 in `manifest/speech-assets.json`; placed by the release owner's bot, not the release workflow |
 
-A consumer pins the tag, `github:we-the-rebel-alliance/utilities-plugin#v<version>`, and installs it with
-`opencode plugin add`. The tag runs with no build and no runtime dependency. Its manifest is at `capabilities.version` 1
-on plugin-contract v0, under the RPC id `utilities`, the tool namespace `utilities` and the bus event
+A consumer pins the tag, `github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta`, and installs it with
+`opencode plugin add`. The tag runs with no build and no runtime dependency. Its manifest is at `capabilities.version` 2
+on plugin-contract v0.0.0-beta.1, under the RPC id `utilities`, the tool namespace `utilities` and the bus event
 `rpc.utilities.changed`. Nothing is published to npm. The docs site is published to GitHub Pages from `master`, not as a
 release artefact.
 
@@ -49,12 +49,12 @@ release artefact.
 
 | What | Pin |
 |---|---|
-| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta | the tag `#v0.0.0-beta` over `git+https` in `package.json`, and commit `06404083bb6a9f201e05c95410afefcbee0ca570` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
-| OpenCode's plugin API and SDK 2.5.1 | the exact version and `sha512` integrity in `package-lock.json`; the runtime host range is `>=2.5.1 <2.7.0`, tested on 2.6.4 |
+| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.1 | the tag `#v0.0.0-beta.1` over `git+https` in `package.json`, and commit `db6f0b6c3d407022e0ec8527df9063589a33fc10` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
+| OpenCode's plugin API and SDK 2.6.7 | the exact version and `sha512` integrity in `package-lock.json`; the supported host is `2.6.7`, other versions start and are reported as untested, and `tested` is empty |
 | `time-keep` | the crate at `native/time-keep` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
 | `weather-signal` | the crate at `native/weather-signal` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
 | [aurum-core](https://github.com/joe-broadhead/aurum) | revision `8e3b70fbb0c76add3cbcf7291098e88f2c8bea70` in `native/speech-bridge/Cargo.toml` and `Cargo.lock`; the released speech engine is pinned by SHA-256 in `manifest/speech-assets.json` |
-| [Open-Meteo](https://open-meteo.com/) API v1 | the vendor's live API, on the free or customer hosts named in `src/provider/modules/weather/argv.ts`; it carries no version pin. The optional commercial key is an OpenCode integration |
+| [Open-Meteo](https://open-meteo.com/) API v1 | the vendor's live public free tier hosts named in `src/provider/modules/weather/argv.ts`; it carries no version pin. The optional commercial key is an OpenCode integration and selects the `customer-` hosts |
 
 The speech engine also builds ONNX Runtime 1.28.0 and fetches the four speech files; `native/onnx-provenance.json` pins
 the runtime and its distributions by SHA-256, and `manifest/speech-assets.json` pins each speech file by URL commit and
@@ -67,12 +67,22 @@ because the host that wants it installs it, not a service deployment.
 
 ## The line in code
 
-Utilities imports the public `@opencode/plugin` 2.6.4 API and plugin-contract's `register`, `manifest`, `accounts` and
+Utilities imports the public `@opencode/plugin` 2.6.7 API and plugin-contract's `register`, `manifest`, `accounts` and
 `access` modules; esbuild bundles plugin-contract into `dist/index.js` and keeps the host API external, because OpenCode
 provides it. It runs `time-keep` and `weather-signal` as programs built from the crates in this repository, and builds the
 `utilities-speech` bridge in `native/speech-bridge` over `aurum-core`. It imports no host, app or other plugin's
 internals.
 
-Its one read of the host's disk is `sessions_grep`'s read-only SQLite connection, the standard's documented exception.
-The only vendor API it reaches is Open-Meteo, through `weather-signal`; `native_install` and `speech_install` fetch the
-pinned release files from this repository's GitHub Release.
+Its one read of the host's disk is `sessions_grep`'s read-only SQLite connection, the standard's documented exception;
+both session stopgaps are confined to the host-verified project directory and project id, include nested session paths
+without sibling leaks, allow `..foo` as a directory name, and refuse another directory, project or missing authority with
+`PERMISSION_DENIED` without echoing the refused path or project id. Their pattern masking is best-effort rather than a
+secret guarantee. The plugin declares no sources, so no app can grant or broker content reads from it. Time, timers,
+speech and the read-only session stopgaps stay on this machine; only a weather call sends a
+place name or coordinates to Open-Meteo through `weather-signal`: to the public free tier, or with a connected commercial
+key, passed in the program's environment, to the `customer-` hosts. The subscription is not modelled as metered USD spend. `native_install` and `speech_install` fetch pinned release files from this
+repository's GitHub Release. Speech assets carry their own pinned `v0.0.0` URLs and SHA-256 hashes in `manifest/speech-assets.json`; native program
+manifests and release URLs use `v<version>`. Every action is local, has a title, description, `reversible: false` and `effects: ["local"]`, and no
+account sign-in is presented. Delete, export and admin methods declare `effect: "ask"`, so they ask for confirmation
+even under `all`, and production passes no grant wiring: the plugin trusts no `ctx.authority`, so grant-bearing calls
+fail closed until the real shared join exists.

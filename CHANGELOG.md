@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.0.0-beta (2026-12-27)
 
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.1, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`.
+- The beta host baseline moves from exact OpenCode `2.6.6` to exact OpenCode `2.6.7`, with all `@opencode/*`
+  development pins at `2.6.7` and `tested` left empty.
+- Tool descriptions are one line of at most 300 characters, the namespace summary meets the contract's 300 character
+  limit, and the five skills name exact tool spellings and routing boundaries. Unused query helpers, the unused speech
+  cache accessor, the unreachable installer command and a synthetic-key fixture branch are removed, and the six weather
+  handlers share one wrapper.
 - Move the `plugin-contract` pin from `v0.10.0` (commit `2b82d278d07186852382fba26b51f974f3529466`) to the pretag
-  `v0.0.0-beta` (commit `06404083bb6a9f201e05c95410afefcbee0ca570`), over `git+https` in `package.json` and
+  `v0.0.0-beta` (commit `78e3b630da527a181959529001963477ddd046ba`), over `git+https` in `package.json` and
   `package-lock.json`.
 - Widen the contract-pin checks and the repository style check so that a prerelease tag is accepted.
 - `NOTICE`, `README.md` and the contract and testing pages name the new version and commit.

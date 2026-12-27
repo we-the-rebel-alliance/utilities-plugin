@@ -14,7 +14,6 @@ export type NativeCode =
   | "NATIVE_MANIFEST_MISSING"
   | "NATIVE_MANIFEST_INVALID"
   | "NATIVE_UNSUPPORTED_PLATFORM"
-  | "NATIVE_NOT_INSTALLED"
   | "NATIVE_NETWORK"
   | "NATIVE_NOT_FOUND"
   | "NATIVE_HASH_MISMATCH"
@@ -23,10 +22,10 @@ export type NativeCode =
   | "NATIVE_CANCELLED"
   | "NATIVE_WRITE_FAILED"
 
-/** A refusal with a code, what happened, and the next step. The plugin wraps it in its own error shape. */
 /** The fetch seam: the global fetch, or a test double that answers one request. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
+/** A refusal with a code, what happened, and the next step. The plugin wraps it in its own error shape. */
 export class NativeError extends Error {
   readonly code: NativeCode
   readonly next: string
@@ -69,8 +68,6 @@ interface NativeOptions {
   readonly key: string
   /** The plugin's cache folder. The executable goes in `<cacheRoot>/native/<tag>/<module>/<key>/`. */
   readonly cacheRoot: string
-  /** The command a person runs to download it, named in the next step, for example `/gws-install`. */
-  readonly installCommand: string
   readonly signal?: AbortSignal
   /** The network seam. Tests pass a fake; the default is the global fetch. */
   readonly fetchImpl?: FetchLike
@@ -82,13 +79,15 @@ interface NativeOptions {
 const HEX64 = /^[a-f0-9]{64}$/
 const HEX40 = /^[a-f0-9]{40}$/
 const DEFAULT_STALL_MS = 120_000
-/** The release the programs and their manifest come from. The one place these URLs are written. */
+/** The release the native programs and their native.json manifest come from. The one place these URLs are written. */
 const RELEASE_REPOSITORY = "we-the-rebel-alliance/utilities-plugin"
 const RELEASE_BASE = `https://github.com/${RELEASE_REPOSITORY}/releases/download`
 /** A fetched manifest is small; anything larger is not one. */
 const MANIFEST_LIMIT = 1_000_000
 const MANIFEST_TIMEOUT_MS = 30_000
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+/** The native release tag for a version: `v<version>` for every version, including prereleases such as `0.0.0-beta` and `0.0.0-beta.1`. */
+const releaseTag = (version: string): string => `v${version}`
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -229,8 +228,9 @@ async function cacheManifest(path: string, manifest: NativeManifest): Promise<vo
 
 /**
  * The release manifest: the package's `manifest/native.json` when it has one, otherwise the `native.json` asset of
- * this version's release, validated and cached under the plugin cache keyed by the tag. A missing release manifest is a
- * NATIVE_MANIFEST_MISSING refusal with the install next step, never a crash.
+ * this version's release (`v<version>`), validated and cached under the plugin cache keyed by the release tag.
+ * Speech assets are pinned separately by URL and SHA-256 in `manifest/speech-assets.json`. A missing release manifest
+ * is a NATIVE_MANIFEST_MISSING refusal with the install next step, never a crash.
  */
 export async function readNativeManifest(packageRoot: string, options: { readonly cacheRoot?: string; readonly fetchImpl?: FetchLike } = {}): Promise<NativeManifest | undefined> {
   let text: string
@@ -238,7 +238,7 @@ export async function readNativeManifest(packageRoot: string, options: { readonl
     text = await readFile(join(packageRoot, "manifest", "native.json"), "utf8")
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
-    const tag = `v${await packageVersion(packageRoot)}`
+    const tag = releaseTag(await packageVersion(packageRoot))
     const cached = options.cacheRoot === undefined ? undefined : manifestCachePath(options.cacheRoot, tag)
     if (cached !== undefined) {
       // An unreadable cache is not a failed install: the release is fetched and replaces it.
@@ -306,12 +306,11 @@ async function verifiedFile(path: string, expected: { bytes: number; sha256: str
 
 const nameOf = (options: NativeOptions) => entryFor(options).name
 
-function fail(code: NativeCode, what: string, options: NativeOptions): never {
+function fail(code: NativeCode, what: string): never {
   const next: Record<NativeCode, string> = {
     NATIVE_MANIFEST_MISSING: "Set the plugin's binary path option to an executable of the pinned version, or install a release of the plugin.",
     NATIVE_MANIFEST_INVALID: "Reinstall the plugin from a release whose manifest is valid.",
     NATIVE_UNSUPPORTED_PLATFORM: "Set the plugin's binary path option to an executable of the pinned version, or use a supported platform.",
-    NATIVE_NOT_INSTALLED: `Run ${options.installCommand}, which downloads and verifies it.`,
     NATIVE_NETWORK: "Check the network or proxy, then call the tool again.",
     NATIVE_NOT_FOUND: "The release is missing this file. Report it; do not retry.",
     NATIVE_HASH_MISMATCH: "The download was discarded. Call the tool again; if it persists, report that the release does not match its manifest.",
@@ -333,12 +332,12 @@ export async function installNative(options: NativeOptions): Promise<{ path: str
   const target = cachePath(options)
   if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false }
 
-  if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options)
+  if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`)
   const dir = dirname(target)
   try {
     await mkdir(dir, { recursive: true, mode: 0o700 })
   } catch {
-    fail("NATIVE_WRITE_FAILED", `the cache folder ${dir} cannot be created`, options)
+    fail("NATIVE_WRITE_FAILED", `the cache folder ${dir} cannot be created`)
   }
   const id = randomUUID()
   const asset = `${target}.${id}.gz`
@@ -367,27 +366,27 @@ async function download(options: NativeOptions, entry: NativeAsset, path: string
   }
   const failure = (error: unknown): never => {
     if (error instanceof NativeError) throw error
-    if (stall.signal.aborted) fail("NATIVE_STALLED", `the download of ${entry.name} stopped for ${Math.round(limit / 1000)} seconds`, options)
-    if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled`, options)
-    fail("NATIVE_NETWORK", `the download of ${entry.name} failed (${(error as Error).message})`, options)
+    if (stall.signal.aborted) fail("NATIVE_STALLED", `the download of ${entry.name} stopped for ${Math.round(limit / 1000)} seconds`)
+    if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled`)
+    fail("NATIVE_NETWORK", `the download of ${entry.name} failed (${(error as Error).message})`)
   }
   let handle: Awaited<ReturnType<typeof open>> | undefined
   try {
     const response = await (options.fetchImpl ?? fetch)(entry.url, { signal: request, redirect: "follow" }).catch(failure)
-    if (response.status === 404) fail("NATIVE_NOT_FOUND", `${entry.name} is not in the release`, options)
-    if (!response.ok || response.body === null) fail("NATIVE_NETWORK", `the download of ${entry.name} returned HTTP ${response.status}`, options)
+    if (response.status === 404) fail("NATIVE_NOT_FOUND", `${entry.name} is not in the release`)
+    if (!response.ok || response.body === null) fail("NATIVE_NETWORK", `the download of ${entry.name} returned HTTP ${response.status}`)
     handle = await open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)
     const hash = createHash("sha256")
     let received = 0
     for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
       reset()
       received += chunk.byteLength
-      if (received > entry.bytes) fail("NATIVE_SIZE_MISMATCH", `${entry.name} is larger than its pinned ${entry.bytes} bytes`, options)
+      if (received > entry.bytes) fail("NATIVE_SIZE_MISMATCH", `${entry.name} is larger than its pinned ${entry.bytes} bytes`)
       hash.update(chunk)
       await handle.write(chunk)
     }
-    if (received !== entry.bytes) fail("NATIVE_SIZE_MISMATCH", `${entry.name} is ${received} bytes, not the pinned ${entry.bytes}`, options)
-    if (hash.digest("hex") !== entry.sha256) fail("NATIVE_HASH_MISMATCH", `${entry.name} does not match its pinned sha256, so it was discarded`, options)
+    if (received !== entry.bytes) fail("NATIVE_SIZE_MISMATCH", `${entry.name} is ${received} bytes, not the pinned ${entry.bytes}`)
+    if (hash.digest("hex") !== entry.sha256) fail("NATIVE_HASH_MISMATCH", `${entry.name} does not match its pinned sha256, so it was discarded`)
     await handle.sync()
   } catch (error) {
     failure(error)
@@ -407,22 +406,22 @@ async function decompress(options: NativeOptions, entry: NativeAsset, source: st
   try {
     for await (const chunk of createReadStream(source).pipe(gunzip)) {
       bytes += (chunk as Buffer).byteLength
-      if (bytes > entry.executable.bytes) fail("NATIVE_HASH_MISMATCH", `the decompressed ${entry.executable.name} is larger than its pinned size`, options)
+      if (bytes > entry.executable.bytes) fail("NATIVE_HASH_MISMATCH", `the decompressed ${entry.executable.name} is larger than its pinned size`)
       hash.update(chunk as Buffer)
       if (!write.write(chunk)) await new Promise<void>((resolve) => write.once("drain", () => resolve()))
     }
   } catch (error) {
     if (error instanceof NativeError) throw error
-    fail("NATIVE_HASH_MISMATCH", `${nameOf(options)} does not decompress, so it was discarded`, options)
+    fail("NATIVE_HASH_MISMATCH", `${nameOf(options)} does not decompress, so it was discarded`)
   } finally {
     await new Promise<void>((resolve, reject) => {
       write.once("error", reject)
       write.end(() => {
         resolve()
       })
-    }).catch(() => fail("NATIVE_WRITE_FAILED", `the cache folder ${dirname(target)} cannot be written`, options))
+    }).catch(() => fail("NATIVE_WRITE_FAILED", `the cache folder ${dirname(target)} cannot be written`))
   }
   if (bytes !== entry.executable.bytes || hash.digest("hex") !== entry.executable.sha256) {
-    fail("NATIVE_HASH_MISMATCH", `${entry.executable.name} does not match its pinned sha256, so it was discarded`, options)
+    fail("NATIVE_HASH_MISMATCH", `${entry.executable.name} does not match its pinned sha256, so it was discarded`)
   }
 }

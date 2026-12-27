@@ -10,9 +10,11 @@ The one optional credential is an **OpenCode integration**, not an account:
 |---|---|---|
 | `open-meteo` | an Open-Meteo commercial API key | `/connect`, or `opencode auth login open-meteo` |
 
-OpenCode keeps the key; the plugin resolves it at call time and passes it to `weather-signal` in the environment. A key
-Open-Meteo rejects is reported by `diagnose` (`weather.key: "rejected"`) and cleared on the next successful call.
-Without a key the free tier is used, which is for non-commercial use.
+OpenCode keeps the key. When one is connected, the plugin passes it to the `weather-signal` program in
+`OPEN_METEO_API_KEY` and calls Open-Meteo's `customer-` hosts. Without a key the public free tier is used, which is for
+non-commercial use only and is rate-limited. When Open-Meteo rejects the key, the call refuses with
+`WEATHER_KEY_REJECTED` and `diagnose` reports `weather.key: "rejected"`. To return to the free tier, remove the key with
+`opencode auth logout open-meteo`.
 
 ## Picking an account in a call
 

@@ -28,7 +28,7 @@ function provider(overrides: Partial<Provider> = {}): Provider {
     ...overrides,
   }
 }
-const handlers = (overrides: Partial<Provider> = {}) => createHandlers({ provider: provider(overrides), manifest, version, hostVersion: "2.6.4", access: "all" })
+const handlers = (overrides: Partial<Provider> = {}) => createHandlers({ provider: provider(overrides), manifest, version, hostVersion: "2.6.7", access: "all" })
 type Unguarded = { readonly ok: true; readonly agents: readonly string[] } | { readonly ok: false; readonly error: string }
 function call(emitted: { event: string; data: unknown }[] = [], agents: () => Promise<Unguarded> = async () => ({ ok: true, agents: [] })): MethodCall {
   return {
@@ -51,7 +51,7 @@ describe("status", () => {
     expect(answer).toEqual({
       name: "utilities",
       version,
-      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
+      host: { version: "2.6.7", range: "2.6.7", tested: [], note: "OpenCode 2.6.7 is the supported target for utilities, and has not been recorded as tested yet." },
       state: "ready",
       accounts: [],
       unguardedAgents: ["locked"],
@@ -72,7 +72,7 @@ describe("diagnose", () => {
     const answer = await handlers()["diagnose"]!.run({}, call()) as Record<string, unknown>
     expect(answer).toMatchObject({
       version,
-      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: true },
+      host: { version: "2.6.7", range: "2.6.7", tested: false },
       state: "ready",
       access: "all",
       platform: { target: "linux-x64-gnu", availability: "AVAILABLE" },
@@ -92,6 +92,19 @@ describe("diagnose", () => {
     })["diagnose"]!.run({}, call()) as Record<string, unknown>
     expect(failed["state"]).toBe("failed")
     expect(failed["nextStep"]).toBe("No build.")
+  })
+  test("a rejected commercial weather key drives the next step", async () => {
+    const rejected = "Open-Meteo rejected the API key. Run /connect and choose Open-Meteo, then enter a valid key, or run opencode auth logout open-meteo to use the free tier."
+    const answer = await handlers({
+      weatherStatus: async () => ({
+        tier: "commercial",
+        key: "rejected",
+        attribution: "Weather data by Open-Meteo.com (CC BY 4.0)",
+        next: rejected,
+      }),
+    })["diagnose"]!.run({}, call()) as Record<string, unknown>
+    expect(answer["state"]).toBe("ready")
+    expect(answer["nextStep"]).toBe(rejected)
   })
 })
 

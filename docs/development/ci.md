@@ -12,7 +12,7 @@ on GitHub's hosted runners, in jobs of their own, because the org's fleet has no
 
 | Job | Does |
 |---|---|
-| `plugin` | Calls `reusable-plugin-ci.yml` at `master` with `opencode-version: "2.6.4"`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.6.4 install smoke test. |
+| `plugin` | Calls `reusable-plugin-ci.yml` at `master` with `opencode-version: "2.6.7"`: lint, typecheck, the committed `dist/` the sources produce, the tests, `plugin-kit check`, the generated docs check, the docs site with `mkdocs build --strict`, actionlint, and the OpenCode 2.6.7 install smoke test. |
 | `brand` | Runs `scripts/brand-guard.mjs --self-test`, then `scripts/brand-guard.mjs`: no product brand in the runtime code, and no allowlist entry the tree no longer writes. |
 | `native` | This repository's own job: the strict native build, then `npm run check` with the real `time-keep` and `weather-signal` programs, the pack test and the recorded conformance fixture. |
 | `repo-check` | Calls `reusable-repository-check.yml` at `master` with `kind: plugin`: the README's sections and managed header, the `AGENTS.md` baseline and its budget, CODEOWNERS, the docs' OpenMono pins, the workflow pins and runner labels, and the house style. |
@@ -49,7 +49,8 @@ uploads them. It publishes nothing: the release job reads this run's artifacts.
 
 ## `release.yml`
 
-Runs on a `v*` tag. `release` calls `reusable-plugin-release.yml` at
+Runs on a `v*` tag. `manifest/speech-assets.json` keeps its own `v0.0.0` pins. `release` calls
+`reusable-plugin-release.yml` at
 `df619fa03ec7fcd69cf0c415170edc204c6418b9`, the commit this repository reviewed, which checks that the tag is on `master` and names
 `package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, copies in the files of
 the `extra-artifact` the caller names, writes bare-name `SHA256SUMS` once over every file in `release/`, checks them

@@ -1,13 +1,14 @@
 # Configuration
 
 Utilities' options live in the plugin's entry in the `plugins` list of `opencode.json` (or `opencode.jsonc`). Every
-option is optional, and the defaults are the narrowest that work for a fresh install.
+option is optional, and the defaults are the narrowest that work for a fresh install. Installation needs no account and
+presents no provider sign-in; the OpenCode `open-meteo` integration is optional and holds a commercial
+weather key; without one, weather uses the public free tier.
 
 <!-- generated:configuration -->
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: reads always run; a change runs under all, asks under ask-changes, and is off under read-only. |
-| `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the tested range, instead of refusing with HOST_UNTESTED. |
+| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: reads always run; timer_set runs under all, asks under ask-changes, and is off under read-only. Delete, export and admin methods always ask, even under all, and are off under read-only. |
 | `modules` | object | `{"time":true,"weather":true,"speech":true}` | Turn a module off; its methods refuse with DISABLED and its programs are never inspected. |
 | `stateRoot` | string | none | Where timers and default speech files are kept. Default: $XDG_DATA_HOME/utilities. |
 | `speech` | object | none | Speech file options. |
@@ -21,7 +22,7 @@ Every module on, changes asked for:
 ```json
 {
   "plugins": [
-    { "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.12", "options": { "access": "ask-changes" } }
+    { "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta", "options": { "access": "ask-changes" } }
   ]
 }
 ```
@@ -32,7 +33,7 @@ Reads only, with time and weather on and speech off, and timers under a chosen f
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.12",
+      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta",
       "options": {
         "access": "read-only",
         "modules": { "speech": false },
@@ -49,7 +50,7 @@ A folder of pre-seeded speech files, so nothing is ever downloaded:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.12",
+      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta",
       "options": { "speech": { "assetsDir": "/srv/utilities-speech" } }
     }
   ]
@@ -68,5 +69,3 @@ With `speech.assetsDir` set, `speech_install` refuses rather than downloading, a
   response cache. It is not an option.
 - `sessionsDatabasePath` is OpenCode's own database, opened read-only by `sessions_grep`. An unknown schema is refused
   cleanly; the plugin never writes it.
-- `allowUntestedHost` exists for a release OpenCode has not tested. It covers the host version only: a database or a
-  program that does not match is still refused.

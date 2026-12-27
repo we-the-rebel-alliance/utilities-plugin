@@ -1,3 +1,4 @@
+import { isAbsolute, relative, resolve, sep } from "node:path"
 import { bounded, fail, parse, LIMITS } from "../../../domain/common.js"
 import { cutBytes, byteLength } from "./bytes.js"
 import { grepInput, sessionsInput, type GrepInput, type GrepOutput, type GrepRow, type SessionRow, type SessionsInput, type SessionsOutput, type SessionTokens } from "./contracts.js"
@@ -9,10 +10,10 @@ import { checkSchema, openDatabase, type OpenDatabase, type SqlValue, type Sqlit
 // feature named in the tool's description and in status ships; neither writes anything.
 
 /**
- * The part of a session the stopgap reads, from `@opencode/plugin` 2.6.4 `dist/promise/session.d.ts` (`SessionDomain`
- * picks `list` and `get`) and `@opencode/client` 2.5.1 `dist/promise/generated/types.d.ts` (`SessionInfo`). Only these
+ * The part of a session the stopgap reads, from `@opencode/plugin` 2.6.7 `dist/promise/session.d.ts` (`SessionDomain`
+ * picks `list` and `get`) and `@opencode/client` 2.6.7 `dist/promise/generated/types.d.ts` (`SessionInfo`). Only these
  * fields are used; a host that adds fields changes nothing here. `cost` and `tokens` may be absent at run time, which is
- * reported as unknown and never as 0.
+ * reported as unknown and never as 0. Reads are confined to the host-verified project directory and project id.
  */
 export interface SessionInfo {
   readonly id: string
@@ -47,19 +48,73 @@ interface SessionListPage {
   readonly cursor: { readonly next?: string | null }
 }
 
-/** The public `ctx.session` calls, bound to the plugin's location. */
+/** The public `ctx.session` calls, bound to the plugin's host-verified location. */
 export interface SessionSource {
   readonly list: (input?: SessionListInput) => Promise<SessionListPage>
   readonly get: (input: { readonly sessionID: string }) => Promise<SessionInfo>
-  /** The location's directory: the default filter, so a list means this project's sessions. */
+  /** The host-verified location's directory: the default filter, so a list means this location's sessions. */
   readonly directory: string
+  /** The host-verified project root: authority for explicit directories and for returned sessions. */
+  readonly projectDirectory?: string
+  /** The host-verified project id: sessions from another project are refused. */
+  readonly project?: string
   readonly now?: () => number
 }
 
 /** OpenCode's database, opened read-only. `open` is injected by tests; the default is `bun:sqlite`. */
 export interface GrepSource {
   readonly databasePath: string
+  /** The host-verified project directory: every search is confined to it and its nested paths. */
+  readonly directory: string
+  /** The host-verified project id, when the host supplies one. */
+  readonly project?: string
   readonly open?: OpenDatabase
+}
+
+const AUTHORITY_NEXT = "Run the call in a session for the current project, or use opencode.session.search to find another session."
+
+/** The host-verified project root; absent or relative authority refuses rather than searching every project. */
+function authorityRoot(directory: string | undefined): string {
+  if (typeof directory !== "string" || directory.trim() === "" || !isAbsolute(directory)) {
+    fail("PERMISSION_DENIED", { message: "This call has no verified project directory authority.", hint: AUTHORITY_NEXT })
+  }
+  return resolve(directory)
+}
+
+/** Whether `candidate` is the root or inside it. Paths are resolved once so `..` cannot escape, while `..foo` is a name. */
+function inside(root: string, candidate: string): boolean {
+  const child = resolve(root, candidate), rel = relative(root, child)
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+/** The effective directory for a filtered read: the default stays inside the verified project, and an explicit one must too. */
+function authorizedDirectory(source: { readonly directory: string; readonly projectDirectory?: string }, requested: string | undefined): string {
+  const root = authorityRoot(source.projectDirectory ?? source.directory)
+  const wanted = requested ?? source.directory
+  if (typeof wanted !== "string" || wanted.trim() === "" || !inside(root, wanted)) {
+    fail("PERMISSION_DENIED", {
+      message: requested === undefined ? "The session location is outside the verified project." : "The requested directory is outside the verified project.",
+      hint: AUTHORITY_NEXT,
+    })
+  }
+  return resolve(root, wanted)
+}
+
+function authorizedProject(source: { readonly project?: string }, requested: string | undefined): string | undefined {
+  if (requested !== undefined && source.project !== undefined && requested !== source.project) {
+    fail("PERMISSION_DENIED", { message: "The requested project is not the verified project.", hint: AUTHORITY_NEXT })
+  }
+  return source.project ?? requested
+}
+
+function authorizeSession(session: SessionInfo, source: SessionSource): void {
+  const root = authorityRoot(source.projectDirectory ?? source.directory)
+  if (typeof session.location?.directory !== "string" || !inside(root, session.location.directory)) {
+    fail("PERMISSION_DENIED", { message: "The session belongs to a directory outside the verified project.", hint: AUTHORITY_NEXT })
+  }
+  if (source.project !== undefined && session.projectID !== source.project) {
+    fail("PERMISSION_DENIED", { message: "The session belongs to another project than the verified project.", hint: AUTHORITY_NEXT })
+  }
 }
 
 const PAGE = 100
@@ -125,19 +180,25 @@ export async function sessions(raw: unknown, source: SessionSource): Promise<Ses
   try {
     const matched: SessionInfo[] = []
     let more = false
+    const directory = authorizedDirectory(source, input.directory)
+    const project = authorizedProject(source, input.project)
     if (input.session !== undefined) {
-      matched.push(await readOne(input.session, source))
+      const one = await readOne(input.session, source)
+      authorizeSession(one, source)
+      matched.push(one)
     } else {
-      const directory = input.directory ?? source.directory
       let cursor: string | undefined, pages = 0
       do {
         const page = await source.list({
           limit: PAGE, order: "desc", directory,
-          ...(input.project === undefined ? {} : { project: input.project }),
+          ...(project === undefined ? {} : { project }),
           ...(input.archived === undefined ? {} : { archived: input.archived }),
           ...(cursor === undefined ? {} : { cursor }),
         })
-        for (const session of page.data) if (keep(session, input, window)) matched.push(session)
+        for (const session of page.data) {
+          authorizeSession(session, source)
+          if (keep(session, input, window)) matched.push(session)
+        }
         cursor = page.cursor.next ?? undefined
         pages++
       } while (cursor !== undefined && pages < PAGES)
@@ -204,12 +265,15 @@ function capRows(rows: readonly SessionRow[], skeleton: Pick<SessionsOutput, "wi
 
 /**
  * Exact text in past sessions' tool calls, their outputs and file touches, read-only over OpenCode's SQLite database.
- * Matching is `String.includes`, never a regular expression, so `(a+)+$` is literal text. Every result is masked in
- * bytes first, so a credential in the text is never echoed. Deleted when OpenCode ships exact-text search.
+ * Matching is `String.includes`, never a regular expression, so `(a+)+$` is literal text. Recognized credential patterns
+ * are masked in bytes first; masking is best effort and every result stays untrusted. Deleted when OpenCode ships
+ * exact-text search.
  */
 export async function grep(raw: unknown, source: GrepSource): Promise<GrepOutput> {
   bounded(raw, LIMITS.input, "INPUT_LIMIT")
   const input: GrepInput = parse(grepInput, raw, "INPUT_INVALID")
+  const directory = authorizedDirectory(source, input.directory)
+  const project = source.project
   const from = input.from === undefined ? null : epoch(input.from)
   const to = input.to === undefined ? null : epoch(input.to)
   if (from !== null && to !== null && from > to) fail("INPUT_INVALID", { message: "The tool input is invalid. from is after to." })
@@ -218,7 +282,7 @@ export async function grep(raw: unknown, source: GrepSource): Promise<GrepOutput
   try {
     database = await (source.open ?? openDatabase)(source.databasePath)
     checkSchema(database)
-    const found = search(database, input, { from, to }, limit)
+    const found = search(database, input, { from, to }, limit, directory, project)
     const rows = found.rows.slice(0, limit)
     const output: GrepOutput = {
       query: mask(input.text), window: { from, to }, scanned: found.scanned,
@@ -248,20 +312,23 @@ interface Found {
 }
 
 /** Newest first, in bounded pages. A part or message matches once, at the first field that contains the text. */
-function search(database: SqliteDatabase, input: GrepInput, window: Window, limit: number): Found {
+function search(database: SqliteDatabase, input: GrepInput, window: Window, limit: number, directory: string, project: string | undefined): Found {
   const rows: GrepRow[] = []
   let scanned = 0, more = false, truncated = false
   for (const source of ["part", "message"] as const) {
     const where = source === "part" ? "p.time_created" : "m.time_created"
-    const conditions: string[] = [], parameters: SqlValue[] = []
+    const prefix = directory.endsWith(sep) ? directory : `${directory}${sep}`
+    // The directory itself and nested session paths, never a sibling that merely shares its prefix.
+    const conditions: string[] = ["(s.directory = ? or substr(s.directory, 1, length(?)) = ?)"]
+    const parameters: SqlValue[] = [directory, prefix, prefix]
+    if (project !== undefined) { conditions.push("s.project_id = ?"); parameters.push(project) }
     if (window.from !== null) { conditions.push(`${where} >= ?`); parameters.push(window.from) }
     if (window.to !== null) { conditions.push(`${where} <= ?`); parameters.push(window.to) }
     if (input.session !== undefined) { conditions.push(`${source === "part" ? "p" : "m"}.session_id = ?`); parameters.push(input.session) }
-    if (input.directory !== undefined) { conditions.push("s.directory = ?"); parameters.push(input.directory) }
-    const filter = conditions.length === 0 ? "" : ` where ${conditions.join(" and ")}`
+    const filter = ` where ${conditions.join(" and ")}`
     const sql = source === "part"
-      ? `select p.session_id, s.title, p.message_id, m.seq, p.type, p.time_created, p.data from session_part p left join session_message m on m.id = p.message_id left join session_v2 s on s.id = p.session_id${filter} order by p.time_created desc limit ? offset ?`
-      : `select m.session_id, s.title, m.id as message_id, m.seq, m.type, m.time_created, m.data from session_message m left join session_v2 s on s.id = m.session_id${filter} order by m.time_created desc limit ? offset ?`
+      ? `select p.session_id, s.title, s.directory as session_directory, p.message_id, m.seq, p.type, p.time_created, p.data from session_part p left join session_message m on m.id = p.message_id left join session_v2 s on s.id = p.session_id${filter} order by p.time_created desc limit ? offset ?`
+      : `select m.session_id, s.title, s.directory as session_directory, m.id as message_id, m.seq, m.type, m.time_created, m.data from session_message m left join session_v2 s on s.id = m.session_id${filter} order by m.time_created desc limit ? offset ?`
     const statement = database.prepare(sql)
     let offset = 0
     while (scanned < SCAN) {
@@ -270,6 +337,8 @@ function search(database: SqliteDatabase, input: GrepInput, window: Window, limi
       scanned += batch.length
       offset += batch.length
       for (const row of batch) {
+        const stored = row["session_directory"]
+        if (typeof stored !== "string" || !inside(directory, stored)) continue
         const match = source === "part" ? partRow(row, input.text) : messageRow(row, input.text)
         if (match.row !== undefined) rows.push(match.row)
         if (match.truncated) truncated = true
