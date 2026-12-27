@@ -6,7 +6,7 @@ import { verifier } from "../../src/provider/backends.js"
 import { LIMITS } from "../../src/domain/common.js"
 import { WEATHER_ATTRIBUTION, type Runtime, type RuntimeOptions } from "../../src/domain/contract.js"
 import { invoke as timeInvoke } from "../../src/provider/modules/time/adapter.js"
-import { calendar, fixture, MODELS, place, releaseServer, signal, VERSION, type Fixture, type FixtureOptions } from "../fixtures.js"
+import { calendar, fixture, MODELS, NATIVE_TAG, place, releaseServer, signal, type Fixture, type FixtureOptions } from "../fixtures.js"
 
 const cleanups: Array<() => Promise<unknown>> = []
 afterEach(async () => {
@@ -199,7 +199,7 @@ describe("links above the plugin's directories", () => {
     expect(status.speech.cacheDirectory).toBe(join(user("var", "home"), ".cache/utilities"))
     // The release copies go where the links lead, as installNatives would put them; the tools then run through them.
     for (const module of ["time-keep", "weather-signal"] as const) {
-      const program = join(user("home"), ".cache/utilities/native", `v${VERSION}`, module, "darwin-arm64", module)
+      const program = join(user("home"), ".cache/utilities/native", NATIVE_TAG, module, "darwin-arm64", module)
       await mkdir(dirname(program), { recursive: true, mode: 0o700 }); await copyFile(f.binary(module), program); await chmod(program, 0o755)
     }
     expect((await runtime.status()).modules.time).toEqual({ availability: "AVAILABLE" }); expect(status.speech.cacheDirectory).toBe(join(user("var", "home"), ".cache/utilities"))
@@ -330,25 +330,37 @@ describe("weather", () => {
     const [call] = await f.recorded()
     expect(call!.argv).toContain("--forecast-base-url=https://api.open-meteo.com/v1/forecast"); expect(call!.env.OPEN_METEO_API_KEY).toBeUndefined()
   })
-  test("a connected key goes to the child environment, never argv, and switches to the customer hosts", async () => {
+  test("a connected commercial key routes to the customer hosts with OPEN_METEO_API_KEY and maps 401/403 to WEATHER_KEY_REJECTED", async () => {
     const f = await setup({ runtime: { weatherKey: async () => "secret-commercial-key" } })
-    await f.runtime.invoke("weather_current", { location: "Cape Town" }, signal())
-    const [call] = await f.recorded()
-    expect(call!.env.OPEN_METEO_API_KEY).toBe("secret-commercial-key"); expect(call!.argv.join(" ")).not.toContain("secret-commercial-key")
-    expect(call!.argv).toEqual(expect.arrayContaining(["--forecast-base-url=https://customer-api.open-meteo.com/v1/forecast", "--geocode-base-url=https://customer-geocoding-api.open-meteo.com/v1/search", "--historical-base-url=https://customer-archive-api.open-meteo.com/v1/archive"]))
+    const answer = await f.runtime.invoke("weather_current", { location: "Cape Town" }, signal())
+    expect(answer).toMatchObject({ source: "open-meteo", attribution: WEATHER_ATTRIBUTION })
+    const calls = await f.recorded()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.argv).toEqual(expect.arrayContaining([
+      "--forecast-base-url=https://customer-api.open-meteo.com/v1/forecast",
+      "--geocode-base-url=https://customer-geocoding-api.open-meteo.com/v1/search",
+      "--historical-base-url=https://customer-archive-api.open-meteo.com/v1/archive",
+    ]))
+    expect(calls[0]!.argv.join(" ")).not.toContain("secret-commercial-key")
+    expect(calls[0]!.env.OPEN_METEO_API_KEY).toBe("secret-commercial-key")
+
+    const rejected = await setup({
+      runtime: { weatherKey: async () => "secret-commercial-key" },
+      body: `record({}); process.stderr.write(JSON.stringify({ causes: ['API returned status 403 Forbidden'], error: 'weather request failed' })); process.exitCode = 1`,
+    })
+    const error: any = await rejected.runtime.invoke("weather_current", { location: "Cape Town" }, signal()).catch((cause: any) => cause)
+    expect(error).toMatchObject({ code: "WEATHER_KEY_REJECTED" })
+    expect(error.message + error.hint).not.toContain("secret-commercial-key")
   })
   test("provider failures are mapped without echoing the location", async () => {
-    const f = await setup({ runtime: { weatherKey: async () => "rejected-key" } })
-    await expect(f.runtime.invoke("weather_current", { location: "Cape Town" }, signal())).rejects.toMatchObject({ code: "WEATHER_KEY_REJECTED" })
     const g = await setup()
     const error: any = await g.runtime.invoke("weather_current", { location: "Nowhere" }, signal()).catch((e: any) => e)
     expect(error).toMatchObject({ code: "BACKEND_FAILED", message: "Open-Meteo found no place with that name." }); expect(error.message + error.hint).not.toContain("Nowhere")
   })
-  test("the rate limit and any other request failure get their own text, per tier, without the location", async () => {
+  test("the rate limit and any other request failure get their own text without the location", async () => {
     const body = `record({}); process.stderr.write(JSON.stringify(argv.includes('Busy') ? { causes: ['API returned status 429 Too Many Requests for Busy'], error: 'weather request failed' } : { causes: ['connection reset while fetching Elsewhere'], error: 'weather request failed after 3 attempt(s)' })); process.exitCode = 1`
-    const free = await setup({ body }), paid = await setup({ body, runtime: { weatherKey: async () => "key" } })
-    await expect(free.runtime.invoke("weather_daily", { location: "Busy" }, signal())).rejects.toMatchObject({ code: "BACKEND_FAILED", message: "Open-Meteo's rate limit was reached.", hint: expect.stringContaining("run /connect and choose Open-Meteo") })
-    await expect(paid.runtime.invoke("weather_daily", { location: "Busy" }, signal())).rejects.toMatchObject({ code: "BACKEND_FAILED", hint: "Wait a moment and retry." })
+    const free = await setup({ body })
+    await expect(free.runtime.invoke("weather_daily", { location: "Busy" }, signal())).rejects.toMatchObject({ code: "BACKEND_FAILED", message: "Open-Meteo's rate limit was reached.", hint: expect.stringContaining("free tier allows 10,000 calls a day") })
     const other: any = await free.runtime.invoke("weather_current", { location: "Elsewhere" }, signal()).catch((e: any) => e)
     expect(other).toMatchObject({ code: "BACKEND_FAILED", message: "The Open-Meteo request failed.", hint: "Check the network and retry." })
     expect(other.message + other.hint).not.toContain("Elsewhere")

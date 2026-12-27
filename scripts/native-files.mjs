@@ -3,11 +3,12 @@
 //                                 its size and SHA-256 and the executable's own size and SHA-256 (NATIVE-DESIGN.md)
 // manifest/speech-assets.json is committed and is not written here: `npm run speech:manifest` (scripts/speech-manifest.mjs)
 // writes it, as a maintainer command only. Build, pack and release never do.
-// Every URL is the release asset of this repository at v<package version>.
+// Every URL uses the release tag `v<version>` for the package version, including prereleases such as `0.0.0-beta` and
+// `0.0.0-beta.1`. Speech assets are pinned independently in manifest/speech-assets.json.
 // Usage:
-//   node scripts/native-files.mjs [--commit <sha> --run <id>]   write both manifests (the release passes the build's
-//                                                                    commit and workflow run; a checkout writes zeros)
-//   node scripts/native-files.mjs --check                        fail unless both manifests match the files
+//   node scripts/native-files.mjs [--commit <sha> --run <id>]   write the native manifest (the release passes the
+//                                                                    build's commit and workflow run; a checkout writes zeros)
+//   node scripts/native-files.mjs --check                        fail unless the native manifest and speech files match
 //   node scripts/native-files.mjs --check --release              also require every platform, and an engine wherever one can be built
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';

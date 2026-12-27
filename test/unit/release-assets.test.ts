@@ -67,7 +67,7 @@ describe("the release asset list", () => {
   })
 })
 
-describe("the candidate release manifest", () => {
+describe("the release manifest", () => {
   const commit = "0".repeat(40)
   const built = { ...native, built: { ...native.built, run: 1 } }
   test("accepts the manifest the native workflow built for this tag and commit", () => {

@@ -46,7 +46,6 @@ const speechInstallActionOutput = z.union([speechInstallPreview, InstallOutputSc
 /** One declared action: its manifest id, the two methods and the schemas both are checked against. */
 interface ActionSchema {
   readonly id: string
-  readonly effect: "local"
   readonly preview: string
   readonly commit: string
   readonly input: z.ZodType
@@ -54,9 +53,9 @@ interface ActionSchema {
 }
 
 export const ACTIONS: readonly ActionSchema[] = [
-  { id: "utilities.timer.set", effect: "local", preview: "plan_timer_set", commit: "timer_set", input: timeInputs.timer_set, output: timerSetActionOutput },
-  { id: "utilities.timer.delete", effect: "local", preview: "plan_timer_delete", commit: "timer_delete", input: timeInputs.timer_delete, output: timerDeleteActionOutput },
-  { id: "utilities.speech.synthesize", effect: "local", preview: "plan_speech_synthesize", commit: "speech_synthesize", input: speechInputs.synthesize, output: speechSynthesizeActionOutput },
-  { id: "utilities.native.install", effect: "local", preview: "plan_native_install", commit: "native_install", input: z.strictObject({}), output: nativeInstallActionOutput },
-  { id: "utilities.speech.install", effect: "local", preview: "plan_speech_install", commit: "speech_install", input: z.strictObject({}), output: speechInstallActionOutput },
+  { id: "utilities.timer.set", preview: "plan_timer_set", commit: "timer_set", input: timeInputs.timer_set, output: timerSetActionOutput },
+  { id: "utilities.timer.delete", preview: "plan_timer_delete", commit: "timer_delete", input: timeInputs.timer_delete, output: timerDeleteActionOutput },
+  { id: "utilities.speech.synthesize", preview: "plan_speech_synthesize", commit: "speech_synthesize", input: speechInputs.synthesize, output: speechSynthesizeActionOutput },
+  { id: "utilities.native.install", preview: "plan_native_install", commit: "native_install", input: z.strictObject({}), output: nativeInstallActionOutput },
+  { id: "utilities.speech.install", preview: "plan_speech_install", commit: "speech_install", input: z.strictObject({}), output: speechInstallActionOutput },
 ]

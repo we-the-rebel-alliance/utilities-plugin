@@ -12,7 +12,8 @@ and what it refuses.
 
 It is for a person who works in OpenCode and wants those answers to be right without a web search, a shell date, or a
 second service. The plugin signs in to nothing, declares no sources and five actions, and its one bus event is `changed`;
-it is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.
+it is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.1
+with manifest version 2.
 
 ## Start here
 
@@ -24,9 +25,10 @@ it is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-a
 
 ## Requirements
 
-- OpenCode `>=2.5.1 <2.7.0`, tested on `2.6.4`.
+- OpenCode `2.6.7`. Another version starts and `status` reports it as untested; only a missing required host function is refused.
 - Node 24 to build it. An install needs no build, because `dist/index.js` is committed.
-- An Open-Meteo commercial key only for commercial weather use. The free tier needs no key and is for non-commercial use.
+- No weather key. The public free tier needs no key and is for non-commercial use only. An Open-Meteo
+  commercial key is optional.
 
 ## What it is not
 

@@ -161,8 +161,8 @@ describe("the repository style", () => {
     for (const [pattern, what] of HISTORY) expect(text, `the README names ${what}`).not.toMatch(pattern)
   })
 
-  test("the README names the released tag a consumer pins", () => {
-    expect(read("README.md")).toMatch(/github:we-the-rebel-alliance\/utilities-plugin#v\d+\.\d+\.\d+/u)
+  test("the README names the beta tag a consumer pins", () => {
+    expect(read("README.md")).toMatch(/github:we-the-rebel-alliance\/utilities-plugin#v\d+\.\d+\.\d+-beta(?:\.\d+)?/u)
   })
 
   test("the tree names the release it carries: the version, the contract and the host it runs on", () => {
@@ -171,15 +171,15 @@ describe("the repository style", () => {
       readonly devDependencies?: Readonly<Record<string, string>>
       readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
     }
-    expect(pkg.version).toBe("0.0.12")
+    expect(pkg.version).toBe("0.0.0-beta")
     expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
     )
-    expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.6.4")
-    expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.6.4")
-    expect(pkg.capabilities.plugin.host).toEqual({ opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
+    expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.6.7")
+    expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.6.7")
+    expect(pkg.capabilities.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
     const lock = read("package-lock.json")
-    expect(lock).toContain("06404083bb6a9f201e05c95410afefcbee0ca570")
+    expect(lock).toContain("db6f0b6c3d407022e0ec8527df9063589a33fc10")
     expect(lock, "package-lock.json resolves the contract over a git+ssh URL").not.toContain("git+ssh:")
     expect(lock, "package-lock.json holds a stale contract commit").not.toContain("998140ecede77730e394dbde4dbdbc5fdb253557")
   })
@@ -254,10 +254,10 @@ describe("the repository style", () => {
     expect(requirements.filter((line) => !line.includes("=="))).toEqual([])
   })
 
-  test("CI calls the org's reusable plugin CI at master, on OpenCode 2.6.4, on the public runner", () => {
+  test("CI calls the org's reusable plugin CI at master, on OpenCode 2.6.7, on the public runner", () => {
     const plugin = workflow(".github/workflows/ci.yml").jobs?.["plugin"]
     expect(plugin?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master")
-    expect(plugin?.["with"]).toMatchObject({ runner: "boxd-public", install: true, "opencode-version": "2.6.4" })
+    expect(plugin?.["with"]).toMatchObject({ runner: "boxd-public", install: true, "opencode-version": "2.6.7" })
   })
 
   test("CI calls the org's repository standards check, and the required check needs it", () => {
@@ -345,6 +345,13 @@ describe("the repository style", () => {
     const pages = workflow(".github/workflows/docs.yml")
     expect(pages.jobs?.["pages"]?.uses).toMatch(ciClass("reusable-docs-publish.yml"))
     expect(pages.concurrency, "docs.yml repeats the reusable workflow's `pages` concurrency group").toBeUndefined()
+  })
+
+  test("release.yml triggers on v* tags", () => {
+    const release = read(".github/workflows/release.yml")
+    expect(release).toMatch(/on:\s*\n\s*push:\s*\n\s*tags:\s*\n\s*-\s*"v\*"/u)
+    expect(release).not.toContain("beta-v*")
+    expect(release).not.toContain("beta-v${{")
   })
 
   test("the Release calls the reusable release workflow, which writes bare-name SHA256SUMS", () => {

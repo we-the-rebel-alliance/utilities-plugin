@@ -1,7 +1,11 @@
 # Release
 
-A release is the tag `v<version>` on a `master` commit whose CI passed. Nothing is published to npm: a consumer pins the
-tag, and the committed `dist/index.js` is what the tag installs.
+A release is the tag `v<version>` (including `v0.0.0-beta` and `v0.0.0-beta.1`) on a `master` commit whose CI passed.
+Nothing is published to npm: a consumer pins the tag, and the committed `dist/index.js` is what the tag installs.
+
+`.github/workflows/release.yml` triggers on `v*` tags and builds the GitHub Release from the tagged commit.
+`manifest/native.json` and `native.json` URLs use `v<version>` for every version; `manifest/speech-assets.json` keeps its
+own pinned URLs at `v0.0.0`.
 
 ## Prepare it
 
@@ -15,24 +19,14 @@ Only the 0.0.x line releases while the package is 0.x.
 
 ## Cut it
 
-On a clean `master`, level with `origin/master` and green in CI, the owner runs:
+On a clean `master`, level with `origin/master` and green in CI, push the `v<version>` tag (such as `v0.0.0-beta`). Only
+the release owner cuts and pushes a tag.
 
-```sh
-npx plugin-kit release 0.0.12
-```
+## What a tag publishes
 
-The command checks the tree, the version, the changelog section and the gate, and creates one annotated tag locally. It
-never writes a release file, never pushes and never publishes. The owner pushes the tag:
-
-```sh
-git push origin v0.0.12
-```
-
-## What the tag publishes
-
-`release.yml` calls the org's reusable plugin release workflow, pinned to the commit the repository reviewed. It checks
-that the tag is on `master` and names `package.json`'s version, runs `plugin-kit check` against the committed `dist/`,
-and publishes:
+`release.yml` calls the org's reusable plugin release workflow, pinned to the commit the repository
+reviewed. It checks that the tag is on `master` and names `package.json`'s version, runs `plugin-kit check` against the
+committed `dist/`, and publishes:
 
 - the tarball `npm pack` builds;
 - `conformance.json`, the redacted `plugin-kit check` report;
@@ -60,12 +54,13 @@ holds it on a twelve-file release.
 ## What a consumer installs
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta
 ```
 
-A tag's tree has no `manifest/native.json`, so `native_install` reads `native.json` from the release, checks it with the
-same parser and caches it under `<cacheRoot>/native/<tag>/native.json`. A missing or invalid file is a clean
-`NATIVE_FILES_MISSING` or `CONTRACT_MISMATCH` refusal with the install step.
+A release tree has no `manifest/native.json`, so `native_install` fetches `native.json` from the `v<version>` release,
+checks it with the same parser and caches it under `<cacheRoot>/native/<tag>/native.json`. When the release
+has no `native.json`, the fetch is a clean `NATIVE_MANIFEST_MISSING` refusal with the install step. The committed
+`manifest/speech-assets.json` keeps its pinned URLs at `v0.0.0`.
 
 ## A re-cut
 

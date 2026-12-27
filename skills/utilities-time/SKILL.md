@@ -1,13 +1,13 @@
 ---
 name: utilities-time
-description: Exact times, time zones, dates, holidays, working days and project timers from offline tools, instead of counting yourself, the shell's date or a web search. Not for weather (utilities-weather).
+description: Exact times, time zones, dates, holidays, working days and project timers from offline tools, instead of counting yourself, the shell's date or a web search. Not for weather (utilities-weather). Not for charts (Charts) or cloud machines (Boxd).
 ---
 
 # Time, dates and timers
 
 Use the Utilities time tools below whenever a date or time matters. Mental arithmetic and the shell's `date` get daylight saving, holidays and weekday counts wrong.
 
-Call shapes (`?` is optional): `diagnose({})`, `time_now({timezones?, format?})`, `time_zones({region?})`, `time_zone_info({timezone})`, `time_convert({datetime, from_timezone, to_timezone})`, `time_calendar({date})`, `time_add({date, operation, amount, unit})`, `time_between({from, to})`, `time_format({input, output_format})`, `time_holidays({mode: "check", date, country, region?} | {mode: "list", year, country, region?})`, `time_business_days({mode: "between", from, to, country?, region?} | {mode: "next" | "prev", date, country?, region?})`, `plan_timer_set({name, deadline, description?, tags?, replace?})` then `timer_set({planId})`, `timer_get({name})`, `timer_list({tag?, offset?, limit?})`, `timer_check({offset?, limit?})`, `plan_timer_delete({name})` then `timer_delete({planId})`.
+Call shapes (`?` is optional): `utilities_diagnose({})`, `utilities_time_now({timezones?, format?})`, `utilities_time_zones({region?})`, `utilities_time_zone_info({timezone})`, `utilities_time_convert({datetime, from_timezone, to_timezone})`, `utilities_time_calendar({date})`, `utilities_time_add({date, operation, amount, unit})`, `utilities_time_between({from, to})`, `utilities_time_format({input, output_format})`, `utilities_time_holidays({mode: "check", date, country, region?} | {mode: "list", year, country, region?})`, `utilities_time_business_days({mode: "between", from, to, country?, region?} | {mode: "next" | "prev", date, country?, region?})`, `utilities_plan_timer_set({name, deadline, description?, tags?, replace?})` then `utilities_timer_set({planId})`, `utilities_timer_get({name})`, `utilities_timer_list({tag?, offset?, limit?})`, `utilities_timer_check({offset?, limit?})`, `utilities_plan_timer_delete({name})` then `utilities_timer_delete({planId})`.
 
 ## Times and zones
 
@@ -31,6 +31,7 @@ A date-time without `Z` or an offset is read as UTC. For "3 pm my time", add the
 - **Coverage is 2000 to 2030.** Outside it, the call fails with `INPUT_INVALID` or `HOLIDAY_COVERAGE`. Say the data cannot check that year. Do not shift to another year. Label anything you add from memory as general knowledge, not a checked result.
 
 **The UK (`GB`) needs `region`.** Easter Monday and the August bank holiday are regional (England, Wales, Northern Ireland), as are Scotland's own days, so a count with only `country: "GB"` treats them as working days. That is wrong for every nation.
+
 - Pass `region` (`England`, `Wales`, `Scotland` or `Northern Ireland`).
 - If you do not know the nation, ask, or give one figure per nation (one call each) and name the holiday that differs.
 - If a result's `regional_holidays_not_skipped` is not empty, say which days it holds.
@@ -43,7 +44,7 @@ Timers belong to the current project and never alert on their own: they are chec
 
 1. `utilities_plan_timer_set` with a `name` and a `deadline` that has `Z` or an offset, such as `2026-11-02T09:00:00+01:00`. For "9 tomorrow", take the date from `utilities_time_now` and the offset of the user's zone (`machine_timezone`, unless they said another) from `utilities_time_convert`. Show the preview to the user, then commit with `utilities_timer_set`, passing only the `planId` the preview answered. By default it runs. With `access: "ask-changes"` it asks, and `read-only` refuses it. A timer does not wake an agent: check it with `utilities_timer_check`.
 2. `TIMER_EXISTS`: ask the user before you plan it again with `replace: true`, or choose another name.
-3. `utilities_timer_check` shows what is due or overdue. Call it when the user asks about reminders. `utilities_timer_get` and `utilities_timer_list` (optionally by `tag`) read them; `utilities_plan_timer_delete` previews a deletion and `utilities_timer_delete` commits it with the `planId`.
+3. `utilities_timer_check` shows what is due or overdue. Call it when the user asks about reminders. `utilities_timer_get` and `utilities_timer_list` (optionally by `tag`) read them; `utilities_plan_timer_delete` previews a deletion and `utilities_timer_delete` commits it with the `planId`. Deleting is a `delete` action: it asks for confirmation under every access level, even `all`, and `read-only` refuses it.
 4. If the timer state is unknown (`TIMER_STATE_UNKNOWN`), read the timer before you retry.
 
 For an alert that fires by itself, suggest OpenCode's automations (`automation_*` tools), which need `"experimental": { "automations": true }` in `opencode.json`.

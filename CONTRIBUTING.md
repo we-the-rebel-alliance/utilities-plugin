@@ -18,7 +18,8 @@ continues, and the tests that need the real programs skip with that reason. CI's
 prerequisites and runs the strict `npm run native:ensure` first, so nothing skips there.
 
 The committed speech manifest (`manifest/speech-assets.json`) is written only by
-`npm run speech:manifest -- --from <folder of the release files>`; no build or check step writes it.
+`npm run speech:manifest -- --from <folder of the release files>`; no build or check step writes it. It keeps the
+`v0.0.0` pins, whose files are published there.
 
 ## Checks
 
@@ -30,7 +31,7 @@ npm run check
 
 It runs `native:ensure:optional` (the strict `native:ensure` when the toolchain is there), Biome's lint, the typecheck,
 the brand guard, the build, the unit tests, the pack test, `plugin-kit record --check` (the redacted conformance fixture
-is current) and `plugin-kit check` (T0, T1 on OpenCode 2.6.4, the generated docs, the forbidden patterns and the
+is current) and `plugin-kit check` (T0, T1 on OpenCode 2.6.7, the generated docs, the forbidden patterns and the
 no-bundled-kit check).
 Host and pack tests read and write an isolated home, but run one repository's check at a time.
 
@@ -57,7 +58,7 @@ there is no `release` environment in the way, so the release bot can publish onc
 ## Release assets
 
 The Release carries the native programs and the manifest that pins them. `native_install` downloads `time-keep` and
-`weather-signal` from it. A tag installed with `github:we-the-rebel-alliance/utilities-plugin#v<version>` has no
+`weather-signal` from it. A tag installed with `github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta` has no
 `manifest/native.json` in its tree, so `readNativeManifest` also fetches the release's `native.json`, checks it with the
 same parser and caches it under `<cacheRoot>/native/<tag>/native.json`. A 404, an offline fetch or invalid JSON is a
 clean `NATIVE_FILES_MISSING`/`CONTRACT_MISMATCH` refusal with the install next step.

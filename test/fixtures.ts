@@ -10,6 +10,10 @@ import type { RuntimeOptions, SpeechAssetManifest, SpeechAssetRole } from "../sr
 
 /** The package version, read from package.json. */
 export const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version
+/** The release tag for this version (`v<version>` for every version); speech assets keep their own pins below. */
+export const NATIVE_TAG = `v${VERSION}`
+/** The v0.0.0 release that manifest/speech-assets.json pins, independent of the plugin's native release tag. */
+export const SPEECH_RELEASE = "https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/v0.0.0"
 export const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex")
 /** A call's cancellation signal: the runtime takes it instead of a whole invocation. */
 export const signal = () => new AbortController().signal
@@ -25,14 +29,60 @@ export function wav(seconds = 0.1) {
 export const MODELS = { "tiny-q5_1": "ggml-tiny-q5_1.bin", "kitten-model": "kitten_tts_nano_v0_8.onnx", "kitten-voices": "voices.npz", "kitten-config": "config.json" } as const
 export const ENGINE = "utilities-speech-darwin-arm64"
 
+const snapshot = {
+  timezone: "UTC", local_datetime: "2026-10-29T12:00:00+00:00", utc_datetime: "2026-10-29T12:00:00Z",
+  display_datetime: "2026-10-29 12:00:00", utc_offset: "+00:00", utc_offset_seconds: 0, is_dst: false,
+  abbreviation: "UTC", weekday: "Thursday", iso_week: 44, iso_year: 2026, day_of_year: 302, unix_epoch: 1_793_275_200,
+}
+const weatherSignalDay = {
+  date: "2026-10-29", temp_max_c: 22, temp_min_c: 12, apparent_temp_max_c: 21, apparent_temp_min_c: 11,
+  precipitation_mm: 0, precip_probability_max_pct: 10, precipitation_hours: 0, wind_speed_max_kmh: 15,
+  wind_gust_max_kmh: 25, sunshine_hours: 9, uv_index_max: 3, weather_code: 1,
+  flags: {
+    rain_likely: false, wet_day: false, heavy_rain: false, warm_day: false, hot_day: false, cold_day: false,
+    windy_day: false, sunny_day: true, high_uv: false,
+  },
+}
+const weatherDaily = {
+  ...weatherBase,
+  daily: {
+    time: ["2026-10-29"], weather_code: [1], temperature_2m_max: [22], temperature_2m_min: [12],
+    apparent_temperature_max: [21], apparent_temperature_min: [11], precipitation_sum: [0], precipitation_hours: [0],
+    precipitation_probability_max: [10], wind_speed_10m_max: [15], wind_gusts_10m_max: [25], sunshine_duration: [3600], uv_index_max: [3],
+  },
+}
+const weatherHourly = {
+  ...weatherBase,
+  hourly: {
+    time: ["2026-10-29T12:00"], temperature_2m: [21], apparent_temperature: [20], precipitation_probability: [10],
+    precipitation: [0], rain: [0], weather_code: [1], cloud_cover: [10], wind_speed_10m: [12], wind_gusts_10m: [20], is_day: [1],
+  },
+}
+
 // SYNTHETIC programs. One script plays time-keep and weather-signal (argv) and the speech bridge (stdin protocol).
 // It records every call; hashes verify these fixtures, never upstream native code.
 const DEFAULT = `
 if (argv.length) {
   record({})
   const data = argv.find(x => x.startsWith('--data-dir='))?.slice(11), cmd = argv.filter(x => !x.startsWith('--'))
+  const flag = name => argv.find(x => x.startsWith('--' + name + '='))?.slice(name.length + 3)
   const fail = v => { process.stderr.write(JSON.stringify(v)); process.exitCode = 1 }
-  if (cmd[0] === 'calendar') out(${JSON.stringify(calendar)})
+  const snap = tz => ({ ...${JSON.stringify(snapshot)}, timezone: tz || 'UTC' })
+  if (cmd[0] === 'now') out({ generated_at_utc: '2026-10-29T12:00:00Z', format: flag('format') || 'rfc3339', times: (argv.filter(x => x.startsWith('--tz=')).map(x => x.slice(5))).map(tz => snap(tz)) })
+  else if (cmd[0] === 'tz' && cmd[1] === 'list') { const list = ['UTC', 'Europe/London']; const region = flag('region'); out({ ...(region ? { region } : {}), count: list.length, timezones: list }) }
+  else if (cmd[0] === 'tz' && cmd[1] === 'info') out({ timezone: cmd[2] || 'UTC', current: snap(cmd[2]), next_transition: null })
+  else if (cmd[0] === 'convert') out({ input_datetime: cmd[1], from_timezone: flag('from') || 'UTC', to_timezone: flag('to') || 'UTC', source: snap(flag('from') || 'UTC'), target: snap(flag('to') || 'UTC') })
+  else if (cmd[0] === 'calendar') out(${JSON.stringify(calendar)})
+  else if (cmd[0] === 'calc' && cmd[1] === 'diff') out({ from: cmd[2], to: cmd[3], from_kind: 'date', to_kind: 'date', signed_seconds: 86400, signed_minutes: 1440, signed_hours: 24, signed_days: 1, signed_weeks: 0, direction: 1, absolute_seconds: 86400 })
+  else if (cmd[0] === 'calc') out({ input: cmd[2], input_kind: 'date', operation: cmd[1], amount: Number(cmd[3]), unit: cmd[4], result: cmd[2], result_kind: 'date', month_end_clamped: false })
+  else if (cmd[0] === 'format') out({ input: cmd[1], input_kind: 'date', output_format: flag('output-format') || 'rfc3339', formatted: cmd[1], timezone_present: false })
+  else if (cmd[0] === 'holiday') {
+    const country = flag('country') || 'GB', coverage = { source: 'synthetic', start_year: 2000, end_year: 2030, runtime_network: false }
+    if (cmd[1] === 'check') out({ date: cmd[2], country_code: country, country, is_holiday: false, coverage })
+    else out({ year: Number(cmd[2]), country_code: country, country, count: 0, holidays: [], coverage })
+  }
+  else if (cmd[0] === 'biz' && cmd[1] === 'between') out({ from: cmd[2], to: cmd[3], inclusive: true, direction: 1, calendar_days: 1, business_days: 1, mode: 'weekend_only', country_code: flag('country') || null, skip_holidays: false, holidays_skipped: [], coverage: null })
+  else if (cmd[0] === 'biz') out({ input_date: cmd[2], business_date: cmd[2], direction: cmd[1], strict: true, days_moved: 1, mode: 'weekend_only', country_code: flag('country') || null, coverage: null })
   else if (cmd[0] === 'timer') {
     const file = path.join(data, 'synthetic-timers.json'), list = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : [], action = cmd[1], name = cmd[2]
     const missing = () => fail({ error: { error_code: 'INVALID_PARAMS', message: 'timer not found: ' + name, details: { parameter: 'name', value: name } } })
@@ -42,10 +92,13 @@ if (argv.length) {
     else if (action === 'delete') { const index = list.findIndex(x => x.name === name); if (index < 0) missing(); else { list.splice(index, 1); fs.writeFileSync(file, JSON.stringify(list)); out({ name, deleted: true, deleted_tags: 0 }) } }
     else { const due = list.filter(x => x.deadline_utc < '2026-01-01'); out({ generated_at_utc: '2026-10-29T12:00:00Z', count: due.length, timers: due }) }
   }
-  else if (process.env.OPEN_METEO_API_KEY === 'rejected-key') fail({ causes: ['API returned status 401 Unauthorized: invalid key'], error: 'weather request failed after 1 attempt(s)' })
   else if (cmd[1] === 'Nowhere') fail({ causes: [], error: 'no geocoding result for "Nowhere"' })
   else if (cmd[0] === 'geocode') out([${JSON.stringify(place)}])
   else if (cmd[0] === 'current') out({ ...${JSON.stringify(weatherBase)}, current: ${JSON.stringify(current)} })
+  else if (cmd[0] === 'daily') out(${JSON.stringify(weatherDaily)})
+  else if (cmd[0] === 'hourly') out(${JSON.stringify(weatherHourly)})
+  else if (cmd[0] === 'signal') out({ ...${JSON.stringify(weatherBase)}, profile: 'demand', days: [${JSON.stringify(weatherSignalDay)}] })
+  else if (cmd[0] === 'summary') out({ ...${JSON.stringify(weatherBase)}, profile: 'demand', days: [${JSON.stringify(weatherSignalDay)}], headline: 'Synthetic outlook', total_days: 1, risk_days: 0, warm_days: 0, hot_days: 0, wet_days: 0, windy_days: 0, sunny_days: 1 })
   else fail({ error: 'unexpected synthetic command' })
 } else {
   let input = ''
@@ -83,25 +136,25 @@ export async function fixture(o: FixtureOptions = {}) {
   const root = await mkdtemp(join(await realpath(tmpdir()), "utilities-synthetic-")), calls = join(root, "calls.jsonl")
   const code = program(calls, o.body)
   await mkdir(join(root, "manifest")); await mkdir(join(root, "state"), { mode: 0o700 }); await mkdir(join(root, "project"))
-  await writeFile(join(root, "package.json"), JSON.stringify({ name: "github:we-the-rebel-alliance/utilities-plugin#v0.0.12", version: VERSION }))
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: `github:we-the-rebel-alliance/utilities-plugin#${NATIVE_TAG}`, version: VERSION }))
   const gz = gzipSync(Buffer.from(code), { level: 9 })
-  const native = (module: string) => ({ name: `${module}-darwin-arm64.gz`, url: `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/v${VERSION}/${module}-darwin-arm64.gz`, bytes: gz.length, sha256: sha(gz), executable: { name: module, bytes: Buffer.byteLength(code), sha256: sha(code) } })
-  await writeFile(join(root, "manifest/native.json"), JSON.stringify({ schema: 1, plugin: "utilities", repository: "we-the-rebel-alliance/utilities-plugin", tag: `v${VERSION}`, built: { commit: "0".repeat(40), run: 0, workflow: "native" }, modules: { "time-keep": { "darwin-arm64": native("time-keep") }, "weather-signal": { "darwin-arm64": native("weather-signal") } } }))
+  const native = (module: string) => ({ name: `${module}-darwin-arm64.gz`, url: `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/${NATIVE_TAG}/${module}-darwin-arm64.gz`, bytes: gz.length, sha256: sha(gz), executable: { name: module, bytes: Buffer.byteLength(code), sha256: sha(code) } })
+  await writeFile(join(root, "manifest/native.json"), JSON.stringify({ schema: 1, plugin: "utilities", repository: "we-the-rebel-alliance/utilities-plugin", tag: NATIVE_TAG, built: { commit: "0".repeat(40), run: 0, workflow: "native" }, modules: { "time-keep": { "darwin-arm64": native("time-keep") }, "weather-signal": { "darwin-arm64": native("weather-signal") } } }))
   const files = new Map<SpeechAssetRole, { name: string; content: Buffer }>([["engine", { name: ENGINE, content: Buffer.from(o.engine ?? code) }]])
   for (const [role, name] of Object.entries(MODELS)) files.set(role as SpeechAssetRole, { name, content: Buffer.from(`synthetic:${role}`) })
-  const release = o.release ?? `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/v${VERSION}`
+  const release = o.release ?? SPEECH_RELEASE
   const asset = (role: SpeechAssetRole) => { const f = files.get(role)!; return { name: f.name, url: `${release}/${f.name}`, sha256: sha(f.content), bytes: f.content.length } }
   const speech: SpeechAssetManifest = { engines: { "darwin-arm64": asset("engine") }, models: { "tiny-q5_1": asset("tiny-q5_1"), "kitten-model": asset("kitten-model"), "kitten-voices": asset("kitten-voices"), "kitten-config": asset("kitten-config") } }
   await writeFile(join(root, "manifest/speech-assets.json"), JSON.stringify(speech))
   const cache = join(root, "cache"), seed = join(root, "seed")
   // The synthetic programs sit where the first-use cache looks for them, so no call downloads anything.
   for (const module of ["time-keep", "weather-signal"]) {
-    const program = join(cache, "native", `v${VERSION}`, module, "darwin-arm64", module)
+    const program = join(cache, "native", NATIVE_TAG, module, "darwin-arm64", module)
     await mkdir(dirname(program), { recursive: true, mode: 0o700 }); await writeFile(program, code, { mode: 0o755 }); await chmod(program, 0o755)
   }
   const cached = (role: SpeechAssetRole) => join(cache, sha(files.get(role)!.content), files.get(role)!.name)
   /** Where the verified program for a module sits in the cache, where the first-use path looks for it. */
-  const binary = (module: "time-keep" | "weather-signal") => join(cache, "native", `v${VERSION}`, module, "darwin-arm64", module)
+  const binary = (module: "time-keep" | "weather-signal") => join(cache, "native", NATIVE_TAG, module, "darwin-arm64", module)
   /** The release files for the two programs: the gzip of each, under the names the native manifest pins. */
   const nativeFiles = ["time-keep", "weather-signal"].map(module => ({ name: `${module}-darwin-arm64.gz`, content: gz }))
   for (const [role, file] of files) {
@@ -134,11 +187,20 @@ export type Serve = "ok" | "tampered" | "short" | "long" | "length" | "interrupt
  * manifest keeps the real HTTPS release URL (`url`); until `close`, fetch sends requests for it to this server.
  */
 export async function releaseServer() {
-  let byName = new Map<string, Buffer>(), behaviour: Partial<Record<string, Serve>> = {}
+  let speech = new Map<string, Buffer>(), extra = new Map<string, Buffer>(), behaviour: Partial<Record<string, Serve>> = {}
   const requests = new Map<string, number>()
   let hold: Promise<void> = Promise.resolve(), release = () => {}
+  const tagOf = (base: string) => {
+    const marker = "/releases/download/"
+    const at = base.indexOf(marker)
+    const rest = at < 0 ? [] : base.slice(at + marker.length).split("/").filter(Boolean)
+    if (rest.length !== 1) throw new Error(`release URL must name one tag: ${base}`)
+    return rest[0]!
+  }
   const server: Server = createServer((req, res) => {
-    const name = req.url!.split("/").pop()!, content = byName.get(name)
+    const key = decodeURIComponent(new URL(req.url ?? "/", "http://127.0.0.1").pathname.replace(/^\/+/, ""))
+    const name = key.split("/").pop() ?? ""
+    const content = extra.get(key) ?? speech.get(key)
     requests.set(name, (requests.get(name) ?? 0) + 1)
     const mode = behaviour[name] ?? "ok"
     if (!content || mode === "missing") { res.writeHead(404); res.end(); return }
@@ -152,16 +214,24 @@ export async function releaseServer() {
     res.writeHead(200, { "content-length": content.length }); res.end(content)
   })
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
-  const url = `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/v${VERSION}`, local = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v${VERSION}`
+  const PREFIX = "https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/"
+  const url = SPEECH_RELEASE, nativeUrl = `${PREFIX}${NATIVE_TAG}`, local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const realFetch = globalThis.fetch
-  globalThis.fetch = Object.assign((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => realFetch(typeof input === "string" && input.startsWith(`${url}/`) ? local + input.slice(url.length) : input, init), realFetch)
+  // Requests route by exact tag and file name: a legacy v* pin is never served as a staged beta pin, or the reverse.
+  globalThis.fetch = Object.assign((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    if (typeof input !== "string" || !input.startsWith(PREFIX)) return realFetch(input, init)
+    const path = input.slice(PREFIX.length)
+    return realFetch(`${local}/${path}`, init)
+  }, realFetch)
   return {
-    url, requests,
-    use(files: ReadonlyMap<SpeechAssetRole, { name: string; content: Buffer }>, modes: Partial<Record<string, Serve>> = {}) {
-      byName = new Map([...files.values()].map(f => [f.name, f.content])); behaviour = modes
+    url, nativeUrl, requests,
+    releaseUrl: (tag: string) => `${PREFIX}${tag}`,
+    use(files: ReadonlyMap<SpeechAssetRole, { name: string; content: Buffer }>, modes: Partial<Record<string, Serve>> = {}, release = SPEECH_RELEASE) {
+      const tag = tagOf(release)
+      speech = new Map([...files.values()].map(f => [`${tag}/${f.name}`, f.content])); behaviour = modes
     },
-    /** Adds release files without replacing the others: the native programs, next to the speech files. */
-    add(files: ReadonlyArray<{ name: string; content: Buffer }>) { for (const file of files) byName.set(file.name, file.content) },
+    /** Adds release files under their own tag, without replacing the speech files: the staged native programs. */
+    add(files: ReadonlyArray<{ name: string; content: Buffer }>, tag = NATIVE_TAG) { for (const file of files) extra.set(`${tag}/${file.name}`, file.content) },
     /** Sets how the server answers one file, for example `tampered`. */
     serve(name: string, mode: Serve) { behaviour[name] = mode },
     /** Holds `slow` responses until `release()`. */

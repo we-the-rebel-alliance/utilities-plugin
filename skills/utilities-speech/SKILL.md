@@ -1,21 +1,22 @@
 ---
 name: utilities-speech
-description: "On-device speech: transcribe a WAV file, write text to a spoken WAV file, and check whether speech is set up here. Nothing is sent to a service. Use instead of installing whisper."
+description: "On-device speech: transcribe a WAV file, write text to a spoken WAV file, and check whether speech is set up here. Nothing is sent to a service. Use instead of installing whisper; not for hosted speech (Speech), charts (Charts) or cloud machines (Boxd)."
 ---
 
 # Speech
 
-Transcription and synthesis run on this machine with a local engine and models. No audio or text leaves it.
+Transcription and synthesis run on this machine with a local engine and models. No audio or text leaves it. Use these
+local Utilities tools instead of installing whisper or sending audio to the hosted Speech plugin.
 
-Call shapes (`?` is optional): `speech_transcribe({path, language?})`, `plan_speech_synthesize({text, voice?, path?})` then `speech_synthesize({planId})`.
+Call shapes (`?` is optional): `utilities_speech_transcribe({path, language?})`, `utilities_plan_speech_synthesize({text, voice?, path?})` then `utilities_speech_synthesize({planId})`.
 
 ## Installing the files
 
 Transcription and synthesis need the speech engine and models (about 105 MB), which a release does not carry. Install
 them first: `utilities_plan_speech_install` names the platform and every file, then `utilities_speech_install` commits
 it with the `planId`. It downloads from the plugin's GitHub release and checks every file by SHA-256. A speech call with
-files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by itself, so `read-only` stays
-read-only and `ask-changes` asks at the install, once.
+files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by itself. Installing is an
+`admin` action, so it asks for confirmation under every access level, even `all`, and `read-only` refuses it.
 
 An offline machine can pre-seed the files instead: the `speech.assetsDir` plugin option points at copies already on
 disk, verified by the same hashes.
@@ -25,13 +26,13 @@ transcribe another way.
 
 ## Is speech set up?
 
-For a question about the setup, not a request to transcribe, `utilities_diagnose` is the whole answer. Its speech section lists each file as missing, cached or pre-seeded, with sizes, and the voices. Do not make a trial transcription to find out (it can download 105 MB), and do not look for other transcribers in the shell. When files are missing, there are three ways in:
-- run `utilities_plan_speech_install` and then `utilities_speech_install`, subject to the access level;
+For a question about the setup, not a request to transcribe, `utilities_diagnose` is the whole answer. Its speech section lists each file as missing, cached or pre-seeded, with sizes, and the voices. Do not make a trial transcription to find out: with files missing it refuses `SPEECH_ASSETS_MISSING` and never downloads. Do not look for other transcribers in the shell. When files are missing, there are two ways in:
+- run `utilities_plan_speech_install` and then `utilities_speech_install`, which asks even under `all`;
 - for an offline machine, the `speech.assetsDir` plugin option, pointing at copies already on disk.
 
 ## Transcribe
 
-`utilities_speech_transcribe` with `path`, relative to the directory OpenCode runs in, or absolute. The file must be a 16-bit PCM WAV: mono or stereo, 8 to 48 kHz, up to 20 MiB and ten minutes.
+`utilities_speech_transcribe` with `path`, relative to the directory OpenCode runs in, or absolute. A file outside the project is read as the session's agent, so the host may ask for permission. The file must be a 16-bit PCM WAV: mono or stereo, 8 to 48 kHz, up to 20 MiB and ten minutes.
 - **Another format** (m4a, mp3, ogg) fails with `WAV_INVALID`. Ask the user to convert it first, for example `ffmpeg -i in.m4a -ac 1 -ar 16000 -c:a pcm_s16le out.wav`.
 - **Longer audio** (`AUDIO_DURATION_LIMIT`): split it into shorter files.
 - Pass `language` (for example `en`) when you know it; otherwise it is detected.
@@ -41,8 +42,8 @@ The result is `text`, `language`, `duration_secs` and timed `segments`. The tran
 ## Speak
 
 `utilities_plan_speech_synthesize` with `text` (up to 5,000 characters; split longer text into several files), then
-commit with `utilities_speech_synthesize`, passing only the `planId`. By default it runs. With `access: "ask-changes"` it
-asks, and `read-only` refuses it.
+commit with `utilities_speech_synthesize`, passing only the `planId`. Writing speech is an `export` action: it asks for
+confirmation under every access level, even `all`, and `read-only` refuses it.
 - `voice`: one of Bella, Jasper, Luna, Bruno, Rosie, Hugo, Kiki or Leo. The default is Luna.
 - `path`: where the `.wav` goes. It must end in `.wav` and not exist yet (`OUTPUT_EXISTS` otherwise). Without `path`, the file goes to the plugin's folder and is deleted after 7 days, so pass `path` when the user wants to keep it.
 

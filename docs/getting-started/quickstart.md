@@ -62,8 +62,9 @@ await tools.utilities.weather_daily({ location: "38.72,-9.14", days: 5 })
 ```
 
 A place name several places share needs `weather_geocode` first, so the person chooses the match. Every answer that uses
-the data credits Open-Meteo, as its licence asks: "Weather data by Open-Meteo.com (CC BY 4.0)". Without a key the free
-tier is for non-commercial use only.
+the data credits Open-Meteo, as its licence asks: "Weather data by Open-Meteo.com (CC BY 4.0)". Without a key the public
+free tier is for non-commercial use only and is rate-limited. A connected Open-Meteo commercial key is used
+instead when there is one.
 
 ## Speech
 
@@ -85,19 +86,23 @@ await tools.utilities.sessions_grep({ text: "npm ERR!", from: "2026-11-01" })
 ```
 
 `sessions` reports each session's outcome, cost and tokens, and `sessions_grep` matches text literally in tool calls,
-outputs and file touches, read-only. Both are stopgaps: to find or read a session, use `opencode.session.search` first.
+outputs and file touches, read-only. Both are confined to the host-verified project: an omitted directory stays in this
+location, an explicit directory outside the project is refused with `PERMISSION_DENIED`, and `sessions_grep` masks
+recognised credential patterns on a best-effort basis only. Both are stopgaps: to find or read a session, use
+`opencode.session.search` first.
 
 ## Access levels
 
-Reads always run. A change runs under `all`, asks under `ask-changes`, and is off under `read-only`; a later rule may
-narrow that, and a `deny` is final. `timer_set`, `timer_delete`, `speech_synthesize`, `native_install` and `speech_install`
-are the changes; their `plan_*` previews are reads, so they run under every level and write nothing.
+Reads always run. `timer_set` runs under `all`, asks under `ask-changes`, and is off under `read-only`. Delete, export
+and admin methods (`timer_delete`, `speech_synthesize`, `native_install`, `speech_install`) ask for confirmation under
+every access level, even `all`, and are off under `read-only`; a later rule may narrow that, and a `deny` is final. Their
+`plan_*` previews are reads, so they run under every level and write nothing.
 
-| `access` | Reads | `timer_set`, `timer_delete`, `speech_synthesize` | `native_install`, `speech_install` |
-|---|---|---|---|
-| `all` (default) | run | run | run |
-| `ask-changes` | run | ask | ask |
-| `read-only` | run | denied | denied |
+| `access` | Reads and `plan_*` | `timer_set` (write) | `timer_delete`, `speech_synthesize` | `native_install`, `speech_install` |
+|---|---|---|---|---|
+| `all` (default) | run | run | ask | ask |
+| `ask-changes` | run | ask | ask | ask |
+| `read-only` | run | denied | denied | denied |
 
 [Configuration](../configuration.md) has every option and an example.
 

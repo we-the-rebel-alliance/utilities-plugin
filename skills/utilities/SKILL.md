@@ -1,6 +1,6 @@
 ---
 name: utilities
-description: Local tools for exact times, dates, holidays, working days, project timers, Open-Meteo weather, on-device speech and read-only past-session lookups. Load a topic skill for call shapes. To find a session, use opencode.session.search first.
+description: Exact times, dates, holidays, working days, timers, Open-Meteo public free-tier weather, on-device WAV speech and read-only session lookups. Load a topic skill for call shapes. Not for charts (Charts), cloud machines (Boxd) or hosted speech (Speech); find sessions with opencode.session.search.
 ---
 # Utilities
 
@@ -12,27 +12,34 @@ and what a recording says. The time, timer and speech work runs on this machine;
 
 | Skill | For |
 |---|---|
-| `utilities-time` | `time_*` and `timer_*`: zones, dates, holidays, working days, project timers |
-| `utilities-weather` | `weather_*`: geocoding, current, daily, hourly, planning signals, a short summary |
-| `utilities-speech` | `speech_transcribe`, `speech_synthesize`, `speech_install` |
-| `utilities-sessions` | `sessions`, `sessions_grep`: read-only past-session status and exact-text search |
+| `utilities-time` | `utilities_time_now`, `utilities_time_convert`, `utilities_time_holidays`, `utilities_time_business_days`, `utilities_timer_check` and the other time and timer tools |
+| `utilities-weather` | `utilities_weather_geocode`, `utilities_weather_current`, `utilities_weather_daily`, `utilities_weather_hourly`, `utilities_weather_demand_signal`, `utilities_weather_summary` |
+| `utilities-speech` | `utilities_speech_transcribe`, `utilities_plan_speech_synthesize`, `utilities_speech_synthesize`, `utilities_speech_install` |
+| `utilities-sessions` | `utilities_sessions`, `utilities_sessions_grep`: read-only past-session status and exact-text search |
 
-`tools.utilities.diagnose` answers "what works here, and why not": module availability, the weather tier, the speech
-files, due timers and the access level. Call it when a Utilities tool is missing or fails.
+`utilities_diagnose` answers "what works here, and why not": module availability, the weather tier, the speech files,
+due timers and the access level. Call it when a Utilities tool is missing or fails.
 
 ## Owners
 
-- **Finding or reading a past session:** `opencode.session.search` and `opencode.session.read` first. The two session
-  methods are stopgaps for status, spend and exact text only.
+- **Finding or reading a past session:** `opencode.session.search` and `opencode.session.read` first. `utilities_sessions`
+  and `utilities_sessions_grep` are stopgaps for status, spend and exact text only.
 - **Remembering something across sessions:** Memory, not Utilities.
 - **Scheduled or recurring work:** an OpenCode automation that calls a Utilities method; timers themselves never alert.
-- **Weather:** Open-Meteo through `weather_*`; do not fetch a weather site for the same answer.
+- **Charts, diagrams or dashboards:** the Charts plugin, not Utilities.
+- **Cloud machines and commands:** Boxd, not Utilities.
+- **Hosted or multi-provider speech:** the Speech plugin, not Utilities; Utilities speech is local WAV transcription and
+  synthesis only.
+- **Weather:** Open-Meteo through the `utilities-weather` tools, on the public free tier or with the commercial key
+  connected in OpenCode; do not fetch a weather site for the same answer.
 
 ## Access and errors
 
-Reads always run. A change runs under `access: all`, asks under `ask-changes`, and is off under `read-only`. A read that
-needs a program or a speech file refuses `NATIVE_FILES_MISSING` or `SPEECH_ASSETS_MISSING` and names the install method;
-it never downloads by itself.
+Reads always run. `utilities_timer_set` runs under `access: all`, asks under `ask-changes`, and is off under
+`read-only`. Delete, export and admin changes (`utilities_timer_delete`, `utilities_speech_synthesize`,
+`utilities_native_install`, `utilities_speech_install`) ask for confirmation under every access level, even `all`, and
+are off under `read-only`. A read that needs a program or a speech file refuses `NATIVE_FILES_MISSING` or
+`SPEECH_ASSETS_MISSING` and names the install method; it never downloads by itself.
 
 Every failure reads `CODE: What happened. Next step: What to do.` Do what the next step says, and do not retry a
 refusal unchanged: `INPUT_INVALID` names the field and rule, `PERMISSION_DENIED` means the person's rules refuse it,

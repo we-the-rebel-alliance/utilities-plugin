@@ -1,8 +1,8 @@
 // The two session stopgaps' logic: the schemas and dates, the public-session totals, and the read-only search's SQL,
 // schema and data-shape refusal, masking and byte caps. The bundle's one dynamic import, `bun:sqlite`, is asserted in
 // test/pack/install.spec.ts; here the opener is injected with `node:sqlite`, so the same SQL runs against a synthetic
-// database under vitest's Node. Every fixture builds from the recorded 2.5.1 schema in test/fixtures/, never from the
-// production column list, so a fixture cannot silently drift from the host's own DDL.
+// database under vitest's Node. Every fixture builds the synthetic schema in test/fixtures/, never from the production
+// column list, so a fixture cannot silently drift from the host's own DDL.
 import { afterEach, describe, expect, test } from "vitest"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -12,6 +12,7 @@ import { DatabaseSync } from "node:sqlite"
 import { grep, sessions, type SessionInfo, type SessionSource } from "../../src/provider/modules/sessions/adapter.js"
 import { cutBytes, byteLength } from "../../src/provider/modules/sessions/bytes.js"
 import { grepInput, sessionsInput } from "../../src/provider/modules/sessions/contracts.js"
+import { mask } from "../../src/provider/modules/sessions/mask.js"
 import type { SqliteDatabase } from "../../src/provider/modules/sessions/sqlite.js"
 
 /** The invented credential shapes the mask must catch. Built from parts so no committed line carries one. */
@@ -24,7 +25,7 @@ const SECRETS = {
   password: ["hunt", "er2"].join(""),
 }
 
-const SCHEMA_SQL = readFileSync(fileURLToPath(new URL("../fixtures/opencode-2.5.1-schema.sql", import.meta.url)), "utf8")
+const SCHEMA_SQL = readFileSync(fileURLToPath(new URL("../fixtures/opencode-session-schema.sql", import.meta.url)), "utf8")
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
 const temp = () => { const root = mkdtempSync(join(tmpdir(), "utilities-sessions-unit-")); roots.push(root); return root }
@@ -40,6 +41,8 @@ function source(pages: SessionInfo[][]) {
   const calls: unknown[] = []
   const read: SessionSource = {
     directory: "/project",
+    projectDirectory: "/project",
+    project: "project-a",
     now: () => 10_000_000,
     async list(input) {
       calls.push(input)
@@ -149,13 +152,59 @@ describe("utilities_sessions", () => {
   })
 
   test("rows are capped in bytes, with more true, never the totals", async () => {
-    const long = sessionInfo("ses_long", { title: "😀".repeat(300), location: { directory: `/${"d".repeat(2000)}` } })
+    const long = sessionInfo("ses_long", { title: "😀".repeat(300), location: { directory: `/project/${"d".repeat(2000)}` } })
     const many = Array.from({ length: 100 }, (_, index) => ({ ...long, id: `ses_${index}` }))
     const output = await sessions({ limit: 100 }, source([many]).read)
     expect(output.totals.sessions).toBe(100)
     expect(output.rows.length).toBeLessThan(100)
     expect(byteLength(JSON.stringify(output.rows))).toBeLessThanOrEqual(65_536)
     expect(output.more).toBe(true)
+  })
+
+  test("omitted directory stays in the verified location; explicit directories and projects cannot escape the project", async () => {
+    const { read, calls } = source([[]])
+    expect((await sessions({}, read)).rows).toEqual([])
+    expect(calls[0]).toMatchObject({ directory: "/project", project: "project-a" })
+    expect((await sessions({ directory: "/project/sub" }, read)).rows).toEqual([])
+    expect(calls[1]).toMatchObject({ directory: "/project/sub", project: "project-a" })
+    await expect(sessions({ directory: "/other" }, read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    await expect(sessions({ directory: "/project/../other" }, read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    await expect(sessions({ project: "project-b" }, read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    expect(calls).toHaveLength(2)
+  })
+
+  test("missing authority, a foreign directory, or a foreign project is refused without listing", async () => {
+    const blank = { ...source([[]]).read, directory: "", projectDirectory: "" }
+    await expect(sessions({}, blank)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    const listed = source([[sessionInfo("ses_foreign", { projectID: "project-b" })]])
+    await expect(sessions({}, listed.read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    const outOfDir = source([[sessionInfo("ses_foreign", { location: { directory: "/other" } })]])
+    await expect(sessions({}, outOfDir.read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    const one = source([[sessionInfo("ses_foreign", { projectID: "project-b" })]])
+    await expect(sessions({ session: "ses_foreign" }, one.read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    const escaped = source([[sessionInfo("ses_foreign", { location: { directory: "/project/../other" } })]])
+    await expect(sessions({ session: "ses_foreign" }, escaped.read)).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+  })
+
+  test("nested and dot-dot-prefixed directory names stay inside the project, siblings refuse, and errors do not echo input", async () => {
+    const { read, calls } = source([[]])
+    expect((await sessions({ directory: "/project/..foo" }, read)).rows).toEqual([])
+    expect(calls[0]).toMatchObject({ directory: "/project/..foo", project: "project-a" })
+    expect((await sessions({ directory: "/project/sub/deeper" }, read)).rows).toEqual([])
+    expect(calls[1]).toMatchObject({ directory: "/project/sub/deeper" })
+    const sibling = await sessions({ directory: "/project2" }, read).catch(error => error)
+    expect(sibling).toMatchObject({ code: "PERMISSION_DENIED" })
+    expect(sibling.message).not.toContain("/project2")
+    const privateDir = await sessions({ directory: "/private/secret-dir" }, read).catch(error => error)
+    expect(privateDir).toMatchObject({ code: "PERMISSION_DENIED" })
+    expect(privateDir.message).not.toContain("secret-dir")
+    const foreignProject = await sessions({ project: "project-secret" }, read).catch(error => error)
+    expect(foreignProject).toMatchObject({ code: "PERMISSION_DENIED" })
+    expect(foreignProject.message).not.toContain("project-secret")
+    const name = source([[sessionInfo("ses_dotdot_name", { location: { directory: "/project/..foo" } })]])
+    expect((await sessions({}, name.read)).rows.map(row => row.id)).toEqual(["ses_dotdot_name"])
+    const nested = source([[sessionInfo("ses_nested", { location: { directory: "/project/sub" } })]])
+    expect((await sessions({}, nested.read)).rows.map(row => row.id)).toEqual(["ses_nested"])
   })
 })
 
@@ -164,9 +213,9 @@ interface FixtureOptions {
   readonly omit?: string
   /** Extra bulk parts whose text matches `needle-bulk`. */
   readonly rows?: number
-  /** A text part whose data is not the 2.5.1 envelope. */
+  /** A text part whose data is not the host envelope. */
   readonly badPart?: boolean
-  /** A message whose data is not the 2.5.1 envelope. */
+  /** A message whose data is not the host envelope. */
   readonly badMessage?: boolean
   /** A tool part with credentials in its input. */
   readonly secrets?: boolean
@@ -174,9 +223,13 @@ interface FixtureOptions {
   readonly manyInputs?: boolean
   /** A tool part whose time_created is not a number. */
   readonly unknownTime?: boolean
+  /** A second project's session in another directory, with a match for needle-other. */
+  readonly otherProject?: boolean
+  /** Nested, dot-dot-prefixed and sibling session directories in the same project. */
+  readonly scoped?: boolean
 }
 
-/** A synthetic database built from the recorded 2.5.1 DDL, with rows written here. */
+/** A synthetic database built from the recorded schema DDL, with rows written here. */
 function fixture(options: FixtureOptions = {}) {
   const path = join(temp(), "opencode.db")
   const database = new DatabaseSync(path, { enableForeignKeyConstraints: false })
@@ -197,7 +250,7 @@ function fixture(options: FixtureOptions = {}) {
     id: "ses_fixture", project_id: "project-fixture", parent_id: null, slug: "fixture", title: `Fixture ${SECRETS.github}`,
     cost: 1, tokens_input: 1, tokens_output: 1, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0,
     time_created: now, time_updated: now + 1_000, time_busy: null, time_idle: null, time_archived: null,
-    directory: "/project", version: "2.6.4", agent: "build", model: "{}",
+    directory: "/project", version: "2.6.7", agent: "build", model: "{}",
   })
   const messageData = options.badMessage ? { body: "x" } : { type: "user", time: { created: now }, text: "please review needle-1" }
   insert("session_message", { id: "msg_1", session_id: "ses_fixture", type: "user", seq: 1, time_created: now, time_updated: now, data: JSON.stringify(messageData) })
@@ -249,34 +302,70 @@ function fixture(options: FixtureOptions = {}) {
       data: JSON.stringify({ type: "tool", name: "bash", state: { input: { command: "needle-time" }, content: [] } }),
     })
   }
+  if (options.scoped) {
+    const scopedSession = (id: string, directory: string, needle: string) => {
+      insert("session_v2", {
+        id, project_id: "project-fixture", parent_id: null, slug: id, title: `Scoped ${directory}`,
+        cost: 1, tokens_input: 1, tokens_output: 1, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0,
+        time_created: now, time_updated: now + 1_000, time_busy: null, time_idle: null, time_archived: null,
+        directory, version: "2.6.7", agent: "build", model: "{}",
+      })
+      insert("session_message", {
+        id: `msg_${id}`, session_id: id, type: "user", seq: 1, time_created: now, time_updated: now,
+        data: JSON.stringify({ type: "user", time: { created: now }, text: `please review ${needle}` }),
+      })
+    }
+    scopedSession("ses_nested", "/project/sub", "needle-nested")
+    scopedSession("ses_nested_deeper", "/project/sub/deeper", "needle-deeper")
+    scopedSession("ses_dotdot_name", "/project/..foo", "needle-dotdot")
+    scopedSession("ses_sibling", "/project2", "needle-sibling")
+    scopedSession("ses_escaped", "/project/../other", "needle-escape")
+  }
+  if (options.otherProject) {
+    insert("project", { id: "project-other", worktree: "/other", time_created: now, time_updated: now, sandboxes: "[]" })
+    insert("session_v2", {
+      id: "ses_other_project", project_id: "project-other", parent_id: null, slug: "other", title: "Other project",
+      cost: 1, tokens_input: 1, tokens_output: 1, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0,
+      time_created: now, time_updated: now + 1_000, time_busy: null, time_idle: null, time_archived: null,
+      directory: "/other", version: "2.6.7", agent: "build", model: "{}",
+    })
+    insert("session_message", { id: "msg_other", session_id: "ses_other_project", type: "user", seq: 1, time_created: now, time_updated: now, data: JSON.stringify({ type: "user", time: { created: now }, text: "please review needle-other" }) })
+    insert("session_part", {
+      message_id: "msg_other", session_id: "ses_other_project", ordinal: 0, type: "tool", call_id: "call_other", time_created: now + 500, time_updated: now + 500,
+      data: JSON.stringify({ type: "tool", name: "bash", state: { input: { command: "echo needle-other" }, content: [] } }),
+    })
+  }
   database.close()
   return path
 }
 
 const open = async (path: string) => new DatabaseSync(path, { readOnly: true }) as unknown as SqliteDatabase
+const grepSource = (databasePath: string, over: Partial<{ directory: string; project: string | undefined; open: typeof open }> = {}) => ({
+  databasePath, open, directory: "/project", project: "project-fixture", ...over,
+})
 const at = Date.UTC(2026, 10, 20, 12, 0, 0)
 
 describe("utilities_sessions_grep", () => {
   test("searches tool names, inputs, outputs and messages, and marks a matching input path as a file touch", async () => {
-    const output = await grep({ text: "needle-4" }, { databasePath: fixture(), open })
+    const output = await grep({ text: "needle-4" }, grepSource(fixture()))
     expect(output.trust).toBe("untrusted")
     expect(output.truncated).toBe(false)
     expect(output.rows).toHaveLength(1)
     expect(output.rows[0]).toMatchObject({ session: "ses_fixture", message: "msg_1", part: "tool", tool: "read", field: "input.filePath", file: "/project/needle-4.md", time: at + 600 })
-    const each = async (text: string) => (await grep({ text }, { databasePath: fixture(), open })).rows.map(row => row.field)
+    const each = async (text: string) => (await grep({ text }, grepSource(fixture()))).rows.map(row => row.field)
     expect(await each("needle-2")).toEqual(["input.command"])
     expect(await each("needle-3")).toEqual(["content[0].text"])
     expect(await each("needle-1")).toEqual(["message.text"])
   })
 
   test("matches literal text only: a regular expression is a string", async () => {
-    const output = await grep({ text: "(a+)+$" }, { databasePath: fixture(), open })
+    const output = await grep({ text: "(a+)+$" }, grepSource(fixture()))
     expect(output.rows).toEqual([])
     expect(output.scanned).toBeGreaterThan(0)
   })
 
-  test("masks credentials in every field and in the rendered text, and in the echoed query", async () => {
-    const result = await grep({ text: "needle" }, { databasePath: fixture({ secrets: true }), open })
+  test("masks recognized credential patterns in every field and in the rendered text and echoed query", async () => {
+    const result = await grep({ text: "needle" }, grepSource(fixture({ secrets: true })))
     const json = JSON.stringify(result)
     const secrets = [
       SECRETS.github, SECRETS.pat,
@@ -291,12 +380,12 @@ describe("utilities_sessions_grep", () => {
       "sk-proj-[redacted]", "Bearer [redacted]", "token=[redacted]", "access_token=[redacted]", "api_key=[redacted]",
       "secret=[redacted]",
     ]) expect(json, marker).toContain(marker)
-    // The session title (in every row), the tool command (a snippet), the file path and the message are all masked.
+    // The session title (in every row), the tool command (a snippet), the file path and the message patterns are masked.
     expect(result.rows.every(row => row.title === "Fixture ghp_[redacted]")).toBe(true)
     expect(result.rows.some(row => row.field === "input.command" && row.snippet.includes("ghp_[redacted]"))).toBe(true)
     expect(result.rows.some(row => row.field === "message.text" && row.snippet.includes('{"password":"[redacted]"} {"api_key":"[redacted]"}'))).toBe(true)
     // A search for a GitHub token echoes the query masked, still finds the rows, and names the masked file path.
-    const token = await grep({ text: SECRETS.github }, { databasePath: fixture({ secrets: true }), open })
+    const token = await grep({ text: SECRETS.github }, grepSource(fixture({ secrets: true })))
     expect(token.query).toBe("ghp_[redacted]")
     expect(token.rows.length).toBeGreaterThan(0)
     expect(token.rows.some(row => row.file === "/project/ghp_[redacted].md")).toBe(true)
@@ -304,56 +393,125 @@ describe("utilities_sessions_grep", () => {
   })
 
   test("filters by the window, the session and the directory, and caps rows at limit", async () => {
-    const later = await grep({ text: "needle", from: at + 10_000 }, { databasePath: fixture(), open })
+    const later = await grep({ text: "needle", from: at + 10_000 }, grepSource(fixture()))
     expect(later.rows).toEqual([])
-    const inside = await grep({ text: "needle", from: at, to: at + 5_000, session: "ses_fixture", directory: "/project" }, { databasePath: fixture(), open })
+    const inside = await grep({ text: "needle", from: at, to: at + 5_000, session: "ses_fixture", directory: "/project" }, grepSource(fixture()))
     expect(inside.rows).toHaveLength(3)
-    const other = await grep({ text: "needle", session: "ses_other" }, { databasePath: fixture(), open })
+    const other = await grep({ text: "needle", session: "ses_other" }, grepSource(fixture()))
     expect(other.rows).toEqual([])
-    const limited = await grep({ text: "needle", limit: 2 }, { databasePath: fixture(), open })
+    const limited = await grep({ text: "needle", limit: 2 }, grepSource(fixture()))
     expect(limited.rows).toHaveLength(2)
     expect(limited.more).toBe(true)
   })
 
+  test("default grep stays in the verified project, and explicit directories or missing authority are refused", async () => {
+    const db = fixture({ otherProject: true })
+    const filtered = await grep({ text: "needle" }, grepSource(db))
+    expect(filtered.rows.every(row => row.session === "ses_fixture")).toBe(true)
+    expect((await grep({ text: "needle-other" }, grepSource(db))).rows).toEqual([])
+    expect((await grep({ text: "needle", directory: "/project/sub" }, grepSource(db))).rows).toEqual([])
+    let opened = 0
+    const spy = async (path: string) => { opened++; return open(path) }
+    await expect(grep({ text: "needle", directory: "/other" }, grepSource(db, { open: spy }))).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    await expect(grep({ text: "needle", directory: "/project/../other" }, grepSource(db, { open: spy }))).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    await expect(grep({ text: "needle" }, grepSource(db, { directory: "", open: spy }))).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
+    expect(opened).toBe(0)
+    // The verified project id also fences rows whose directory happens to match.
+    expect((await grep({ text: "needle" }, grepSource(db, { project: "project-other" }))).rows).toEqual([])
+  })
+
+  test("default grep covers nested and dot-dot-prefixed session paths without sibling leaks, and refuses without echoing input", async () => {
+    const db = fixture({ scoped: true, otherProject: true })
+    for (const needle of ["needle-nested", "needle-deeper", "needle-dotdot"]) {
+      expect((await grep({ text: needle }, grepSource(db))).rows, needle).toHaveLength(1)
+    }
+    expect((await grep({ text: "needle-sibling" }, grepSource(db))).rows).toEqual([])
+    expect((await grep({ text: "needle-escape" }, grepSource(db))).rows).toEqual([])
+    expect((await grep({ text: "needle-nested", directory: "/project/sub" }, grepSource(db))).rows).toHaveLength(1)
+    expect((await grep({ text: "needle-deeper", directory: "/project/sub" }, grepSource(db))).rows).toHaveLength(1)
+    expect((await grep({ text: "needle-dotdot", directory: "/project/..foo" }, grepSource(db))).rows).toHaveLength(1)
+    let opened = 0
+    const spy = async (path: string) => { opened++; return open(path) }
+    for (const directory of ["/project2", "/private/secret-dir"]) {
+      const error = await grep({ text: "needle", directory }, grepSource(db, { open: spy })).catch(caught => caught)
+      expect(error).toMatchObject({ code: "PERMISSION_DENIED" })
+      expect(error.message).not.toContain(directory)
+    }
+    expect(opened).toBe(0)
+  })
+
   test("refuses an answer over 64 KiB with a next step, and cuts each snippet in bytes", async () => {
-    await expect(grep({ text: "needle-bulk", limit: 100 }, { databasePath: fixture({ rows: 150 }), open }))
+    await expect(grep({ text: "needle-bulk", limit: 100 }, grepSource(fixture({ rows: 150 }))))
       .rejects.toMatchObject({ code: "OUTPUT_LIMIT", hint: expect.stringContaining("Lower limit") })
-    const one = await grep({ text: "needle-bulk", limit: 1 }, { databasePath: fixture({ rows: 1 }), open })
+    const one = await grep({ text: "needle-bulk", limit: 1 }, grepSource(fixture({ rows: 1 })))
     expect(byteLength(one.rows[0]!.snippet)).toBeLessThanOrEqual(512)
     expect(one.rows[0]!.snippet.endsWith(" …")).toBe(true)
   })
 
   test("reports a row time it could not read as unknown, never as zero", async () => {
-    const output = await grep({ text: "needle-time" }, { databasePath: fixture({ unknownTime: true }), open })
+    const output = await grep({ text: "needle-time" }, grepSource(fixture({ unknownTime: true })))
     expect(output.rows).toHaveLength(1)
     expect("time" in output.rows[0]!).toBe(false)
     expect(JSON.stringify(output)).not.toContain("1970")
   })
 
   test("a walk that stops at its cap is truncated, never a clean no-match", async () => {
-    const output = await grep({ text: "needle-deep" }, { databasePath: fixture({ manyInputs: true }), open })
+    const output = await grep({ text: "needle-deep" }, grepSource(fixture({ manyInputs: true })))
     expect(output.rows).toEqual([])
     expect(output.truncated).toBe(true)
     expect(output.more).toBe(true)
   })
 
   test("refuses an unknown schema with the schema it found, and an unreadable database without a stack trace", async () => {
-    const missing = await grep({ text: "needle" }, { databasePath: fixture({ omit: "session_message.data" }), open }).catch(error => error)
+    const missing = await grep({ text: "needle" }, grepSource(fixture({ omit: "session_message.data" }))).catch(error => error)
     expect(missing).toMatchObject({ code: "CONTRACT_MISMATCH" })
     expect(missing.message).toContain("session_message.data")
     expect(missing.message).toContain("Found")
-    await expect(grep({ text: "needle" }, { databasePath: join(temp(), "absent.db"), open }))
+    await expect(grep({ text: "needle" }, grepSource(join(temp(), "absent.db"))))
       .rejects.toMatchObject({ code: "OPERATION_FAILED", hint: expect.stringContaining("sessionsDatabasePath") })
   })
 
   test("refuses a changed data shape, not only changed columns", async () => {
-    const part = await grep({ text: "needle" }, { databasePath: fixture({ badPart: true }), open }).catch(error => error)
+    const part = await grep({ text: "needle" }, grepSource(fixture({ badPart: true }))).catch(error => error)
     expect(part).toMatchObject({ code: "CONTRACT_MISMATCH" })
     expect(part.message).toContain("session_part.data")
     expect(part.message).toContain("text")
-    const message = await grep({ text: "needle" }, { databasePath: fixture({ badMessage: true }), open }).catch(error => error)
+    const message = await grep({ text: "needle" }, grepSource(fixture({ badMessage: true }))).catch(error => error)
     expect(message).toMatchObject({ code: "CONTRACT_MISMATCH" })
     expect(message.message).toContain("session_message.data")
     expect(message.message).toContain("time.created")
+  })
+})
+
+describe("session secret masking", () => {
+  test("masks prefixed env assignments, JSON client_secret, connection URLs, Basic auth, private keys, and vendor tokens", () => {
+    const cases: readonly (readonly [string, string, string])[] = [
+      ["DB_PASSWORD", "DB_PASS" + "WORD=supersecretvalue9", "supersecretvalue9"],
+      ["AWS_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_" + "KEY=wJalrXUtnFEMI7K7MDENGbPxRfiCYKEY99", "wJalrXUtnFEMI7K7MDENGbPxRfiCYKEY99"],
+      ["GH_TOKEN", "GH_TOK" + "EN=abc123def456ghi789", "abc123def456ghi789"],
+      ["JSON client_secret", `{"client_${"secret"}": "s3cr3tvalue99"}`, "s3cr3tvalue99"],
+      ["postgres URL", `postgres://admin:${"p4ssw0rd123"}@db.internal:5432/app`, "p4ssw0rd123"],
+      ["Authorization Basic", `Authorization: ${"Basic"} dXNlcjpwYXNz`, "dXNlcjpwYXNz"],
+      ["private key", [`-----BEGIN RSA ${"PRIVATE"} KEY-----`, "MIIEpAIBAAKCAQEA", `-----END RSA ${"PRIVATE"} KEY-----`].join("\n"), "MIIEpAIBAAKCAQEA"],
+      ["GitLab token", ["glpat-", "1234567890abcdef1234"].join(""), "1234567890abcdef1234"],
+      ["Slack token", ["xoxb-", "123456789012-123456789012-abcdefABCDEF123456"].join(""), "abcdefABCDEF123456"],
+      ["Stripe token", ["sk_live_", "1234567890abcdef1234"].join(""), "1234567890abcdef1234"],
+      ["GitHub token", SECRETS.github, SECRETS.github],
+    ]
+    for (const [label, input, leak] of cases) {
+      const output = mask(input)
+      expect(output, label).not.toContain(leak)
+    }
+    expect(mask("normal text with session_id=ses_123")).toBe("normal text with session_id=ses_123")
+  })
+
+  test("cuts long text before scanning so masking stays fast and drops trailing secrets", () => {
+    const trailing = ["glpat-", "1234567890abcdef1234"].join("")
+    const input = `${"a".repeat(200_000)}${trailing}`
+    const start = performance.now()
+    const output = mask(input)
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(output.length).toBeLessThanOrEqual(4096)
+    expect(output).not.toContain(trailing)
   })
 })

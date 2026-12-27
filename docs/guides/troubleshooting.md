@@ -24,19 +24,22 @@ checks the same hashes and downloads nothing.
 
 ## `HOST_UNTESTED`
 
-OpenCode is outside `>=2.5.1 <2.7.0`. Use a tested release, or set `allowUntestedHost` if you accept an untested one.
-That option covers the host version only: a program or a database that does not match is still refused.
+OpenCode is outside the tested versions. The plugin still starts and `status` reports it as untested; only a missing
+required host function is refused, naming it. `allowUntestedHost` is accepted and ignored. A program or database that
+does not match is refused separately.
 
 ## `WEATHER_KEY_REJECTED`
 
-Open-Meteo rejected the connected key. Run `/connect` and choose **Open-Meteo** with a valid key, or run
-`opencode auth logout open-meteo` to use the free tier again. The plugin clears the rejection once a call succeeds.
+Open-Meteo rejected the connected API key. Run `/connect` and choose Open-Meteo to enter a valid key, or run
+`opencode auth logout open-meteo` to use the free tier.
 
 ## `PERMISSION_DENIED`
 
-The `access` level or a session rule refused the call. A lower level is final and a later rule may narrow, so check
-[configuration](../configuration.md) and the session's own rules. An automation's ask is refused when nobody is there to
-answer it.
+The `access` level, a session rule or a project-scope check refused the call. Delete, export and admin methods ask even
+under `all`, and `read-only` refuses every change. A lower level is final and a later rule may narrow, so check
+[configuration](../configuration.md) and the session's own rules. `sessions` and `sessions_grep` refuse another
+directory or project than the host-verified project, including sibling directories, and refuse when no verified project
+scope exists. An automation's ask is refused when nobody is there to answer it.
 
 ## `STATE_NOT_PRIVATE`
 

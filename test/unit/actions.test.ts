@@ -87,11 +87,34 @@ describe("declared actions", () => {
     for (const action of ACTIONS) {
       const declared = manifest.actions.find(entry => entry.id === action.id)
       expect(declared, action.id).toBeDefined()
-      expect(declared).toMatchObject({ effect: action.effect, preview: action.preview, commit: action.commit })
+      expect(declared).toMatchObject({ effects: ["local"], reversible: false, preview: action.preview, commit: action.commit })
       expect(manifest.methods[action.preview]).toMatchObject({ class: "read", plans: true })
       expect(manifest.methods[action.commit]).toMatchObject({ commits: action.preview })
       expect(manifest.methods[action.preview]!.class).toBe("read")
       expect(manifest.methods[action.commit]!.class).not.toBe("read")
+    }
+  })
+
+  test("every action has a title, one-sentence description, explicit effects and no unsupported undo claim", () => {
+    const classes = new Map([
+      ["utilities.timer.set", "write"],
+      ["utilities.timer.delete", "delete"],
+      ["utilities.speech.synthesize", "export"],
+      ["utilities.native.install", "admin"],
+      ["utilities.speech.install", "admin"],
+    ])
+    expect(manifest.actions).toHaveLength(classes.size)
+    for (const action of manifest.actions) {
+      expect(action.title.trim(), action.id).not.toBe("")
+      expect(action.title.length, action.id).toBeLessThanOrEqual(80)
+      expect(action.description.trim(), action.id).not.toBe("")
+      expect(action.description.length, action.id).toBeLessThanOrEqual(500)
+      expect(/[\r\n]/.test(action.title + action.description), action.id).toBe(false)
+      expect(action.reversible, action.id).toBe(false)
+      expect(action.undo, action.id).toBeUndefined()
+      expect(action.effects, action.id).toEqual(["local"])
+      expect(action.preview, action.id).not.toBe(action.commit)
+      expect(manifest.methods[action.commit]!.class, action.id).toBe(classes.get(action.id))
     }
   })
 
@@ -112,7 +135,7 @@ describe("declared actions", () => {
 
   test("a plan writes nothing and its commit writes only what the preview showed", async () => {
     const calls: string[] = []
-    const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.6.4", access: "all" })
+    const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.6.7", access: "all" })
     const emitted: string[] = []
     const planParser = z.fromJSONSchema(PLAN_OUTPUT as never)
     for (const action of ACTIONS) {
@@ -124,12 +147,13 @@ describe("declared actions", () => {
         call(emitted),
       ) as { method: string; output: unknown; trust: string }
       expect(plan, action.id).toMatchObject({ method: action.commit, trust: "untrusted" })
+      expect(plan, action.id).not.toHaveProperty("planId")
       expect(planParser.safeParse({ planId: "plan", ...plan }).success, action.id).toBe(true)
       expect(z.fromJSONSchema(declaredOutput(action.id) as never).safeParse(plan.output).success, action.id).toBe(true)
     }
     expect(calls).toEqual([])
     expect(emitted).toEqual([])
-    const handlersAfter = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.6.4", access: "all" })
+    const handlersAfter = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.6.7", access: "all" })
     const plan = await handlersAfter["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z" }, call(emitted)) as { output: unknown }
     const answer = await handlersAfter["timer_set"]!.run({}, { ...call(emitted), plan } as never) as { output: unknown; trust: string }
     expect(answer.trust).toBe("untrusted")
@@ -139,13 +163,13 @@ describe("declared actions", () => {
   })
 
   test("a timer plan shows exactly the timer the commit writes", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.4", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.7", access: "all" })
     const answer = await handlers["plan_timer_set"]!.run({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"] }, call()) as { output: Record<string, unknown> }
     expect(answer.output).toEqual({ name: "review", deadline: "2027-01-01T00:00:00Z", tags: ["work"], replace: false })
   })
 
   test("a long but valid speech path stays within the plan's 500-character change limit", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.4", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.7", access: "all" })
     const path = `${"a".repeat(590)}.wav`
     const plan = await handlers["plan_speech_synthesize"]!.run({ text: "hello", path }, call()) as { output: { path?: string }; changes: string[] }
     expect(plan.output.path).toBe(path)
@@ -154,7 +178,7 @@ describe("declared actions", () => {
   })
 
   test("a plan refuses input its provider schema refuses, before a plan can be minted", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.4", access: "all" })
+    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.7", access: "all" })
     const cases: readonly (readonly [string, Record<string, unknown>])[] = [
       ["plan_timer_set", { name: "  padded  ", deadline: "not-a-date" }],
       ["plan_timer_delete", { name: "  padded  " }],
@@ -166,15 +190,19 @@ describe("declared actions", () => {
     }
   })
 
-  test("a commit refuses a missing or invalid plan", async () => {
-    const handlers = createHandlers({ provider: provider(), manifest, version, hostVersion: "2.6.4", access: "all" })
+  test("a commit refuses a missing or invalid plan before it touches the provider or emits", async () => {
+    const calls: string[] = []
+    const emitted: string[] = []
+    const handlers = createHandlers({ provider: provider(calls), manifest, version, hostVersion: "2.6.7", access: "all" })
     for (const commit of ["timer_set", "timer_delete", "speech_synthesize", "native_install", "speech_install"]) {
-      const missing = await handlers[commit]!.run({}, call()).catch(thrown => thrown)
+      const missing = await handlers[commit]!.run({}, call(emitted)).catch(thrown => thrown)
       expect(String(missing), commit).toContain("INPUT_INVALID")
       expect(String(missing), commit).toContain("The plan carries no output")
-      const invalid = await handlers[commit]!.run({}, { ...call(), plan: { output: {} } } as never).catch(thrown => thrown)
+      const invalid = await handlers[commit]!.run({}, { ...call(emitted), plan: { output: {} } } as never).catch(thrown => thrown)
       expect(String(invalid), commit).toContain("INPUT_INVALID")
     }
+    expect(calls).toEqual([])
+    expect(emitted).toEqual([])
   })
 })
 

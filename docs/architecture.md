@@ -21,7 +21,7 @@ program names (`time-keep`, `weather-signal`, `utilities-speech`) also sit in th
 
 ## Skills
 
-The package ships five skills (`skills/utilities`, `-time`, `-weather`, `-speech`, `-sessions`). OpenCode 2.6.4 does not
+The package ships five skills (`skills/utilities`, `-time`, `-weather`, `-speech`, `-sessions`). OpenCode 2.6.7 does not
 scan an installed plugin package's `skills/` folder: its skill roots are the config and agent directories, and
 `ctx.skill.transform` is the only loader a plugin has. `readSkills` reads every directory under `skills/` before
 anything registers, parses each `SKILL.md` front matter with the `yaml` package, and checks the name, the description
@@ -39,15 +39,17 @@ manifest has no skills key, so this is the plugin's own code.
   call to a per-module queue, starts the module's deadline, stages a private job directory, runs the program and removes
   the job. A timer write that fails after the program started is `TIMER_STATE_UNKNOWN`, never a retryable failure.
 - **The programs** (`provider/backends.ts`) are read from `manifest/native.json` when the installed package has one;
-  otherwise `readNativeManifest` fetches `native.json` from this version's release, checks it with the same parser, and
-  caches it under `<cacheRoot>/native/<release tag>/native.json`. The programs are cached under
+  otherwise `readNativeManifest` fetches `native.json` from this version's release tag (`v<version>`),
+  checks it with the same parser, and caches it under `<cacheRoot>/native/<release tag>/native.json`. The programs are cached under
   `<cacheRoot>/native/<release tag>/<module>/<platform>/<name>`, and verified against their pinned SHA-256 before every
   run. A linked or non-executable file is refused; a changed one is not the program.
-- **The speech files** (`provider/speech-assets/`) are read from `manifest/speech-assets.json`, cached under
+- **The speech files** (`provider/speech-assets/`) are read from `manifest/speech-assets.json`, whose
+  `v0.0.0` URLs and SHA-256 hashes are pinned independently of the native programs, cached under
   `<cacheRoot>/<sha256>/<name>`, and verified the same way. `speech.assetsDir` makes them pre-seeded: nothing is
   downloaded.
-- **The weather key** (`provider/weather.ts`) is the `open-meteo` OpenCode integration. It is resolved at call time and
-  passed in `OPEN_METEO_API_KEY`; the provider marks it rejected after a 401/403 and clears that after a success.
+- **The weather key** (`provider/weather.ts`) is the `open-meteo` OpenCode integration. A connected key
+  is passed to `weather-signal` in `OPEN_METEO_API_KEY`, never in argv, and selects the `customer-` hosts. A 401 or 403
+  answer is `WEATHER_KEY_REJECTED`. With no connection the public free tier runs on the `api` and `geocoding-api` hosts.
 - **The session sources** (`provider/modules/sessions/`) bind `ctx.session.list`/`get` and a read-only SQLite
   connection. The connection is the documented exception to public APIs only (standard §4 rule 1): `readonly: true`,
   only a schema check and `SELECT`s, a clean `CONTRACT_MISMATCH` on an unknown schema, and masking before anything is
@@ -66,7 +68,7 @@ manifest has no skills key, so this is the plugin's own code.
 
 ## OpenCode APIs
 
-Only the public `@opencode/plugin` 2.6.4 context: `ctx.app.version`, `ctx.options`, `ctx.location`, `ctx.session.list`
+Only the public `@opencode/plugin` 2.6.7 context: `ctx.app.version`, `ctx.options`, `ctx.location`, `ctx.session.list`
 and `ctx.session.get`, `ctx.integration` (the `open-meteo` connection), `ctx.skill.transform` for the skills, and what
 `register` uses (`agent`, `tool`, `rpc`, `permission`). The bundle keeps `@opencode/plugin` external and inlines everything else, so a hot reload cannot mix a
 new entry with an old sibling module.
@@ -74,6 +76,28 @@ new entry with an old sibling module.
 ## Errors
 
 `src/domain/common.ts` holds the provider's codes and their one-line messages and next steps. `src/handlers/refusal.ts`
-maps each to the closest contract code (`INPUT_INVALID`, `TOO_LARGE`, `OPTIONS_INVALID`, otherwise `UNAVAILABLE`) and
-keeps the provider's code at the front of the sentence, so the agent sees both. A `RegisterError` and any other error
-pass through untouched.
+maps each to the closest contract code (`INPUT_INVALID`, `TOO_LARGE`, `OPTIONS_INVALID`, otherwise
+`UNAVAILABLE`) and keeps the provider's code at the front of the
+sentence, so the agent sees both. A `RegisterError` and any other error pass through untouched.
+
+## Contract joins
+
+- **Read authority:** read scope, source and broker binding belong to the contract. Utilities
+  declares no sources, so there is no source grant to bind; its reads are local tool reads, its sessions are private
+  stopgaps and weather is the only external read. Access rules come from the contract's `access` module and every method
+  is `accounts: "none"`.
+- **Durable execution:** durable single-use plans, confirmation, replay records and uncertain
+  outcomes belong to the executing host. Utilities contributes effect-free previews, commits that read only the stored
+  `call.plan`, and one `changed` nudge after each local write; it keeps no retry loop and preserves `TIMER_STATE_UNKNOWN`
+  as uncertain. Delete, export and admin methods declare `effect: "ask"`, so they require a fresh host ask or a
+  host-signed grant even under `access: "all"`. Production trusts no `ctx.authority` property and passes no grant wiring
+  to `register`: the public OpenCode 2.6.7 context has no authority extension, and the plugin reads no keys or store from
+  options or method input and synthesizes no grants. Grant-bearing calls therefore fail closed with `GRANT_INVALID` while
+  host permission asks remain required. The synthetic
+  tests exercise only the local kit plan store.
+- **Session scope:** the provider injects the host-verified project directory and project id from `ctx.location` into
+  both session stopgaps. Omitted directories stay within this location; explicit directories must stay inside the
+  project, nested paths are included without sibling prefixes, and `..foo` remains a legitimate directory name. Missing
+  authority, another directory or another project is refused with `PERMISSION_DENIED` before any list or database read.
+- **Release pins:** `release.yml` runs on `v*` tags. Native programs come from the release of this version, `v<version>`;
+  `manifest/speech-assets.json` keeps its own `v0.0.0` pins.

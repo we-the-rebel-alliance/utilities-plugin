@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/utilities-plugin",
-  "version": "0.0.12",
+  "version": "0.0.0-beta",
   "private": true,
   "description": "Local time, date, holiday, timer, weather and on-device speech tools for an OpenCode agent",
   "keywords": [
@@ -39,11 +39,11 @@
     "CHANGELOG.md"
   ],
   "capabilities": {
-    "version": 1,
+    "version": 2,
     "plugin": {
       "name": "utilities",
       "title": "Utilities",
-      "summary": "Time, holidays, working days, timers, Open-Meteo weather, on-device speech, and read-only past-session status and exact-text search: stopgaps until OpenCode has them. Load the utilities-time, -weather, -speech or -sessions skill for call shapes. To find a session, use opencode.session.search.",
+      "summary": "Time, holidays, working days, timers, Open-Meteo weather (free tier or your commercial key), on-device WAV speech, read-only session status and search; stopgaps until OpenCode ships them. Load utilities-time, -weather, -speech or -sessions. Not for charts (Charts), Boxd or hosted Speech.",
       "vendor": {
         "id": "utilities",
         "name": "Utilities",
@@ -64,11 +64,8 @@
         }
       ],
       "host": {
-        "opencode": ">=2.5.1 <2.7.0",
-        "tested": [
-          "2.6.4",
-          "2.5.1"
-        ]
+        "opencode": "2.6.7",
+        "tested": []
       }
     },
     "options": {
@@ -82,12 +79,7 @@
             "read-only"
           ],
           "default": "all",
-          "description": "How much the plugin's methods may do: reads always run; a change runs under all, asks under ask-changes, and is off under read-only."
-        },
-        "allowUntestedHost": {
-          "type": "boolean",
-          "default": false,
-          "description": "Start on an OpenCode release outside the tested range, instead of refusing with HOST_UNTESTED."
+          "description": "How much the plugin's methods may do: reads always run; timer_set runs under all, asks under ask-changes, and is off under read-only. Delete, export and admin methods always ask, even under all, and are off under read-only."
         },
         "modules": {
           "type": "object",
@@ -266,7 +258,8 @@
         "operations": [
           "time.timers.delete"
         ],
-        "commits": "plan_timer_delete"
+        "commits": "plan_timer_delete",
+        "effect": "ask"
       },
       "native_install": {
         "class": "admin",
@@ -274,7 +267,8 @@
         "operations": [
           "native.files"
         ],
-        "commits": "plan_native_install"
+        "commits": "plan_native_install",
+        "effect": "ask"
       },
       "weather_geocode": {
         "class": "read",
@@ -331,7 +325,8 @@
         "operations": [
           "speech.synthesize"
         ],
-        "commits": "plan_speech_synthesize"
+        "commits": "plan_speech_synthesize",
+        "effect": "ask"
       },
       "speech_install": {
         "class": "admin",
@@ -339,7 +334,8 @@
         "operations": [
           "speech.files"
         ],
-        "commits": "plan_speech_install"
+        "commits": "plan_speech_install",
+        "effect": "ask"
       },
       "plan_timer_set": {
         "class": "read",
@@ -371,7 +367,12 @@
     "actions": [
       {
         "id": "utilities.timer.set",
-        "effect": "local",
+        "title": "Set a timer",
+        "description": "Create or replace a named timer for the current project with a due date-time; the timer never alerts on its own.",
+        "reversible": false,
+        "effects": [
+          "local"
+        ],
         "preview": "plan_timer_set",
         "commit": "timer_set",
         "input": {
@@ -546,7 +547,12 @@
       },
       {
         "id": "utilities.timer.delete",
-        "effect": "local",
+        "title": "Delete a timer",
+        "description": "Delete one named timer from the current project and report its name and how many tags it held.",
+        "reversible": false,
+        "effects": [
+          "local"
+        ],
         "preview": "plan_timer_delete",
         "commit": "timer_delete",
         "input": {
@@ -613,7 +619,12 @@
       },
       {
         "id": "utilities.speech.synthesize",
-        "effect": "local",
+        "title": "Synthesize speech to a WAV file",
+        "description": "Write the given text as a spoken WAV file on this machine at the chosen path, or in the plugin speech folder.",
+        "reversible": false,
+        "effects": [
+          "local"
+        ],
         "preview": "plan_speech_synthesize",
         "commit": "speech_synthesize",
         "input": {
@@ -734,7 +745,12 @@
       },
       {
         "id": "utilities.native.install",
-        "effect": "local",
+        "title": "Install the native programs",
+        "description": "Download and verify the time-keep and weather-signal programs for this platform into the plugin cache.",
+        "reversible": false,
+        "effects": [
+          "local"
+        ],
         "preview": "plan_native_install",
         "commit": "native_install",
         "input": {
@@ -816,7 +832,12 @@
       },
       {
         "id": "utilities.speech.install",
-        "effect": "local",
+        "title": "Install the speech files",
+        "description": "Download and verify the on-device speech engine and models for this platform into the plugin cache.",
+        "reversible": false,
+        "effects": [
+          "local"
+        ],
         "preview": "plan_speech_install",
         "commit": "speech_install",
         "input": {
@@ -936,10 +957,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@opencode/plugin": "2.6.4",
-    "@opencode/sdk": "2.6.4",
+    "@opencode/plugin": "2.6.7",
+    "@opencode/sdk": "2.6.7",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.0.5",

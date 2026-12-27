@@ -2,23 +2,23 @@
 
 ## What you need
 
-- **OpenCode 2.6.4.** The plugin accepts `>=2.5.1 <2.7.0` and refuses another release with `HOST_UNTESTED`, unless
-  `allowUntestedHost` is `true`.
+- **OpenCode 2.6.7.** The plugin targets `2.6.7`; another release starts and `status` reports it as untested, refusing
+  only if a required host function is missing (naming it). `allowUntestedHost` is accepted and ignored.
 - **A supported platform.** macOS on Apple silicon or Intel, or Linux on x86-64 or arm64 with glibc: the time and
   weather programs need glibc 2.34 or later, and the speech engine 2.39.
 - **Room for the programs and, if you use speech, its files.** One speech engine and its four model files are about
   100 MB on macOS and 105 MB on Linux; all three engines and every model file are about 197 MB in the release.
-- **An Open-Meteo commercial key only for commercial weather use.** The free tier needs no key and is for
-  non-commercial use; see [the key](#the-weather-key).
+- **No key for weather.** The public free tier needs no key and is for non-commercial use only. For commercial use,
+  connect an Open-Meteo key; see [the key](#the-weather-key).
 
 ## Install
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta
 ```
 
-`v0.0.10` is the latest release. Restart OpenCode so the plugin's setup runs. Nothing is built at install time: the
-committed `dist/index.js` is the whole plugin.
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7. Restart OpenCode so the plugin's setup runs. Nothing is built at install
+time: the committed `dist/index.js` is the whole plugin, and setup needs no account connection.
 
 ## Install the programs
 
@@ -43,16 +43,14 @@ at copies already on disk, and the same hashes are checked with no download. See
 
 ## The weather key
 
-Weather works without a key on Open-Meteo's free tier, which is for non-commercial use and is rate-limited. Commercial
-use needs an Open-Meteo API key, and the key is an OpenCode integration rather than a plugin option:
+Weather works without a key on Open-Meteo's public free tier, which is for non-commercial use only and is rate-limited.
+For commercial use, connect an Open-Meteo API key through `/connect` or `opencode auth login open-meteo`. OpenCode keeps
+the key; the plugin passes it to the `weather-signal` program in its environment and calls the `customer-` hosts.
+`diagnose` shows the tier and whether Open-Meteo rejected the key. To return to the free tier, remove the key:
 
 ```sh
-opencode auth login open-meteo
+opencode auth logout open-meteo
 ```
-
-In OpenCode, `/connect` and **Open-Meteo** does the same. OpenCode holds the key, the plugin resolves it at call time and
-passes it to `weather-signal` in its environment, and `diagnose` shows whether the key was accepted. A key that is
-rejected is reported there and cleared once a call succeeds.
 
 ## Configuration
 
@@ -67,11 +65,12 @@ weather tier, the speech files and the due timers.
 
 ## Uninstall
 
-1. Run `opencode plugin remove github:we-the-rebel-alliance/utilities-plugin#v0.0.12`, or remove the entry from
+1. Run `opencode plugin remove github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta`, or remove the entry from
    `opencode.json`, and restart OpenCode.
-2. The plugin keeps no data of its own beyond what it caches: the verified programs and speech files under
-   `$XDG_CACHE_HOME/utilities`, and the project's timers and default WAVs under `$XDG_DATA_HOME/utilities`. Delete those
-   folders if you want the disk back.
+2. The plugin caches verified programs and speech files under `$XDG_CACHE_HOME/utilities`, keeps the project's timers
+   and default WAVs under `$XDG_DATA_HOME/utilities`, and stores action previews and results in
+   `opencode/plugin-data/utilities/execution.sqlite` under `$XDG_DATA_HOME` (see [security](../security.md#files)).
+   Delete the two `utilities` folders and `opencode/plugin-data/utilities` if you want the disk back.
 3. If you added an Open-Meteo key for the plugin only, remove it with `opencode auth logout open-meteo`.
 
 ## Next

@@ -17,7 +17,7 @@ import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register
 import type { Runtime } from "../../src/domain/contract.js"
 import { detectTarget } from "../../src/provider/backends.js"
 import { timeFailure } from "../../src/provider/modules/time/failures.js"
-import { signal, VERSION } from "../fixtures.js"
+import { NATIVE_TAG, signal } from "../fixtures.js"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url))
 // The real program is what these tests pin. A clean clone without Rust has no build: skip the file, and say why. The
@@ -28,7 +28,7 @@ if (!realBuild) console.warn(`SKIP the real time-keep tests: no build/native/${d
 describe.skipIf(!realBuild)("the real time-keep program", () => {
 /** The release copy this platform's build made, where the first-use path looks for it under a cache root. */
 async function seedCache(cache: string) {
-  const program = join(cache, "native", `v${VERSION}`, "time-keep", detectTarget(), "time-keep")
+  const program = join(cache, "native", NATIVE_TAG, "time-keep", detectTarget(), "time-keep")
   await mkdir(dirname(program), { recursive: true, mode: 0o700 }); await copyFile(join(repo, "build/native", detectTarget(), "time-keep"), program); await chmod(program, 0o755)
 }
 let root: string, runtime: Runtime
@@ -57,7 +57,7 @@ const handlerCall = (plan?: unknown) => ({
 test("every offline time and timer answer parses with the output schema its handler publishes", async () => {
   const handlers = createHandlers({
     provider: { invoke: (tool: Parameters<Runtime["invoke"]>[0], input: unknown, callSignal: AbortSignal) => runtime.invoke(tool, input, callSignal) } as unknown as Provider,
-    manifest, version, hostVersion: "2.6.4", access: "all",
+    manifest, version, hostVersion: "2.6.7", access: "all",
   }) as unknown as Record<string, { output: unknown; run: (input: unknown, call: MethodCall) => Promise<unknown> }>
   const cases: Array<[Parameters<Runtime["invoke"]>[0], object]> = [
     ["time_now", { format: "rfc3339", timezones: ["UTC"] }],

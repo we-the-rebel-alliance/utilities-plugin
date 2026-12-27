@@ -1,6 +1,6 @@
 // Packs the package as npm would publish it, installs the tarball into an empty project with scripts disabled, and
 // proves the installed files: the manifest, the one self-contained server bundle, no dependencies, and a server entry
-// that loads. Loading the bundle in the real OpenCode 2.6.4 host is `plugin-kit check`'s T1.
+// that loads. Loading the bundle in the real OpenCode 2.6.7 host is `plugin-kit check`'s T1.
 //
 // Run `npm run bundle` first. PACKED_DIR names a folder with the tarball already packed, as a release does: the test then
 // checks that exact file.
@@ -72,7 +72,7 @@ describe("the tarball", () => {
       version: source.version,
       type: "module",
       exports: { "./server": "./dist/index.js" },
-      capabilities: { version: 1, plugin: { name: "utilities", host: { opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] } } },
+      capabilities: { version: 2, plugin: { name: "utilities", host: { opencode: "2.6.7", tested: [] } } },
     })
     for (const field of ["workspaces", "dependencies", "peerDependencies", "peerDependenciesMeta", "bundleDependencies", "bundledDependencies", "optionalDependencies", "main", "types"]) {
       expect(manifest[field], field).toBeUndefined()

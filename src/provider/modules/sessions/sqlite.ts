@@ -11,12 +11,10 @@ export type SqliteRow = Readonly<Record<string, unknown>>
 
 interface SqliteStatement {
   all(...parameters: readonly SqlValue[]): readonly SqliteRow[]
-  get(...parameters: readonly SqlValue[]): SqliteRow | undefined
 }
 
 export interface SqliteDatabase {
   prepare(sql: string): SqliteStatement
-  exec(sql: string): void
   close(): void
 }
 
@@ -24,7 +22,7 @@ export interface SqliteDatabase {
 export type OpenDatabase = (path: string) => Promise<SqliteDatabase>
 
 /**
- * The tables and columns this stopgap reads, from OpenCode 2.6.4's schema (`session_v2`, `session_message`,
+ * The tables and columns this stopgap reads, from OpenCode 2.6.7's schema (`session_v2`, `session_message`,
  * `session_part`). A missing table or column is refused with the schema that was found, never a stack trace.
  */
 const SCHEMA = {
@@ -53,17 +51,15 @@ export const openDatabase: OpenDatabase = async path => {
       const statement = database.prepare(sql)
       return {
         all: (...parameters) => statement.all(...parameters as never[]) as SqliteRow[],
-        get: (...parameters) => statement.get(...parameters as never[]) as SqliteRow | undefined,
       }
     },
-    exec: sql => database.exec(sql),
     close: () => database.close(),
   }
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
-/** A parsed data column, or undefined when the text is not a JSON object. `data` columns are JSON text in 2.5.1. */
+/** A parsed data column, or undefined when the text is not a JSON object. `data` columns are JSON text in 2.6.7. */
 const object = (value: unknown): Readonly<Record<string, unknown>> | undefined => {
   if (typeof value !== "string") return undefined
   try {

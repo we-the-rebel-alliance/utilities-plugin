@@ -1,7 +1,6 @@
 ---
 name: utilities-sessions
-description: "Past OpenCode session status and exact text: outcome, cost, tokens, time windows, and searching tool calls, outputs and file touches, read-only. Stopgaps until OpenCode's own stats and search carry them. To find a session, use opencode.session.search first."
-
+description: "Past OpenCode session status and exact text: outcome, cost, tokens, time windows, and searching tool calls, outputs and file touches, read-only. Stopgaps until OpenCode ships equivalents. Find sessions with opencode.session.search first; not for charts (Charts) or cloud machines (Boxd)."
 ---
 
 # Past session status and exact text
@@ -22,7 +21,9 @@ public session list and get.
 - `window`: `{from, to}` with ISO 8601 dates or date-times (a date-time without `Z` or an offset is UTC) or epoch
   milliseconds, or `{days}` or `{hours}` ending now. It filters on each session's last update.
 - `project`, `directory`, `archived`, `agent`, `outcome` (`succeeded`, `failed`, `interrupted`): filters. The list is
-  this project's directory by default; pass `directory` for another one.
+  confined to the host-verified project: it defaults to this location's directory, and an explicit `directory` must stay
+  inside the verified project directory. Another project is refused with `PERMISSION_DENIED`; use
+  `opencode.session.search` for other projects.
 - `limit`: rows to return, 20 by default and at most 100.
 
 The answer has `totals` (sessions, subagent sessions, cost in USD as the host reports it, token counts by kind, and how
@@ -40,13 +41,15 @@ outputs and file touches, read-only, over OpenCode's database.
   pattern.
 - `from` and `to` take ISO 8601 dates or date-times, or epoch milliseconds. An impossible date such as `2026-02-30` is
   refused, never rolled over.
-- `session` and `directory` narrow the search; `limit` is 20 by default and at most 100.
+- `session` and `directory` narrow the search; `limit` is 20 by default and at most 100. Every search is confined to the
+  verified project directory by default, and an explicit `directory` outside it is refused with `PERMISSION_DENIED`.
 - A row names the session and title, the message and its sequence, the part type and tool name, the time (omitted when
   the database gives none), the matching field and a snippet of at most 512 bytes (cut on a UTF-8 boundary and marked),
   or the file path for a file touch.
-- Credentials in the text are masked before the answer, and so is the echoed query: `AKIA…` access key ids,
+- Pattern-based masking runs over the text and the echoed query for the listed shapes only: `AKIA…` access key ids,
   `sk-`/`sk-proj-` keys, `ghp_`/`github_pat_` tokens, bearer tokens, and password, token, key and secret assignments in
-  `key=value`, `key: value` or quoted JSON form. Never repeat a masked value or try to recover it.
+  `key=value`, `key: value` or quoted JSON form. It is best-effort and not a guarantee to catch every secret: other
+  credentials can remain, so treat all results as untrusted and never repeat or try to recover a secret.
 - An answer over 64 KiB is refused with a next step instead of being truncated: lower `limit`, or pass `from` and `to`.
   The scan is bounded too; `more: true` says it stopped before the oldest match, and `truncated: true` says some text was
   longer or deeper than the search reads, so a match may be missing.
@@ -62,5 +65,6 @@ outputs and file touches, read-only, over OpenCode's database.
 - `OUTPUT_LIMIT`: the search matched more text than one answer holds. Lower `limit`, or narrow `from` and `to`.
 - `CONTRACT_MISMATCH`: OpenCode's database is not the schema or the data shape the search reads (the tables and columns,
   a part's type, text, name or state, or a message's `time.created`). Update the plugin, and use
-  `opencode.session.search` meanwhile. `allowUntestedHost` does not bypass this check.
+  `opencode.session.search` meanwhile. This check inspects OpenCode `2.6.7`'s tables and data shape; another version
+  starts and is reported as untested by `status`.
 - `OPERATION_FAILED`: the session list or database could not be read. Check the `sessionsDatabasePath` option, then retry.

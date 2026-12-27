@@ -63,7 +63,7 @@ export type FailureCode = Exclude<Availability, "AVAILABLE">
   | "SOURCE_REJECTED" | "SOURCE_CHANGED" | "WAV_INVALID" | "WAV_UNSUPPORTED" | "AUDIO_DURATION_LIMIT"
   | "SPEECH_FAILED" | "BRIDGE_CORRELATION" | "OUTPUT_EXISTS" | "OUTPUT_PATH_MISMATCH" | "DOWNLOAD_FAILED"
   | "STATE_NOT_PRIVATE" | "STATE_FILE_UNSAFE" | "FILE_REJECTED" | "FILE_CHANGED" | "UNSAFE_CLEANUP" | "CLEANUP_FAILED"
-  | "OPERATION_FAILED"
+  | "PERMISSION_DENIED" | "OPERATION_FAILED"
 /** What happened (message) and the next step (hint). Messages name zod paths and config keys, never input values. */
 export interface UtilitiesFailure { readonly code: FailureCode; readonly message: string; readonly hint?: string }
 
@@ -133,6 +133,7 @@ export interface Config {
   readonly stateRoot?: string
   readonly speech?: { readonly assetsDir?: string }
   readonly sessionsDatabasePath?: string
+  /** Accepted and ignored for compatibility with earlier configurations. */
   readonly allowUntestedHost?: boolean
   readonly access?: "all" | "ask-changes" | "read-only"
 }
@@ -205,7 +206,7 @@ type SpeechModelRole = typeof SPEECH_MODEL_ROLES[number]
 export type SpeechAssetRole = "engine" | SpeechModelRole
 /** A release file, cached at `<cacheRoot>/<sha256>/<name>`. */
 export interface SpeechAsset { readonly name: string; readonly url: string; readonly sha256: string; readonly bytes: number }
-/** manifest/speech-assets.json. URLs are `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/v<version>/<file>`. */
+/** manifest/speech-assets.json. Each URL and SHA-256 is pinned in that manifest independently of the plugin release tag. */
 export interface SpeechAssetManifest {
   readonly engines: { readonly [P in Platform]?: SpeechAsset }
   readonly models: { readonly [R in SpeechModelRole]: SpeechAsset }

@@ -1,4 +1,4 @@
--- The OpenCode 2.5.1 session schema, captured read-only from a real database on 2026-12-14.
+-- The OpenCode session schema the read-only stopgap reads; every test row is synthetic.
 -- Tables only, with their indexes: no data, no personal information. Fixtures build from this file.
 CREATE TABLE `project` (
           `id` text PRIMARY KEY,

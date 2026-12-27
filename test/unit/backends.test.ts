@@ -5,8 +5,9 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { NativeBinaries, detectTarget } from "../../src/provider/backends.js"
+import { readNativeManifest } from "../../src/provider/process/install.js"
 import { PLATFORMS } from "../../src/domain/contract.js"
-import { VERSION, fixture, releaseServer } from "../fixtures.js"
+import { NATIVE_TAG, SPEECH_RELEASE, VERSION, fixture, releaseServer } from "../fixtures.js"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url))
 const cleanups: Array<() => unknown> = []
@@ -27,10 +28,10 @@ const built = (): { tag: string; modules: Record<string, Record<string, { execut
   JSON.parse(readFileSync(join(repo, "manifest/native.json"), "utf8"))
 
 /** A package root holding one manifest file (or none), and nothing else. Its cache starts empty. */
-function packageRoot(manifest: string | undefined): { root: string; cache: string } {
+function packageRoot(manifest: string | undefined, version = VERSION): { root: string; cache: string } {
   const root = realpathSync(mkdtempSync(join(TEMP, "utilities-native-")))
   mkdirSync(join(root, "manifest"), { recursive: true })
-  writeFileSync(join(root, "package.json"), JSON.stringify({ name: "native-test", version: VERSION }))
+  writeFileSync(join(root, "package.json"), JSON.stringify({ name: "native-test", version }))
   if (manifest !== undefined) writeFileSync(join(root, "manifest", "native.json"), manifest)
   return { root, cache: join(root, "cache") }
 }
@@ -86,7 +87,7 @@ describe("the release programs", () => {
       const binaries = new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64" })
       await expect(binaries.platform()).resolves.toBeUndefined()
       expect(server.requests.get("native.json")).toBe(1)
-      const cached = join(cache, "native", `v${VERSION}`, "native.json")
+      const cached = join(cache, "native", NATIVE_TAG, "native.json")
       expect(JSON.parse(readFileSync(cached, "utf8"))).toEqual(JSON.parse(released))
       const installed = await binaries.install("time-keep")
       expect(existsSync(installed.path)).toBe(true)
@@ -98,6 +99,52 @@ describe("the release programs", () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  test("fetching native.json uses v<version> for every version including beta prereleases", async () => {
+    const f = await fixture(); cleanups.push(f.cleanup)
+    const cases: readonly (readonly [string, string])[] = [
+      ["0.0.0-beta", "v0.0.0-beta"],
+      ["0.0.0-beta.1", "v0.0.0-beta.1"],
+      ["0.0.12-beta", "v0.0.12-beta"],
+      ["0.0.12", "v0.0.12"],
+    ]
+    for (const [version, tag] of cases) {
+      const { root, cache } = packageRoot(undefined, version)
+      const seen: string[] = []
+      try {
+        const refused = await readNativeManifest(root, {
+          cacheRoot: cache,
+          fetchImpl: async input => { seen.push(String(input)); return new Response(null, { status: 404 }) },
+        }).catch(error => error)
+        expect(refused, version).toMatchObject({ code: "NATIVE_MANIFEST_MISSING" })
+        expect(seen, version).toEqual([`https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/${tag}/native.json`])
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+    expect(NATIVE_TAG).toBe("v0.0.0-beta")
+    const speech = JSON.parse(readFileSync(join(f.root, "manifest", "speech-assets.json"), "utf8")) as { engines: Record<string, { url: string }>; models: Record<string, { url: string }> }
+    for (const asset of [...Object.values(speech.engines), ...Object.values(speech.models)]) {
+      expect(asset.url).toMatch(/^https:\/\/github\.com\/we-the-rebel-alliance\/utilities-plugin\/releases\/download\/v0\.0\.0\//u)
+      expect(asset.url).not.toContain(NATIVE_TAG)
+    }
+  })
+
+  test("the release server serves speech pins at v0.0.0 and native pins at v0.0.0-beta", async () => {
+    const server = await releaseServer(); cleanups.push(server.close)
+    const f = await fixture(); cleanups.push(f.cleanup)
+    server.use(f.files)
+    server.add([...f.nativeFiles, { name: "native.json", content: Buffer.from(readFileSync(join(f.root, "manifest", "native.json"), "utf8")) }])
+    expect(server.url).toBe(SPEECH_RELEASE)
+    expect(server.nativeUrl).toBe(`https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/${NATIVE_TAG}`)
+    const engine = f.files.get("engine")!.name
+    expect((await fetch(`${SPEECH_RELEASE}/${engine}`)).status).toBe(200)
+    expect((await fetch(`${server.nativeUrl}/${engine}`)).status).toBe(404)
+    expect((await fetch(`${server.nativeUrl}/time-keep-darwin-arm64.gz`)).status).toBe(200)
+    expect((await fetch(`${SPEECH_RELEASE}/time-keep-darwin-arm64.gz`)).status).toBe(404)
+    expect((await fetch(`${server.nativeUrl}/native.json`)).status).toBe(200)
+    expect((await fetch(`${SPEECH_RELEASE}/native.json`)).status).toBe(404)
   })
 
   test("a package with no local manifest refuses cleanly when native.json is 404, offline or not JSON", async () => {

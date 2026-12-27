@@ -78,6 +78,7 @@ const FAILURES: { readonly [C in FailureCode]: readonly [message: string, hint?:
   FILE_CHANGED: ["A file changed while the plugin was reading it.", "Retry."],
   UNSAFE_CLEANUP: ["The plugin refused to delete a path outside its own directories.", "Report this with the tools.utilities.diagnose output."],
   CLEANUP_FAILED: ["The plugin could not remove its temporary files.", "Retry. Leftover job directories are removed the next time the plugin starts."],
+  PERMISSION_DENIED: ["This call is outside the verified project or has no authority.", "Run the call in a session for the current project, or use opencode.session.search for another session."],
   OPERATION_FAILED: ["The tool failed unexpectedly.", "Retry. If it persists, call tools.utilities.diagnose."],
 }
 
