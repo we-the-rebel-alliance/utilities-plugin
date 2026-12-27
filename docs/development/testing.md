@@ -62,7 +62,7 @@ build or check step writes it. It keeps the `v0.0.0` pins, whose files are publi
 
 ## The contract pin
 
-`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1`, and
+`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2`, and
 `package-lock.json` resolves the same tag over `git+https`, so a runner with no SSH key installs it. The tag and its
 commit are on [the contract page](../reference/contract.md); move the pin to the contract's next release tag, never a
 branch, and never copy a contract module into this repository.

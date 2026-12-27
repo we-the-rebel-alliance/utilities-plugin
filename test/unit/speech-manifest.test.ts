@@ -92,7 +92,7 @@ function speechWorkspace(version: string, existingTag: string | undefined) {
 
 describe("legacy and staged speech pins", () => {
   test("a beta tree keeps the committed legacy v0.0.0 pins by default and writes staged beta pins only with --tag", () => {
-    const work = speechWorkspace("0.0.0-beta", "v0.0.0")
+    const work = speechWorkspace("0.0.0-beta.1", "v0.0.0")
     const legacy = work.run()
     expect(legacy.status, legacy.stderr).toBe(0)
     const legacyManifest = JSON.parse(readFileSync(join(work.root, "manifest/speech-assets.json"), "utf8")) as { engines: Record<string, { name: string; url: string; sha256: string; bytes: number }>; models: Record<string, { name: string; url: string; sha256: string; bytes: number }> }
@@ -132,8 +132,10 @@ describe("legacy and staged speech pins", () => {
     expect(run.status, run.stderr).toBe(0)
     const manifest = JSON.parse(readFileSync(join(legacy.root, "manifest/speech-assets.json"), "utf8")) as { models: Record<string, { url: string }> }
     expect(manifest.models["tiny-q5_1"]!.url).toContain("/releases/download/v0.0.12/")
-    const noLegacy = speechWorkspace("0.0.0-beta", undefined)
-    expect(noLegacy.run().status).not.toBe(0)
+    for (const beta of ["0.0.0-beta", "0.0.0-beta.1"]) expect(speechWorkspace(beta, undefined).run().status, beta).not.toBe(0)
+    const odd = speechWorkspace("0.0.0-beta.01", "v0.0.0").run()
+    expect(odd.status).not.toBe(0)
+    expect(odd.stderr).toContain("is not of the form")
   })
 })
 

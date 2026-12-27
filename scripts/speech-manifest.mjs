@@ -5,7 +5,7 @@
 // their release names. Each model must match native/model-sources.json; each engine's size and sha256 are read from its
 // file. Speech assets have their own URL pins in this manifest, independent of the native programs' tag; the committed
 // manifest is never rewritten by build, pack or release.
-// The committed manifest keeps the legacy v* pins for the already released files. In a beta tree (`0.0.N-beta`), the
+// The committed manifest keeps the legacy v* pins for the already released files. In a beta tree (`0.0.N-beta` or `0.0.N-beta.M`), the
 // default target is the legacy tag already named by the committed manifest, so regenerating from those files reproduces
 // the legacy pins and never maps them to a beta tag. Pass `--tag beta-v0.0.N` explicitly to write staged beta pins for
 // beta release files; that tag is staged-only verification and publishes nothing while release.yml remains the historic
@@ -24,13 +24,13 @@ if (!from) throw new Error('usage: npm run speech:manifest -- --from <folder of 
 
 const json = async (path) => JSON.parse(await readFile(resolve(root, path), 'utf8'));
 const { version } = await json('package.json');
-const BETA = /^(0\.0\.(?:0|[1-9][0-9]*))-beta$/;
+const BETA = /^(0\.0\.(?:0|[1-9][0-9]*))-beta(?:\.[1-9][0-9]*)?$/;
 const LEGACY_TAG = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const STAGED_TAG = /^beta-v0\.0\.(0|[1-9][0-9]*)$/;
 const legacyTag = (tag) => typeof tag === 'string' && LEGACY_TAG.test(tag) && !tag.includes('-beta');
 const beta = BETA.exec(version);
 if (version.includes('-beta') && !beta) {
-  throw new Error(`package.json version ${version} is not the exact 0.0.N-beta form`);
+  throw new Error(`package.json version ${version} is not of the form 0.0.N-beta or 0.0.N-beta.M`);
 }
 const RELEASE_BASE = (tag) => `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/${tag}/`;
 const legacyTagFromManifest = async () => {
