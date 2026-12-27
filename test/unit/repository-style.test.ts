@@ -171,15 +171,15 @@ describe("the repository style", () => {
       readonly devDependencies?: Readonly<Record<string, string>>
       readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
     }
-    expect(pkg.version).toBe("0.0.0-beta")
+    expect(pkg.version).toBe("0.0.0-beta.1")
     expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2",
     )
     expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.6.7")
     expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.6.7")
     expect(pkg.capabilities.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
     const lock = read("package-lock.json")
-    expect(lock).toContain("db6f0b6c3d407022e0ec8527df9063589a33fc10")
+    expect(lock).toContain("e6eb2d0715665d27fbe5f921171c5de224d2c3bd")
     expect(lock, "package-lock.json resolves the contract over a git+ssh URL").not.toContain("git+ssh:")
     expect(lock, "package-lock.json holds a stale contract commit").not.toContain("998140ecede77730e394dbde4dbdbc5fdb253557")
   })
