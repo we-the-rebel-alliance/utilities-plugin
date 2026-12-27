@@ -1,6 +1,9 @@
+import { generateKeyPairSync } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
+import { signGrant, verifyGrant, type GrantRequest } from "@we-the-rebel-alliance/plugin-contract/grant"
+import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createHandlers } from "../../src/handlers/index.js"
 import { manifest, version } from "../../src/manifest.js"
@@ -9,15 +12,31 @@ import { calendar } from "../fixtures.js"
 
 /**
  * The conformance evidence: `fixtures/conformance.json`, recorded from the plugin's own handlers. It holds the status
- * answer, the one bus event a write emits, the namespace text and a valid input for each planning read, which T1 uses
- * to reach the permission gate of its commit. Regenerate it with `UPDATE_FIXTURES=1 npm test`; the test fails when it
- * drifts.
+ * answer, the one bus event a write emits, the namespace text, a valid input for each planning read (which T1 uses to
+ * reach the permission gate of its commit), the non-local `utilities.timer.delete` preview and commit, and the five
+ * grant cases #40 names signed with a fresh ephemeral key (only the public key is recorded). Regenerate it with
+ * `UPDATE_FIXTURES=1 npx vitest run test/conformance/fixture.test.ts`; the test fails when it drifts.
  */
 const file = fileURLToPath(new URL("../../fixtures/conformance.json", import.meta.url))
+const PLUGIN = "@we-the-rebel-alliance/utilities-plugin"
+const DELETE_ACTION = "utilities.timer.delete"
+const DELETE_CAPABILITY = "timer_delete"
+const GRANT_NOW = 1_800_000_000
 
-/** The provider's answers, as the recorded status and the recorded write see them. */
+/** The inputs T1 needs to reach the permission gate of each commit, through its planning read. The recorder redacts
+ * the timer name as personal data, so the fixture carries its placeholder and this test uses the same value. */
+const RPC_INPUTS = {
+  plan_timer_set: { name: "<redacted:personal>", deadline: "2027-01-01T00:00:00Z" },
+  plan_timer_delete: { name: "<redacted:personal>" },
+  plan_speech_synthesize: { text: "hello" },
+  plan_native_install: {},
+  plan_speech_install: {},
+}
+
+/** The provider's answers, as the recorded status and the recorded writes see them. */
 const provider: Provider = {
-  invoke: async () => calendar,
+  invoke: async (tool) =>
+    tool === "timer_delete" ? { name: RPC_INPUTS.plan_timer_delete.name, deleted: true, deleted_tags: 0 } : calendar,
   runtimeStatus: async () => ({
     platform: { target: "linux-x64-gnu", availability: "AVAILABLE" },
     modules: { time: { availability: "AVAILABLE" }, weather: { availability: "AVAILABLE" }, speech: { availability: "AVAILABLE" } },
@@ -54,14 +73,99 @@ function call(emitted: string[]): Pick<MethodCall, "account" | "signal" | "ungua
   }
 }
 
-/** The inputs T1 needs to reach the permission gate of each commit, through its planning read. The recorder redacts
- * the timer name as personal data, so the fixture carries its placeholder and this test uses the same value. */
-const RPC_INPUTS = {
-  plan_timer_set: { name: "<redacted:personal>", deadline: "2027-01-01T00:00:00Z" },
-  plan_timer_delete: { name: "<redacted:personal>" },
-  plan_speech_synthesize: { text: "hello" },
-  plan_native_install: {},
-  plan_speech_install: {},
+interface RecordedGrantCase {
+  readonly name: string
+  readonly token: string
+  readonly input: unknown
+  readonly request: Readonly<Record<string, unknown>>
+  readonly store: { readonly used: readonly string[] }
+  readonly expect: { readonly ok: boolean; readonly code?: string }
+}
+
+interface RecordedGrants {
+  readonly publicKey: string
+  readonly cases: readonly RecordedGrantCase[]
+}
+
+/** A valid grant and the four refusals #40 names, signed by an ephemeral key that is never persisted. */
+function recordGrants(): RecordedGrants {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519")
+  const publicPem = publicKey.export({ type: "spki", format: "pem" }).toString()
+  const input = RPC_INPUTS.plan_timer_delete
+  const hash = manifestHash(manifest)
+  const consumer = "consumer:fixture"
+  const base = {
+    key: privateKey,
+    kid: "host_2026_12",
+    audience: PLUGIN,
+    consumer,
+    capability: DELETE_CAPABILITY,
+    account: "default",
+    act: DELETE_ACTION,
+    manifest: hash,
+    cfm: true as const,
+  }
+  const request = {
+    act: DELETE_ACTION,
+    actions: { [DELETE_ACTION]: "required" },
+    audience: PLUGIN,
+    consumer,
+    capability: DELETE_CAPABILITY,
+    account: "default",
+    scope: {},
+    manifest: hash,
+    now: GRANT_NOW,
+  }
+  const token = signGrant({ ...base, input, iat: GRANT_NOW - 5, exp: GRANT_NOW + 55, jti: "utilities_valid_1" })
+  return {
+    publicKey: publicPem,
+    cases: [
+      { name: "valid", token, input, request, store: { used: [] }, expect: { ok: true } },
+      {
+        name: "wrong audience",
+        token: signGrant({ ...base, audience: "@we-the-rebel-alliance/other-plugin", input, iat: GRANT_NOW - 5, exp: GRANT_NOW + 55, jti: "utilities_wrong_aud_1" }),
+        input,
+        request,
+        store: { used: [] },
+        expect: { ok: false, code: "GRANT_AUDIENCE_MISMATCH" },
+      },
+      {
+        name: "replayed",
+        token,
+        input,
+        request,
+        store: { used: ["utilities_valid_1"] },
+        expect: { ok: false, code: "GRANT_REPLAYED" },
+      },
+      {
+        name: "expired",
+        token: signGrant({ ...base, input, iat: GRANT_NOW - 120, exp: GRANT_NOW - 60, jti: "utilities_expired_1" }),
+        input,
+        request,
+        store: { used: [] },
+        expect: { ok: false, code: "GRANT_EXPIRED" },
+      },
+      {
+        name: "digest mismatch",
+        token: signGrant({ ...base, input: { name: "other-timer" }, iat: GRANT_NOW - 5, exp: GRANT_NOW + 55, jti: "utilities_digest_1" }),
+        input,
+        request,
+        store: { used: [] },
+        expect: { ok: false, code: "GRANT_DIGEST_MISMATCH" },
+      },
+    ],
+  }
+}
+
+/** The `kid` named in a compact grant token's header. */
+function kidOf(token: string): string {
+  const header = JSON.parse(Buffer.from(token.split(".")[0] ?? "", "base64url").toString("utf8")) as { kid?: unknown }
+  return typeof header.kid === "string" ? header.kid : "host"
+}
+
+function withoutGrants(value: Record<string, unknown>): Record<string, unknown> {
+  const { grants: _grants, ...rest } = value
+  return rest
 }
 
 describe("conformance fixture", () => {
@@ -70,14 +174,49 @@ describe("conformance fixture", () => {
     const status = await handlers["status"]!.run({}, call(emitted) as MethodCall)
     const plan = await handlers["plan_timer_set"]!.run(RPC_INPUTS.plan_timer_set, call(emitted) as MethodCall)
     await handlers["timer_set"]!.run({}, { ...call(emitted), plan } as MethodCall)
-    const recorded = {
-      $comment: "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, and a valid input per planning read, which T1 uses to reach its commit's permission gate. Regenerate with UPDATE_FIXTURES=1 npm test.",
-      plugin: "@we-the-rebel-alliance/utilities-plugin",
+    const deletePlan = (await handlers["plan_timer_delete"]!.run(RPC_INPUTS.plan_timer_delete, call(emitted) as MethodCall)) as Record<string, unknown>
+    const deleteCommit = await handlers["timer_delete"]!.run({}, { ...call(emitted), plan: deletePlan } as MethodCall)
+    const { method: _method, ...deletePreview } = deletePlan
+    const grants = recordGrants()
+    const recorded: Record<string, unknown> = {
+      $comment: "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, a valid input per planning read (which T1 uses to reach its commit's permission gate), the non-local utilities.timer.delete preview and commit, and the five grant cases #40 names signed by a discarded ephemeral key. Regenerate with UPDATE_FIXTURES=1 npx vitest run test/conformance/fixture.test.ts.",
+      plugin: PLUGIN,
       events: { emitted: [...new Set(emitted)].sort(), status },
+      actions: [
+        {
+          id: DELETE_ACTION,
+          preview: { answer: deletePreview },
+          commit: { answer: deleteCommit },
+        },
+      ],
+      grants,
       rpc: { inputs: RPC_INPUTS },
       namespace: manifest.plugin.summary,
     }
     if (process.env["UPDATE_FIXTURES"] === "1") writeFileSync(file, `${JSON.stringify(recorded, null, 2)}\n`)
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(recorded)
+    const committed = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>
+    expect(withoutGrants(committed)).toEqual(withoutGrants(recorded))
+    const committedGrants = committed["grants"] as RecordedGrants | undefined
+    expect(typeof committedGrants?.publicKey).toBe("string")
+    expect(committedGrants!.publicKey.trim().length).toBeGreaterThan(0)
+    expect(committedGrants!.cases.map((entry) => entry.name)).toEqual(grants.cases.map((entry) => entry.name))
+    for (const entry of committedGrants!.cases) {
+      const used = new Set(entry.store.used)
+      const outcome = await verifyGrant({
+        ...entry.request,
+        grant: entry.token,
+        input: entry.input,
+        keys: { keys: { [kidOf(entry.token)]: committedGrants!.publicKey } },
+        store: {
+          consume: async (claims: { jti: string }) => {
+            if (used.has(claims.jti)) return false
+            used.add(claims.jti)
+            return true
+          },
+        },
+      } as unknown as GrantRequest)
+      expect(outcome.ok, entry.name).toBe(entry.expect.ok)
+      if (!outcome.ok) expect(outcome.code, entry.name).toBe(entry.expect.code)
+    }
   })
 })

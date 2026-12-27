@@ -87,7 +87,7 @@ describe("declared actions", () => {
     for (const action of ACTIONS) {
       const declared = manifest.actions.find(entry => entry.id === action.id)
       expect(declared, action.id).toBeDefined()
-      expect(declared).toMatchObject({ effects: ["local"], reversible: false, preview: action.preview, commit: action.commit })
+      expect(declared).toMatchObject({ effects: [action.id === "utilities.timer.delete" ? "irreversible" : "local"], reversible: false, preview: action.preview, commit: action.commit })
       expect(manifest.methods[action.preview]).toMatchObject({ class: "read", plans: true })
       expect(manifest.methods[action.commit]).toMatchObject({ commits: action.preview })
       expect(manifest.methods[action.preview]!.class).toBe("read")
@@ -112,7 +112,7 @@ describe("declared actions", () => {
       expect(/[\r\n]/.test(action.title + action.description), action.id).toBe(false)
       expect(action.reversible, action.id).toBe(false)
       expect(action.undo, action.id).toBeUndefined()
-      expect(action.effects, action.id).toEqual(["local"])
+      expect(action.effects, action.id).toEqual([action.id === "utilities.timer.delete" ? "irreversible" : "local"])
       expect(action.preview, action.id).not.toBe(action.commit)
       expect(manifest.methods[action.commit]!.class, action.id).toBe(classes.get(action.id))
     }

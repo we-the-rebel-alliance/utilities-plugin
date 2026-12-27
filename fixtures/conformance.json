@@ -1,5 +1,5 @@
 {
-  "$comment": "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, and a valid input per planning read, which T1 uses to reach its commit's permission gate. Regenerate with UPDATE_FIXTURES=1 npm test.",
+  "$comment": "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, a valid input per planning read (which T1 uses to reach its commit's permission gate), the non-local utilities.timer.delete preview and commit, and the five grant cases #40 names signed by a discarded ephemeral key. Regenerate with UPDATE_FIXTURES=1 npx vitest run test/conformance/fixture.test.ts.",
   "plugin": "@we-the-rebel-alliance/utilities-plugin",
   "events": {
     "emitted": [
@@ -7,7 +7,7 @@
     ],
     "status": {
       "name": "utilities",
-      "version": "0.0.0-beta.1",
+      "version": "0.0.0-beta.2",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -19,6 +19,173 @@
       "unguardedAgents": [],
       "nextStep": null
     }
+  },
+  "actions": [
+    {
+      "id": "utilities.timer.delete",
+      "preview": {
+        "answer": {
+          "output": {
+            "name": "<redacted:personal>"
+          },
+          "changes": [
+            "Delete timer <redacted:personal>"
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "name": "<redacted:personal>",
+            "deleted": true,
+            "deleted_tags": 0
+          },
+          "trust": "untrusted"
+        }
+      }
+    }
+  ],
+  "grants": {
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAEbPWnMvmeChjannnpUk+kRcGKVWljRwMcGQBoM1k/8E=\n-----END PUBLIC KEY-----\n",
+    "cases": [
+      {
+        "name": "valid",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.ascPl0StoY1eHBZnONUiLQbLEmX6VMSDa766Ho5lbNRf5-jBalWR_jR7I6RLMB0C6Jl-xcCJpL4JA_5akMrgDw",
+        "input": {
+          "name": "<redacted:personal>"
+        },
+        "request": {
+          "act": "utilities.timer.delete",
+          "actions": {
+            "utilities.timer.delete": "required"
+          },
+          "audience": "@we-the-rebel-alliance/utilities-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "timer_delete",
+          "account": "default",
+          "scope": {},
+          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": true
+        }
+      },
+      {
+        "name": "wrong audience",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Zml4dHVyZSIsImNhcGFiaWxpdHkiOiJ0aW1lcl9kZWxldGUiLCJhY2NvdW50IjoiZGVmYXVsdCIsInNjb3BlIjp7fSwiYWN0IjoidXRpbGl0aWVzLnRpbWVyLmRlbGV0ZSIsImRpZ2VzdCI6InNoYTI1NjpkMmQwYzYyZTY4MTZkZDhkYmU2MDYzMzhjOGM1OGZmNDIzZDliNGM5ZDU3NzJjMzA3ZmE5NTQ0NjFjNjQ5NGUwIiwibWFuaWZlc3QiOiJzaGEyNTY6YjlkODVjZTJlZTc3MWExNWM3NGQ0OTk0MDAyYjZmZmM3OWY0ZDRlZDQ2MDAxYjZmMmQzOTZmM2JkMzUxMGJlMSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJ1dGlsaXRpZXNfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.vHE74vAKHJdF_7Z1AYtTquBHQYbsxXWglHPkLWLCy8_GymwGeMhH9IyhleW4K_9-XfC1e3ySvMiivxnOMdVUCQ",
+        "input": {
+          "name": "<redacted:personal>"
+        },
+        "request": {
+          "act": "utilities.timer.delete",
+          "actions": {
+            "utilities.timer.delete": "required"
+          },
+          "audience": "@we-the-rebel-alliance/utilities-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "timer_delete",
+          "account": "default",
+          "scope": {},
+          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_AUDIENCE_MISMATCH"
+        }
+      },
+      {
+        "name": "replayed",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.ascPl0StoY1eHBZnONUiLQbLEmX6VMSDa766Ho5lbNRf5-jBalWR_jR7I6RLMB0C6Jl-xcCJpL4JA_5akMrgDw",
+        "input": {
+          "name": "<redacted:personal>"
+        },
+        "request": {
+          "act": "utilities.timer.delete",
+          "actions": {
+            "utilities.timer.delete": "required"
+          },
+          "audience": "@we-the-rebel-alliance/utilities-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "timer_delete",
+          "account": "default",
+          "scope": {},
+          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "now": 1800000000
+        },
+        "store": {
+          "used": [
+            "utilities_valid_1"
+          ]
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_REPLAYED"
+        }
+      },
+      {
+        "name": "expired",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk4ODAsImV4cCI6MTc5OTk5OTk0MCwianRpIjoidXRpbGl0aWVzX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.kSLGo2gtDsw_iEZv4axTtuH74LVRnlMQYYlBd0iD5LlEc_3DZ2GF9yhgoBWaXFZn0XaCXlMtDoOoiqQKZTECDQ",
+        "input": {
+          "name": "<redacted:personal>"
+        },
+        "request": {
+          "act": "utilities.timer.delete",
+          "actions": {
+            "utilities.timer.delete": "required"
+          },
+          "audience": "@we-the-rebel-alliance/utilities-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "timer_delete",
+          "account": "default",
+          "scope": {},
+          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_EXPIRED"
+        }
+      },
+      {
+        "name": "digest mismatch",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6OWMzNzQ5NDhiY2ZiMmNlMDI2YTAzZDRmMDkwODZmMTg2YWVjMWRiZjYzMDU2Yzg2NWZhM2MzNGQ3MDNiNTlmYSIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.cFP7tKWFphdRMm6DXU4VxTyj6ClSp4fuafszyDuPbtRti2-E-b6nKZGZAkXsDt0bvsa5iYIwIQYSUmJSxZqdCw",
+        "input": {
+          "name": "<redacted:personal>"
+        },
+        "request": {
+          "act": "utilities.timer.delete",
+          "actions": {
+            "utilities.timer.delete": "required"
+          },
+          "audience": "@we-the-rebel-alliance/utilities-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "timer_delete",
+          "account": "default",
+          "scope": {},
+          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_DIGEST_MISMATCH"
+        }
+      }
+    ]
   },
   "rpc": {
     "inputs": {

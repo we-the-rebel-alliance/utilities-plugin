@@ -102,14 +102,11 @@ type Workflow = {
   readonly concurrency?: string | { readonly group?: string }
 }
 
-/** A GitHub Actions expression. The `$` is concatenated so no string holds a template placeholder. */
-const expression = (body: string) => `$${`{{ ${body} }}`}`
-
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
 
 /** The org's release workflow, pinned to the commit this repository reviewed. A CI-class workflow may follow `master`
  * instead, which decision 0058 allows. */
-const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9"
+const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@64850cb36b2609c4b3a5b31053497585c420ce78"
 const WORKFLOWS = "we-the-rebel-alliance/.github/.github/workflows/"
 /** A CI-class workflow: `master`, or a 40-character commit the repository reviewed. */
 const ciClass = (name: string) => new RegExp(`^${WORKFLOWS}${name}@(?:master|[a-f0-9]{40})$`, "u")
@@ -171,15 +168,15 @@ describe("the repository style", () => {
       readonly devDependencies?: Readonly<Record<string, string>>
       readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
     }
-    expect(pkg.version).toBe("0.0.0-beta.1")
+    expect(pkg.version).toBe("0.0.0-beta.2")
     expect(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.3",
     )
     expect(pkg.devDependencies?.["@opencode/plugin"]).toBe("2.6.7")
     expect(pkg.devDependencies?.["@opencode/sdk"]).toBe("2.6.7")
     expect(pkg.capabilities.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
     const lock = read("package-lock.json")
-    expect(lock).toContain("e6eb2d0715665d27fbe5f921171c5de224d2c3bd")
+    expect(lock).toContain("adf52f959f68bab604d8a28c457f7d60a1517986")
     expect(lock, "package-lock.json resolves the contract over a git+ssh URL").not.toContain("git+ssh:")
     expect(lock, "package-lock.json holds a stale contract commit").not.toContain("998140ecede77730e394dbde4dbdbc5fdb253557")
   })
@@ -358,16 +355,18 @@ describe("the repository style", () => {
     const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
     const release = jobs["release"]
     expect(release?.uses).toBe(RELEASE)
-    expect(release?.permissions).toMatchObject({ contents: "write" })
+    expect(release?.permissions).toMatchObject({ contents: "write", actions: "read" })
     expect(release?.["with"]).toMatchObject({
       runner: "boxd-public",
-      // The native files the `native` job staged join `release/` before the sums is written.
-      "extra-artifact": expression("needs.native.outputs.present == 'true' && 'native-files' || ''"),
+      // The reusable workflow's read-only `extra` job runs the staging script before `SHA256SUMS` is written.
+      "extra-build": "bash scripts/stage-native.sh",
+      "extra-build-actions-read": true,
     })
+    expect(release?.["with"]?.["extra-artifact"]).toBeUndefined()
     // The reusable workflow creates the Release. No other job runs a release command of its own, and nothing uploads an
     // asset after the Release exists.
     const verify = jobs["verify"]
-    expect(verify?.needs).toEqual(expect.arrayContaining(["release"]))
+    expect(verify?.needs).toBe("release")
     expect((verify?.steps ?? []).map(step => step.run ?? "").join("\n")).toContain("sha256sum -c SHA256SUMS")
     for (const [name, job] of Object.entries(jobs)) {
       const runs = (job.steps ?? []).map(step => step.run ?? "").join("\n")
@@ -416,30 +415,24 @@ describe("the repository style", () => {
     expect(read("docs/fonts/openmono/OFL.txt")).toContain("SIL Open Font License")
   })
 
-  test("native staging passes exactly the manifest's files to the release, never a directory", () => {
-    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
-    const stage = (jobs["native"]?.steps ?? []).find(step => step.run?.includes("attach-native.mjs"))
-    expect(stage?.env?.["GH_TOKEN"]).toBeDefined()
-    expect(stage?.run).toContain('--out "$RUNNER_TEMP/native-files/native"')
-    expect(stage?.run).toContain('cp manifest/native.json "$RUNNER_TEMP/native-files/native.json"')
-    expect(stage?.run).toContain('scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native"')
-    expect(stage?.run).not.toContain("native-files/*")
-    const upload = (jobs["native"]?.steps ?? []).find(step => step.uses?.includes("actions/upload-artifact"))
-    expect(upload?.["with"]).toMatchObject({ name: "native-files", path: `${expression("runner.temp")}/native-files` })
+  test("native staging passes exactly the manifest's files to EXTRA_DIR, never a directory", () => {
+    const script = read("scripts/stage-native.sh")
+    expect(script).toContain('--manifest "$manifest_file" --out "$EXTRA_DIR/native"')
+    expect(script).toContain('cp "$manifest_file" "$EXTRA_DIR/native.json"')
+    expect(script).toContain('scripts/release-assets.mjs "$EXTRA_DIR/native"')
+    expect(script).not.toContain('"$EXTRA_DIR/*"')
   })
 
-  test("the native-files artifact holds only native.json and the staged programs", () => {
-    // Every regular file under the artifact becomes a Release asset, because the reusable release copies each one into
+  test("the staged extra directory holds only native.json and the staged programs", () => {
+    // Every regular file under EXTRA_DIR becomes a Release asset, because the reusable release copies each one into
     // `release/` before the sums is written. A stray file here is a thirteenth asset and a failed `verify`.
-    const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
-    const stage = (jobs["native"]?.steps ?? []).find(step => step.run?.includes("attach-native.mjs"))
-    const script = stage?.run ?? ""
-    // Nothing is written inside the artifact folder but the two things the Release carries.
+    const script = read("scripts/stage-native.sh")
+    // Nothing is written inside EXTRA_DIR but the two things the Release carries.
     for (const line of script.split("\n").filter(line => line.includes(">"))) {
-      expect(line, `the staging step writes inside native-files: ${line}`).not.toMatch(/>\s*"?\$RUNNER_TEMP\/native-files/u)
+      expect(line, `the staging script writes inside EXTRA_DIR: ${line}`).not.toMatch(/>\s*"?\$EXTRA_DIR/u)
     }
     // Anything else under the folder stops the job before the artifact is uploaded.
-    expect(script).toContain('find "$RUNNER_TEMP/native-files" -type f ! -path "$RUNNER_TEMP/native-files/native.json"')
+    expect(script).toContain('find "$EXTRA_DIR" -type f ! -path "$EXTRA_DIR/native.json"')
   })
 
   test("the sums helper is the one checker of the release's list", () => {
@@ -451,11 +444,11 @@ describe("the repository style", () => {
   test("a verification job reads the finished Release back the way a host reads it", () => {
     const jobs = workflow(".github/workflows/release.yml").jobs ?? {}
     const verify = (jobs["verify"]?.steps ?? []).map(step => step.run ?? "").join("\n")
-    expect(jobs["verify"]?.needs).toEqual(expect.arrayContaining(["release", "native"]))
+    expect(jobs["verify"]?.needs).toBe("release")
     expect(verify).toContain("gh release download \"$GITHUB_REF_NAME\" --repo \"$GITHUB_REPOSITORY\" --dir")
     expect(verify).toContain("sha256sum -c SHA256SUMS")
     expect(verify).toContain('scripts/release-sums.mjs" --check .')
-    expect(verify).toContain('if [ "$PRESENT" = "true" ]; then expected=12; fi')
+    expect(verify).toContain("expected=12")
   })
 
   test("a CI-class reusable workflow follows master or a reviewed commit, and a release workflow pins one", () => {

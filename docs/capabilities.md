@@ -52,7 +52,7 @@ Every method and bus event the manifest declares.
 | Action | Effects | Preview | Commit |
 |---|---|---|---|
 | `utilities.timer.set` | local | `plan_timer_set` | `timer_set` |
-| `utilities.timer.delete` | local | `plan_timer_delete` | `timer_delete` |
+| `utilities.timer.delete` | irreversible | `plan_timer_delete` | `timer_delete` |
 | `utilities.speech.synthesize` | local | `plan_speech_synthesize` | `speech_synthesize` |
 | `utilities.native.install` | local | `plan_native_install` | `native_install` |
 | `utilities.speech.install` | local | `plan_speech_install` | `speech_install` |

@@ -22,7 +22,7 @@ describe("the v2 manifest", () => {
     if (!installed.ok) return
     expect(installed.value.manifest.version).toBe(2)
     expect(installed.value.manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
-    expect(installed.value.version).toBe("0.0.0-beta.1")
+    expect(installed.value.version).toBe("0.0.0-beta.2")
   })
 
   test("declares no accounts, no sources, no MCP passthrough and no account option", () => {
@@ -55,12 +55,12 @@ describe("the v2 manifest", () => {
     expect("allowUntestedHost" in loadConfig({ allowUntestedHost: true })).toBe(false)
   })
 
-  test("every action is local, explicit, irreversible without an undo action, and every read is allowed", () => {
+  test("every action is explicit, irreversible without an undo action, and every read is allowed", () => {
     expect(manifest.actions).toHaveLength(5)
     for (const action of manifest.actions) {
       expect(action.title.trim(), action.id).not.toBe("")
       expect(action.description.trim(), action.id).not.toBe("")
-      expect(action.effects, action.id).toEqual(["local"])
+      expect(action.effects, action.id).toEqual([action.id === "utilities.timer.delete" ? "irreversible" : "local"])
       expect(action.reversible, action.id).toBe(false)
       expect(action.undo, action.id).toBeUndefined()
       expect(manifest.methods[action.preview]?.class).toBe("read")
