@@ -38,7 +38,7 @@ plugin-contract · native speech · OpenMono docs
 Utilities gives an OpenCode agent the small, exact answers it otherwise guesses: the time in a named zone, a date's
 weekday and ISO week, holidays and working days, project timers, Open-Meteo weather, and on-device speech. Every answer
 runs on the machine that runs the agent, except a weather request, and every tool says what it does and what it refuses.
-It is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.2 with
+It is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.3 with
 manifest version 2, for a person who wants those answers to be right without a web search or a second service.
 
 ## What it does
@@ -76,14 +76,14 @@ manifest version 2, for a person who wants those answers to be right without a w
   [tavily-plugin](https://github.com/we-the-rebel-alliance/tavily-plugin)'s. `sessions` and `sessions_grep` are read-only
   stopgaps, and each names the OpenCode feature that deletes it.
 - **Publishes:** the tag `v<version>` on the 0.0.x line and its GitHub Release, carrying the packed npm tarball of
-  `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` from plugin-kit on plugin-contract v0.0.0-beta.2 and a
+  `@we-the-rebel-alliance/utilities-plugin`, `conformance.json` from plugin-kit on plugin-contract v0.0.0-beta.3 and a
   `SHA256SUMS` that names every asset by bare file name, plus `native.json` at schema 1 with the `time-keep` and
   `weather-signal` programs it pins by SHA-256; a tag whose commit has no successful native run is not released. The
   release owner's bot adds the `utilities-speech` engines and the four speech files, each pinned by SHA-256 in
   `manifest/speech-assets.json`. The tag installs the committed `dist/index.js`, whose manifest is at
-  `capabilities.version` 2 on plugin-contract v0.0.0-beta.2; nothing is published to npm.
-- **Consumes:** plugin-contract at `v0.0.0-beta.2`, pinned in `package.json` by tag over `git+https` and in
-  `package-lock.json` by commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`; OpenCode's plugin API and SDK
+  `capabilities.version` 2 on plugin-contract v0.0.0-beta.3; nothing is published to npm.
+- **Consumes:** plugin-contract at `v0.0.0-beta.3`, pinned in `package.json` by tag over `git+https` and in
+  `package-lock.json` by commit `adf52f959f68bab604d8a28c457f7d60a1517986`; OpenCode's plugin API and SDK
   2.6.7, pinned by version and `sha512` integrity; `time-keep` and `weather-signal`, built from `native/time-keep` and
   `native/weather-signal` in this repository by `scripts/native-build.sh` with `--locked`; the speech bridge's
   `aurum-core` at revision
@@ -95,7 +95,7 @@ manifest version 2, for a person who wants those answers to be right without a w
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.2/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.3/docs/reference/presentation.md).
 This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
@@ -123,7 +123,7 @@ This plugin declares no separate account flow. Check service and local prerequis
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2
 opencode
 ```
 
@@ -172,7 +172,7 @@ guide.
 
 ## Release
 
-`v0.0.0-beta.1` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`v0.0.0-beta.2` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
 `release.yml`; the version and the `CHANGELOG.md` section are prepared in one pull request. Nothing is published to npm
 and no published asset is ever replaced: a consumer pins the tag, and the committed `dist/index.js` is what the tag
 installs.
@@ -233,7 +233,7 @@ MIT. See [LICENSE](LICENSE).
 | Action | Effects | Preview | Commit |
 |---|---|---|---|
 | `utilities.timer.set` | local | `plan_timer_set` | `timer_set` |
-| `utilities.timer.delete` | local | `plan_timer_delete` | `timer_delete` |
+| `utilities.timer.delete` | irreversible | `plan_timer_delete` | `timer_delete` |
 | `utilities.speech.synthesize` | local | `plan_speech_synthesize` | `speech_synthesize` |
 | `utilities.native.install` | local | `plan_native_install` | `native_install` |
 | `utilities.speech.install` | local | `plan_speech_install` | `speech_install` |

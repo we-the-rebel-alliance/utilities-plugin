@@ -54,7 +54,7 @@ holds it on a twelve-file release.
 ## What a consumer installs
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2
 ```
 
 A release tree has no `manifest/native.json`, so `native_install` fetches `native.json` from the `v<version>` release,

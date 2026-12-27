@@ -1,4 +1,3 @@
-// Timezone lookup and conversion behavior is implemented in JOE-168.
 use std::str::FromStr;
 
 use chrono::{

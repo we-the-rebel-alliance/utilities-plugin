@@ -4,11 +4,11 @@ name: Release
 # release workflow: the tarball `npm pack` builds, `conformance.json`, and bare-filename `SHA256SUMS`, from the committed
 # `dist/` as it is. Nothing is published to npm; the Release is the publication.
 #
-# This plugin also ships the native programs its `native_install` method downloads, so `native` stages them before any
-# Release exists, from the successful `native.yml` run on the tagged commit, and checks every program against the
-# manifest that run attested. The `release` job names that artifact as `extra-artifact`, so its files join `release/`
-# before `SHA256SUMS` is written: the Release is created once, and carries one sums over every asset. Nothing is
-# uploaded afterwards, so a published asset is never replaced.
+# This plugin also ships the native programs its `native_install` method downloads. The reusable workflow's read-only
+# `extra` job runs `scripts/stage-native.sh` (with `actions: read` and `GH_TOKEN` scoped only to that step), which waits
+# for the successful `native.yml` run on the tagged commit, verifies every program against the attested manifest, and
+# stages them into `$EXTRA_DIR`. They join `release/` before `SHA256SUMS` is written: the Release is created once, and
+# carries one sums over every asset. Nothing is uploaded afterwards, so a published asset is never replaced.
 #
 # A host that keeps nothing when a release carries a file its sums does not name refuses such a Release (metal#452,
 # utilities-plugin#67), so `verify` reads the Release back the way a host reads it: every asset is downloaded,
@@ -39,120 +39,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  native:
-    name: stage the native files
-    runs-on: boxd-public
-    # The wait below can run for up to 40 minutes after this job starts, so the job's own timeout leaves room for it
-    # and for the staging that follows.
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      present: ${{ steps.native.outputs.present }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      # The native workflow uploads the manifest it built for every platform, with the run id the files are pinned to.
-      # It must be the run on the tagged commit: the release uses that manifest and those artifacts, never a locally
-      # generated placeholder.
-      #
-      # The tag is pushed on the same commit as the `master` push, so `native.yml` is usually still running when this
-      # job starts: a lookup that asks only for a run that has already succeeded finds none, and the Release would carry
-      # no `native.json` and no programs, which a host then refuses with NATIVE_FILES_MISSING and cannot install around.
-      # So this waits for the run on the tagged commit and fails the release unless it succeeded. Never a Release that
-      # omits the files the plugin's own `native_install` downloads.
-      - name: Wait for the tagged commit's native run, and require it to succeed
-        id: native
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          deadline=$((SECONDS + 2400))
-          run=""
-          # The run is created by the same push that carried the tag, so it appears within seconds; the wait is for the
-          # run's own arrival and then for its end, never a substitute for one that failed.
-          while [ -z "$run" ]; do
-            run="$(gh run list --workflow native.yml --branch master --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
-            [ -n "$run" ] && break
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::no native run was started for $GITHUB_SHA; $TAG would publish no native.json and no programs, so it is not released."
-              exit 1
-            fi
-            sleep 15
-          done
-          while :; do
-            state="$(gh run view "$run" --json status,conclusion --jq '(.status + " " + .conclusion)')"
-            status="${state%% *}"
-            conclusion="${state##* }"
-            [ "$status" = "completed" ] && break
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::the native run $run for $GITHUB_SHA was still $status after the release's wait; $TAG is not released."
-              exit 1
-            fi
-            sleep 15
-          done
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::the native run $run for $GITHUB_SHA ended $conclusion; $TAG would publish no native.json and no programs, so it is not released."
-            exit 1
-          fi
-          gh run download "$run" --name native-manifest --dir "$RUNNER_TEMP/native-manifest"
-          node scripts/release-manifest.mjs "$RUNNER_TEMP/native-manifest/native.json" "$TAG" "$GITHUB_SHA"
-          cp "$RUNNER_TEMP/native-manifest/native.json" manifest/native.json
-          echo "present=true" >> "$GITHUB_OUTPUT"
-      # The native programs `manifest/native.json` pins, verified against it and attested by the native run. Speech is
-      # not staged here: the release owner's bot carries the pinned speech bytes across a re-cut. The job above never
-      # reaches this step without a successful native run, so a Release that a host cannot install from is never cut.
-      - name: Stage the pinned native files
-        if: steps.native.outputs.present == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/native-files/native"
-          node scripts/attach-native.mjs --out "$RUNNER_TEMP/native-files/native"
-          cp manifest/native.json "$RUNNER_TEMP/native-files/native.json"
-          # Checked here, so a missing or unnamed file stops the staging before the artifact is uploaded. The listing
-          # goes outside `native-files`: every file in that folder becomes a Release asset, so nothing else may live
-          # there.
-          node scripts/release-assets.mjs "$RUNNER_TEMP/native-files/native" > "$RUNNER_TEMP/assets.txt"
-          # The artifact holds exactly `native.json` and the programs under `native/`. One more file would be published
-          # as an extra asset and the sums would name it.
-          extra="$(find "$RUNNER_TEMP/native-files" -type f ! -path "$RUNNER_TEMP/native-files/native.json" ! -path "$RUNNER_TEMP/native-files/native/*")"
-          if [ -n "$extra" ]; then
-            echo "::error::the native-files artifact would carry an unnamed file: $extra"
-            exit 1
-          fi
-          find "$RUNNER_TEMP/native-files" -type f | LC_ALL=C sort
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.native.outputs.present == 'true'
-        with:
-          name: native-files
-          path: ${{ runner.temp }}/native-files
-          retention-days: 30
-          if-no-files-found: error
-
   release:
     name: release
-    needs: native
     permissions:
       contents: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9
+      actions: read
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@64850cb36b2609c4b3a5b31053497585c420ce78
     with:
       runner: boxd-public
-      # The staged files join `release/` before the sums is written, so the Release carries one sums over all of them.
-      # A tag whose commit has no native run passes nothing, and releases the tarball, conformance.json and sums alone.
-      extra-artifact: ${{ needs.native.outputs.present == 'true' && 'native-files' || '' }}
+      # `scripts/stage-native.sh` runs in the reusable workflow's separate read-only `extra` job (`contents: read`,
+      # `actions: read`), and hands `native.json` plus the verified programs to `build` before `SHA256SUMS` is written.
+      extra-build: bash scripts/stage-native.sh
+      extra-build-actions-read: true
 
   verify:
     name: verify the published sums
-    needs: [release, native]
+    needs: release
     runs-on: boxd-public
     timeout-minutes: 10
     permissions:
@@ -175,17 +77,14 @@ jobs:
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release"
           find "$RUNNER_TEMP/release" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort
       - name: Check every asset against SHA256SUMS
-        env:
-          PRESENT: ${{ needs.native.outputs.present }}
         working-directory: ${{ runner.temp }}/release
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
           node "$GITHUB_WORKSPACE/scripts/release-sums.mjs" --check .
-          # Twelve files when the tag has a native run: the sums, the tarball, conformance.json, native.json, and the
-          # four platforms of each of the two programs. Three when it has none.
-          expected=3
-          if [ "$PRESENT" = "true" ]; then expected=12; fi
+          # Twelve files: the sums, the tarball, conformance.json, native.json, and the four platforms of each of the
+          # two programs.
+          expected=12
           count="$(find . -maxdepth 1 -type f | wc -l)"
           if [ "$count" -ne "$expected" ]; then
             echo "::error::the Release carries $count files; $expected were expected"
