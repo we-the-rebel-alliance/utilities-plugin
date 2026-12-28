@@ -22,7 +22,7 @@ describe("the v2 manifest", () => {
     if (!installed.ok) return
     expect(installed.value.manifest.version).toBe(2)
     expect(installed.value.manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
-    expect(installed.value.version).toBe("0.0.0-beta.2")
+    expect(installed.value.version).toBe("0.0.0-beta.3")
   })
 
   test("declares no accounts, no sources, no MCP passthrough and no account option", () => {
