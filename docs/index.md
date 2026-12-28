@@ -12,7 +12,7 @@ and what it refuses.
 
 It is for a person who works in OpenCode and wants those answers to be right without a web search, a shell date, or a
 second service. The plugin signs in to nothing, declares no sources and five actions, and its one bus event is `changed`;
-it is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.3
+it is a tools-only plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.6
 with manifest version 2.
 
 ## Start here

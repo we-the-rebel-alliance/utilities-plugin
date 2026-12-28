@@ -28,20 +28,20 @@ suite and the fence. [OpenCode](https://github.com/sst/opencode) hosts and loads
 
 ## Publishes
 
-An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. `v0.0.0-beta.2` is a beta release for
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. `v0.0.0-beta.3` is a beta release for
 OpenCode 2.6.7. The Release carries:
 
 | File | What it is |
 |---|---|
 | the packed tarball of `@we-the-rebel-alliance/utilities-plugin` | the package at the tag's version, with its committed `dist/index.js`, skills, assets and manifest |
-| `conformance.json` | the plugin-kit conformance report, on plugin-contract v0.0.0-beta.3 |
+| `conformance.json` | the plugin-kit conformance report, on plugin-contract v0.0.0-beta.6 |
 | `SHA256SUMS` | every asset's SHA-256 digest, by bare file name, except its own and its signature's; a file the release carries and the sums omits is a release a host refuses |
 | `native.json` and the programs it pins | the native manifest at schema 1, and `time-keep` and `weather-signal` for each platform, each pinned by SHA-256; present in every Release, because a tag whose commit has no successful native run is not released |
 | `utilities-speech-*` and the four speech files | the on-device speech engines and speech files, each pinned by SHA-256 in `manifest/speech-assets.json`; placed by the release owner's bot, not the release workflow |
 
-A consumer pins the tag, `github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2`, and installs it with
+A consumer pins the tag, `github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.3`, and installs it with
 `opencode plugin add`. The tag runs with no build and no runtime dependency. Its manifest is at `capabilities.version` 2
-on plugin-contract v0.0.0-beta.3, under the RPC id `utilities`, the tool namespace `utilities` and the bus event
+on plugin-contract v0.0.0-beta.6, under the RPC id `utilities`, the tool namespace `utilities` and the bus event
 `rpc.utilities.changed`. Nothing is published to npm. The docs site is published to GitHub Pages from `master`, not as a
 release artefact.
 
@@ -49,7 +49,7 @@ release artefact.
 
 | What | Pin |
 |---|---|
-| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.3 | the tag `#v0.0.0-beta.3` over `git+https` in `package.json`, and commit `adf52f959f68bab604d8a28c457f7d60a1517986` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
+| [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.6 | the tag `#v0.0.0-beta.6` over `git+https` in `package.json`, and commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23` in `package-lock.json`; a development dependency bundled into `dist/index.js` |
 | OpenCode's plugin API and SDK 2.6.7 | the exact version and `sha512` integrity in `package-lock.json`; the supported host is `2.6.7`, other versions start and are reported as untested, and `tested` is empty |
 | `time-keep` | the crate at `native/time-keep` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
 | `weather-signal` | the crate at `native/weather-signal` in this repository, built by `native.yml` with `--locked`; each released program is pinned by SHA-256 in `native.json` |
