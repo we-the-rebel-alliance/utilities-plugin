@@ -8,7 +8,7 @@ weather key; without one, weather uses the public free tier.
 <!-- generated:configuration -->
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: reads always run; timer_set runs under all, asks under ask-changes, and is off under read-only. Delete, export and admin methods always ask, even under all, and are off under read-only. |
+| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: "all" runs every non-denied method without asking, "ask-changes" prompts for mutating methods, and "read-only" denies mutating methods. User OpenCode rules and a method's effect "deny" always apply. |
 | `modules` | object | `{"time":true,"weather":true,"speech":true}` | Turn a module off; its methods refuse with DISABLED and its programs are never inspected. |
 | `stateRoot` | string | none | Where timers and default speech files are kept. Default: $XDG_DATA_HOME/utilities. |
 | `speech` | object | none | Speech file options. |
@@ -22,7 +22,7 @@ Every module on, changes asked for:
 ```json
 {
   "plugins": [
-    { "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2", "options": { "access": "ask-changes" } }
+    { "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.13", "options": { "access": "ask-changes" } }
   ]
 }
 ```
@@ -33,7 +33,7 @@ Reads only, with time and weather on and speech off, and timers under a chosen f
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2",
+      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.13",
       "options": {
         "access": "read-only",
         "modules": { "speech": false },
@@ -50,7 +50,7 @@ A folder of pre-seeded speech files, so nothing is ever downloaded:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2",
+      "package": "github:we-the-rebel-alliance/utilities-plugin#v0.0.13",
       "options": { "speech": { "assetsDir": "/srv/utilities-speech" } }
     }
   ]

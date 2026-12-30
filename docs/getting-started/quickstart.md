@@ -93,14 +93,15 @@ recognised credential patterns on a best-effort basis only. Both are stopgaps: t
 
 ## Access levels
 
-Reads always run. `timer_set` runs under `all`, asks under `ask-changes`, and is off under `read-only`. Delete, export
-and admin methods (`timer_delete`, `speech_synthesize`, `native_install`, `speech_install`) ask for confirmation under
-every access level, even `all`, and are off under `read-only`; a later rule may narrow that, and a `deny` is final. Their
-`plan_*` previews are reads, so they run under every level and write nothing.
+Reads always run. Under `all` (the default) every non-denied method runs without a forced prompt, including writes,
+exports and admin actions. `ask-changes` asks before every mutating method (`timer_set`, `timer_delete`,
+`speech_synthesize`, `native_install`, `speech_install`), and `read-only` denies them. The person's OpenCode permission
+rules and a method's `effect: deny` always apply. Their `plan_*` previews are reads, so they run under every level and
+write nothing.
 
 | `access` | Reads and `plan_*` | `timer_set` (write) | `timer_delete`, `speech_synthesize` | `native_install`, `speech_install` |
 |---|---|---|---|---|
-| `all` (default) | run | run | ask | ask |
+| `all` (default) | run | run | run | run |
 | `ask-changes` | run | ask | ask | ask |
 | `read-only` | run | denied | denied | denied |
 

@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/utilities-plugin",
-  "version": "0.0.0-beta.3",
+  "version": "0.0.13",
   "private": true,
   "description": "Local time, date, holiday, timer, weather and on-device speech tools for an OpenCode agent",
   "keywords": [
@@ -79,7 +79,7 @@
             "read-only"
           ],
           "default": "all",
-          "description": "How much the plugin's methods may do: reads always run; timer_set runs under all, asks under ask-changes, and is off under read-only. Delete, export and admin methods always ask, even under all, and are off under read-only."
+          "description": "How much the plugin's methods may do: \"all\" runs every non-denied method without asking, \"ask-changes\" prompts for mutating methods, and \"read-only\" denies mutating methods. User OpenCode rules and a method's effect \"deny\" always apply."
         },
         "modules": {
           "type": "object",
@@ -151,6 +151,13 @@
         "accounts": "none",
         "operations": [
           "sessions.database"
+        ]
+      },
+      "sessions_snapshot": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "sessions.list"
         ]
       },
       "time_now": {
@@ -258,8 +265,14 @@
         "operations": [
           "time.timers.delete"
         ],
-        "commits": "plan_timer_delete",
-        "effect": "ask"
+        "commits": "plan_timer_delete"
+      },
+      "timers_snapshot": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "time.timers.read"
+        ]
       },
       "native_install": {
         "class": "admin",
@@ -267,8 +280,7 @@
         "operations": [
           "native.files"
         ],
-        "commits": "plan_native_install",
-        "effect": "ask"
+        "commits": "plan_native_install"
       },
       "weather_geocode": {
         "class": "read",
@@ -312,6 +324,13 @@
           "weather.forecast"
         ]
       },
+      "weather_snapshot": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "weather.forecast"
+        ]
+      },
       "speech_transcribe": {
         "class": "read",
         "accounts": "none",
@@ -325,8 +344,7 @@
         "operations": [
           "speech.synthesize"
         ],
-        "commits": "plan_speech_synthesize",
-        "effect": "ask"
+        "commits": "plan_speech_synthesize"
       },
       "speech_install": {
         "class": "admin",
@@ -334,8 +352,7 @@
         "operations": [
           "speech.files"
         ],
-        "commits": "plan_speech_install",
-        "effect": "ask"
+        "commits": "plan_speech_install"
       },
       "plan_timer_set": {
         "class": "read",
@@ -363,7 +380,103 @@
         "plans": true
       }
     },
-    "sources": [],
+    "sources": [
+      {
+        "id": "utilities.timers",
+        "kind": "snapshot",
+        "category": "work",
+        "output": "table",
+        "method": "timers_snapshot",
+        "input": {},
+        "service": {
+          "id": "utilities.timers",
+          "label": "Project timers"
+        },
+        "operations": [
+          "time.timers.read"
+        ],
+        "cadence": {
+          "suggestMinutes": 15
+        },
+        "signals": [
+          "bus"
+        ],
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536
+      },
+      {
+        "id": "utilities.sessions",
+        "kind": "snapshot",
+        "category": "session",
+        "output": "table",
+        "method": "sessions_snapshot",
+        "input": {},
+        "service": {
+          "id": "utilities.sessions",
+          "label": "OpenCode sessions"
+        },
+        "operations": [
+          "sessions.list"
+        ],
+        "cadence": {
+          "suggestMinutes": 15
+        },
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536
+      },
+      {
+        "id": "utilities.weather",
+        "kind": "snapshot",
+        "category": "web",
+        "output": "record",
+        "method": "weather_snapshot",
+        "input": {},
+        "service": {
+          "id": "utilities.weather",
+          "label": "Open-Meteo weather"
+        },
+        "operations": [
+          "weather.forecast"
+        ],
+        "scope": {
+          "keys": [
+            {
+              "key": "location",
+              "kind": "scalar",
+              "describe": "The place name or coordinates the weather read is for."
+            }
+          ],
+          "describe": "The place name or coordinates a weather read may ask about."
+        },
+        "params": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "required": true,
+            "describe": "Place name or coordinates to read the current weather for.",
+            "binding": {
+              "kind": "scope",
+              "key": "location"
+            }
+          }
+        },
+        "cadence": {
+          "suggestMinutes": 30
+        },
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536
+      }
+    ],
     "actions": [
       {
         "id": "utilities.timer.set",
@@ -543,6 +656,11 @@
             }
           ],
           "type": "object"
+        },
+        "appliesTo": {
+          "sources": [
+            "utilities.timers"
+          ]
         }
       },
       {
@@ -615,6 +733,11 @@
             }
           ],
           "type": "object"
+        },
+        "appliesTo": {
+          "sources": [
+            "utilities.timers"
+          ]
         }
       },
       {
@@ -960,7 +1083,7 @@
     "@opencode/plugin": "2.6.7",
     "@opencode/sdk": "2.6.7",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.6",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.0.5",

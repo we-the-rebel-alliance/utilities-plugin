@@ -51,7 +51,7 @@ uploads them. It publishes nothing: the release job reads this run's artifacts.
 
 Runs on a `v*` tag. `manifest/speech-assets.json` keeps its own `v0.0.0` pins. `release` calls
 `reusable-plugin-release.yml` at
-`676c58ee37ae4d3661ffca68150f37bfe84adabc`, the commit this repository reviewed, which checks that the tag is on `master` and names
+`64850cb36b2609c4b3a5b31053497585c420ce78`, the commit this repository reviewed, which checks that the tag is on `master` and names
 `package.json`'s version, runs `plugin-kit check` against the committed `dist/`, packs the tarball, copies in the files of
 the `extra-artifact` the caller names, writes bare-name `SHA256SUMS` once over every file in `release/`, checks them
 against it and creates the GitHub Release. `native`, which runs before the Release exists, stages the successful

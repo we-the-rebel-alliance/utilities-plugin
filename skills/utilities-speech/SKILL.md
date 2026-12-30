@@ -16,7 +16,8 @@ Transcription and synthesis need the speech engine and models (about 105 MB), wh
 them first: `utilities_plan_speech_install` names the platform and every file, then `utilities_speech_install` commits
 it with the `planId`. It downloads from the plugin's GitHub release and checks every file by SHA-256. A speech call with
 files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by itself. Installing is an
-`admin` action, so it asks for confirmation under every access level, even `all`, and `read-only` refuses it.
+`admin` action: it runs under `all` (the default), asks under `ask-changes`, and `read-only` refuses it; a user rule or
+a `deny` can still stop it.
 
 An offline machine can pre-seed the files instead: the `speech.assetsDir` plugin option points at copies already on
 disk, verified by the same hashes.
@@ -27,7 +28,7 @@ transcribe another way.
 ## Is speech set up?
 
 For a question about the setup, not a request to transcribe, `utilities_diagnose` is the whole answer. Its speech section lists each file as missing, cached or pre-seeded, with sizes, and the voices. Do not make a trial transcription to find out: with files missing it refuses `SPEECH_ASSETS_MISSING` and never downloads. Do not look for other transcribers in the shell. When files are missing, there are two ways in:
-- run `utilities_plan_speech_install` and then `utilities_speech_install`, which asks even under `all`;
+- run `utilities_plan_speech_install` and then `utilities_speech_install`, which asks under `ask-changes` and is refused under `read-only`;
 - for an offline machine, the `speech.assetsDir` plugin option, pointing at copies already on disk.
 
 ## Transcribe
@@ -42,8 +43,8 @@ The result is `text`, `language`, `duration_secs` and timed `segments`. The tran
 ## Speak
 
 `utilities_plan_speech_synthesize` with `text` (up to 5,000 characters; split longer text into several files), then
-commit with `utilities_speech_synthesize`, passing only the `planId`. Writing speech is an `export` action: it asks for
-confirmation under every access level, even `all`, and `read-only` refuses it.
+commit with `utilities_speech_synthesize`, passing only the `planId`. Writing speech is an `export` action: it runs under `all` (the default), asks under `ask-changes`, and `read-only`
+refuses it; a user rule or a `deny` can still stop it.
 - `voice`: one of Bella, Jasper, Luna, Bruno, Rosie, Hugo, Kiki or Leo. The default is Luna.
 - `path`: where the `.wav` goes. It must end in `.wav` and not exist yet (`OUTPUT_EXISTS` otherwise). Without `path`, the file goes to the plugin's folder and is deleted after 7 days, so pass `path` when the user wants to keep it.
 

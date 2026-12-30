@@ -6,6 +6,7 @@ import { diagnose } from "./diagnose.js"
 import { planNativeInstall, planSpeechInstall, planSpeechSynthesize, planTimerDelete, planTimerSet } from "./plan.js"
 import { sessions } from "./sessions.js"
 import { sessionsGrep } from "./sessions_grep.js"
+import { sessionsSnapshot, timersSnapshot, weatherSnapshot } from "./snapshots.js"
 import { status } from "./status.js"
 import { timeAdd } from "./time_add.js"
 import { timeBetween } from "./time_between.js"
@@ -34,6 +35,8 @@ interface HandlerDeps {
   readonly version: string
   readonly hostVersion: string
   readonly access: "all" | "ask-changes" | "read-only"
+  /** Clock for the snapshot reads; current time by default. */
+  readonly now?: () => number
 }
 
 /**
@@ -50,6 +53,7 @@ export function createHandlers(deps: HandlerDeps): HandlerTable {
     }),
     sessions: sessions(provider),
     sessions_grep: sessionsGrep(provider),
+    sessions_snapshot: sessionsSnapshot(provider, deps.now),
     time_now: timeNow(provider),
     time_zones: timeZones(provider),
     time_zone_info: timeZoneInfo(provider),
@@ -66,6 +70,7 @@ export function createHandlers(deps: HandlerDeps): HandlerTable {
     timer_list: timerList(provider),
     timer_check: timerCheck(provider),
     timer_delete: timerDelete(provider),
+    timers_snapshot: timersSnapshot(provider, deps.now),
     plan_timer_delete: planTimerDelete(provider),
     native_install: nativeInstall(provider),
     plan_native_install: planNativeInstall(provider),
@@ -75,6 +80,7 @@ export function createHandlers(deps: HandlerDeps): HandlerTable {
     weather_hourly: weatherHourly(provider),
     weather_demand_signal: weatherDemandSignal(provider),
     weather_summary: weatherSummary(provider),
+    weather_snapshot: weatherSnapshot(provider, deps.now),
     speech_transcribe: speechTranscribe(provider),
     speech_synthesize: speechSynthesize(provider),
     plan_speech_synthesize: planSpeechSynthesize(provider),

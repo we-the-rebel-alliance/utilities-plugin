@@ -35,8 +35,9 @@ Open-Meteo rejected the connected API key. Run `/connect` and choose Open-Meteo 
 
 ## `PERMISSION_DENIED`
 
-The `access` level, a session rule or a project-scope check refused the call. Delete, export and admin methods ask even
-under `all`, and `read-only` refuses every change. A lower level is final and a later rule may narrow, so check
+The `access` level, a user permission rule or a project-scope check refused the call. `all` runs every non-denied
+method, `ask-changes` asks before every mutating method, and `read-only` refuses every change; a user `deny` or a method's
+`effect: deny` is final, so check
 [configuration](../configuration.md) and the session's own rules. `sessions` and `sessions_grep` refuse another
 directory or project than the host-verified project, including sibling directories, and refuse when no verified project
 scope exists. An automation's ask is refused when nobody is there to answer it.

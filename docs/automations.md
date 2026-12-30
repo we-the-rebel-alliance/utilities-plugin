@@ -1,6 +1,6 @@
 # Automations
 
-Utilities declares no events source, so it has nothing to poll on a cadence. Its scheduled work is already an OpenCode
+Utilities declares no events source (its three sources are snapshots), so it has nothing to poll on a cadence. Its scheduled work is already an OpenCode
 automation: the person (or an agent) sets a timer with `tools.utilities.plan_timer_set` and commits it with
 `tools.utilities.timer_set`, and a later automation calls `tools.utilities.timer_check` to see which timers are due.
 Timers never alert by themselves.
