@@ -173,8 +173,10 @@ export async function fixture(o: FixtureOptions = {}) {
       }
     },
     async recorded(): Promise<Array<{ program: string; argv: string[]; env: Record<string, string>; cwd: string; files: string[]; request?: { operation: string; cacheRoot: string; payload: Record<string, unknown> } }>> {
-      try { return (await readFile(calls, "utf8")).trim().split("\n").map(line => JSON.parse(line)) }
-      catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error }
+      try {
+        const text = (await readFile(calls, "utf8")).trim()
+        return text === "" ? [] : text.split("\n").map(line => JSON.parse(line))
+      } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error }
     },
     cleanup: () => rm(root, { recursive: true, force: true }),
   }
