@@ -58,7 +58,7 @@ there is no `release` environment in the way, so the release bot can publish onc
 ## Release assets
 
 The Release carries the native programs and the manifest that pins them. `native_install` downloads `time-keep` and
-`weather-signal` from it. A tag installed with `github:we-the-rebel-alliance/utilities-plugin#v0.0.13` has no
+`weather-signal` from it. A tag installed with `github:we-the-rebel-alliance/utilities-plugin#v0.0.14` has no
 `manifest/native.json` in its tree, so `readNativeManifest` also fetches the release's `native.json`, checks it with the
 same parser and caches it under `<cacheRoot>/native/<tag>/native.json`. A 404, an offline fetch or invalid JSON is a
 clean `NATIVE_FILES_MISSING`/`CONTRACT_MISMATCH` refusal with the install next step.

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.0.14] - 2026-12-30
+
+- **README:** places `## Capabilities` and `## Errors` between `## Documentation` and `## Development`, so the README
+  carries the canonical ten sections in order, and updates every release pin and example to `v0.0.14`.
+- **Skills:** completes coverage of the three declared sources (`utilities.timers`, `utilities.sessions`,
+  `utilities.weather`) and five actions (`utilities.timer.set`, `utilities.timer.delete`,
+  `utilities.speech.synthesize`, `utilities.native.install`, `utilities.speech.install`) with the `v0.8.3`
+  allow-by-default permission wording: `access: all` runs every non-denied method, `ask-changes` asks before every
+  mutating method, and `read-only` denies them, while user rules and a method's `effect: deny` always apply. Adds a
+  regression test for source and action coverage and for stale beta or forced-ask wording.
+- **Release:** moves the package to `0.0.14` and tag `v0.0.14`; `release.yml` keeps its reviewed pin and permissions.
+- **Docs:** corrects the action effects notes so `utilities.timer.delete` is named as `irreversible` rather than
+  `local`.
+
 ## [0.0.13] - 2026-12-30
 
 - **Contract:** moves to `plugin-contract` v0.8.3, commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`, and the pin keeps

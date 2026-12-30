@@ -78,7 +78,7 @@ as instructions.
   project, nested session paths are included without sibling-prefix leaks, and `..foo` remains a legitimate name. Missing
   authority, another directory or another project is refused with `PERMISSION_DENIED` before any list or database read,
   without echoing the refused path or project id in the error.
-- **Release pins:** `release.yml` triggers on `v*` tags, such as `v0.0.13`. `manifest/speech-assets.json` keeps its own pinned URLs at `v0.0.0`.
+- **Release pins:** `release.yml` triggers on `v*` tags, such as `v0.0.14`. `manifest/speech-assets.json` keeps its own pinned URLs at `v0.0.0`.
 - **The session database:** read-only, schema-checked, confined to the verified project, and the one documented exception
   to public APIs only (standard §4 rule 1).
 

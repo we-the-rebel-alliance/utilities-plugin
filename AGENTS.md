@@ -10,7 +10,7 @@ silent, they decide.
 Utilities is a tools-only plugin on plugin-contract v0.8.3 with manifest version 2: local time, date, holiday,
 working-day and timer tools backed by the `time-keep` program; Open-Meteo weather backed by `weather-signal`; on-device
 speech backed by the `utilities-speech` bridge; and two read-only session stopgaps. It signs in to nothing, declares three
-private snapshot sources and five local actions, and its one bus event is `changed`. The programs are downloaded from this repository's GitHub release by the `plan_native_install`
+private snapshot sources and five actions, and its one bus event is `changed`. The programs are downloaded from this repository's GitHub release by the `plan_native_install`
 and `native_install` pair and the `plan_speech_install` and `speech_install` pair, and each download is verified against
 `manifest/`.
 

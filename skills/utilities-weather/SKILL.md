@@ -9,6 +9,12 @@ Weather comes from Open-Meteo over the network. A weather read runs by default; 
 
 Call shapes (`?` is optional): `utilities_weather_geocode({query, country?, count?})`, `utilities_weather_current({location, country?})`, `utilities_weather_daily({location, country?, days?})`, `utilities_weather_hourly({location, country?, hours?})`, `utilities_weather_demand_signal({location, country?, days?})`, `utilities_weather_summary({location, country?, days?})`.
 
+The `utilities.weather` snapshot source returns a current-weather record for a location bound to its `location` scope key
+through `weather_snapshot`. If a weather call refuses `NATIVE_FILES_MISSING`, preview the program download with
+`utilities_plan_native_install` and commit it with `utilities_native_install`, the `utilities.native.install` action. It
+runs under `access: all` (the default), asks under `ask-changes`, and `read-only` refuses it; a user rule or a `deny`
+can still stop it.
+
 ## When the user declines
 
 If the permission is declined, say that no weather was fetched, and stop. Do not get the weather another way (a web search, another site, or `api.open-meteo.com` through a fetch tool), because that goes around the user's choice. They can allow the call next time, or allow the weather tools in their permissions.

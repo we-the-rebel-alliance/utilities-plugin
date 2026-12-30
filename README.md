@@ -125,7 +125,7 @@ This plugin declares no separate account flow. Check service and local prerequis
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.14
 opencode
 ```
 
@@ -146,42 +146,6 @@ The pages below build with `mkdocs build --strict` in CI and publish to GitHub P
   [security](docs/security.md).
 - **Development:** [architecture](docs/architecture.md), [testing](docs/development/testing.md),
   [CI](docs/development/ci.md) and [release](docs/development/release.md).
-
-## Development
-
-Node 24 builds the plugin, and Bun 1.4 runs the pack test. The full native gate also needs Rust 1.96.0, a C toolchain,
-`libclang-dev`, `cmake` and `pkg-config`; without them the check prints a `NATIVE_FILES_MISSING` notice and the tests
-that need the real programs skip, while CI's `native` job builds them.
-
-```sh
-npm ci --ignore-scripts
-npm run check
-```
-
-`npm run check` is the gate CI runs: `native:ensure:optional`, Biome's lint, the typecheck, the brand guard, the
-bundle, the unit tests, the pack test, `plugin-kit record --check` and `plugin-kit check`. `dist/index.js` is committed,
-because a tag installs with no build, so run `npm run bundle` after a source change and commit it with the change. Build
-the site the way CI does:
-
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r docs/requirements.txt
-.venv/bin/mkdocs build --strict
-```
-
-[CONTRIBUTING.md](CONTRIBUTING.md) has each step and the pull request rules, and [AGENTS.md](AGENTS.md) is the working
-guide.
-
-## Release
-
-`v0.0.13` is a release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
-`release.yml`; the version and the `CHANGELOG.md` section are prepared in one pull request. Nothing is published to npm
-and no published asset is ever replaced: a consumer pins the tag, and the committed `dist/index.js` is what the tag
-installs.
-
-## Licence
-
-MIT. See [LICENSE](LICENSE).
 
 ## Capabilities
 
@@ -282,3 +246,39 @@ sentence, so a tool can say `INPUT_INVALID: TIME_AMBIGUOUS: …` while the envel
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
+
+## Development
+
+Node 24 builds the plugin, and Bun 1.4 runs the pack test. The full native gate also needs Rust 1.96.0, a C toolchain,
+`libclang-dev`, `cmake` and `pkg-config`; without them the check prints a `NATIVE_FILES_MISSING` notice and the tests
+that need the real programs skip, while CI's `native` job builds them.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+```
+
+`npm run check` is the gate CI runs: `native:ensure:optional`, Biome's lint, the typecheck, the brand guard, the
+bundle, the unit tests, the pack test, `plugin-kit record --check` and `plugin-kit check`. `dist/index.js` is committed,
+because a tag installs with no build, so run `npm run bundle` after a source change and commit it with the change. Build
+the site the way CI does:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r docs/requirements.txt
+.venv/bin/mkdocs build --strict
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has each step and the pull request rules, and [AGENTS.md](AGENTS.md) is the working
+guide.
+
+## Release
+
+`v0.0.14` is a release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`release.yml`; the version and the `CHANGELOG.md` section are prepared in one pull request. Nothing is published to npm
+and no published asset is ever replaced: a consumer pins the tag, and the committed `dist/index.js` is what the tag
+installs.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

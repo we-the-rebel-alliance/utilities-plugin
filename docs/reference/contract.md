@@ -28,7 +28,7 @@ suite and the fence. [OpenCode](https://github.com/sst/opencode) hosts and loads
 
 ## Publishes
 
-An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. `v0.0.13` is a release for OpenCode
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. `v0.0.14` is a release for OpenCode
 2.6.7. The Release carries:
 
 | File | What it is |
@@ -39,7 +39,7 @@ An annotated tag `v<version>` on a green commit of `master` starts `release.yml`
 | `native.json` and the programs it pins | the native manifest at schema 1, and `time-keep` and `weather-signal` for each platform, each pinned by SHA-256; present in every Release, because a tag whose commit has no successful native run is not released |
 | `utilities-speech-*` and the four speech files | the on-device speech engines and speech files, each pinned by SHA-256 in `manifest/speech-assets.json`; placed by the release owner's bot, not the release workflow |
 
-A consumer pins the tag, `github:we-the-rebel-alliance/utilities-plugin#v0.0.13`, and installs it with
+A consumer pins the tag, `github:we-the-rebel-alliance/utilities-plugin#v0.0.14`, and installs it with
 `opencode plugin add`. The tag runs with no build and no runtime dependency. Its manifest is at `capabilities.version` 2
 on plugin-contract v0.8.3, under the RPC id `utilities`, the tool namespace `utilities` and the bus event
 `rpc.utilities.changed`. Nothing is published to npm. The docs site is published to GitHub Pages from `master`, not as a
@@ -85,8 +85,9 @@ only a weather call or the weather snapshot sends a place name or coordinates to
 the public free tier, or with a connected commercial key, passed in the program's environment, to the `customer-` hosts.
 The subscription is not modelled as metered USD spend. `native_install` and `speech_install` fetch pinned release files
 from this repository's GitHub Release. Speech assets carry their own pinned `v0.0.0` URLs and SHA-256 hashes in
-`manifest/speech-assets.json`; native program manifests and release URLs use `v<version>`. Every action is local, has a
-title, description, `reversible: false` and `effects: ["local"]`, and no account sign-in is presented. Under
+`manifest/speech-assets.json`; native program manifests and release URLs use `v<version>`. Every action has a title,
+description and `reversible: false`, and no account sign-in is presented; four have `effects: ["local"]` and
+`utilities.timer.delete` has `effects: ["irreversible"]`. Under
 `options.access: "all"` (the default) every non-denied method runs without a forced prompt; `ask-changes` asks before
 every mutating method and `read-only` denies them. The person's OpenCode permission rules and a method's `effect: "deny"`
 always apply. Production passes no grant wiring: the plugin trusts no `ctx.authority`, so grant-bearing calls fail closed

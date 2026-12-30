@@ -20,6 +20,31 @@ and what a recording says. The time, timer and speech work runs on this machine;
 `utilities_diagnose` answers "what works here, and why not": module availability, the weather tier, the speech files,
 due timers and the access level. Call it when a Utilities tool is missing or fails.
 
+## Sources and actions
+
+Three private, free snapshot sources read this project's own state through existing methods:
+
+| Source | Output | Method | Reads |
+|---|---|---|---|
+| `utilities.timers` | table | `timers_snapshot` | this project's timers |
+| `utilities.sessions` | table | `sessions_snapshot` | this project's recent sessions |
+| `utilities.weather` | record | `weather_snapshot` | current weather for the scoped `location` |
+
+The three sources are snapshots; the plugin declares no events source.
+
+Five declared actions each pair a planning read with a commit. Every action is `reversible: false`: `utilities.timer.delete`
+has `effects: ["irreversible"]`, and the other four have `effects: ["local"]`.
+
+| Action | Preview | Commit |
+|---|---|---|
+| `utilities.timer.set` | `plan_timer_set` | `timer_set` |
+| `utilities.timer.delete` | `plan_timer_delete` | `timer_delete` |
+| `utilities.speech.synthesize` | `plan_speech_synthesize` | `speech_synthesize` |
+| `utilities.native.install` | `plan_native_install` | `native_install` |
+| `utilities.speech.install` | `plan_speech_install` | `speech_install` |
+
+A write emits `rpc.utilities.changed`.
+
 ## Owners
 
 - **Finding or reading a past session:** `opencode.session.search` and `opencode.session.read` first. `utilities_sessions`
