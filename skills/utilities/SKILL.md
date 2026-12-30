@@ -35,11 +35,12 @@ due timers and the access level. Call it when a Utilities tool is missing or fai
 
 ## Access and errors
 
-Reads always run. `utilities_timer_set` runs under `access: all`, asks under `ask-changes`, and is off under
-`read-only`. Delete, export and admin changes (`utilities_timer_delete`, `utilities_speech_synthesize`,
-`utilities_native_install`, `utilities_speech_install`) ask for confirmation under every access level, even `all`, and
-are off under `read-only`. A read that needs a program or a speech file refuses `NATIVE_FILES_MISSING` or
-`SPEECH_ASSETS_MISSING` and names the install method; it never downloads by itself.
+Reads always run. Under `access: all` (the default) every non-denied method runs, including the timer changes,
+speech synthesis and the two installs. Under `ask-changes` every mutating method (`utilities_timer_set`,
+`utilities_timer_delete`, `utilities_speech_synthesize`, `utilities_native_install`, `utilities_speech_install`) asks
+first, and `read-only` denies them. The person's OpenCode permission rules and a method's `effect: deny` always apply.
+A read that needs a program or a speech file refuses `NATIVE_FILES_MISSING` or `SPEECH_ASSETS_MISSING` and names the
+install method; it never downloads by itself.
 
 Every failure reads `CODE: What happened. Next step: What to do.` Do what the next step says, and do not retry a
 refusal unchanged: `INPUT_INVALID` names the field and rule, `PERMISSION_DENIED` means the person's rules refuse it,

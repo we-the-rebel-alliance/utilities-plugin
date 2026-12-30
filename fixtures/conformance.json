@@ -1,5 +1,5 @@
 {
-  "$comment": "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, a valid input per planning read (which T1 uses to reach its commit's permission gate), the non-local utilities.timer.delete preview and commit, and the five grant cases #40 names signed by a discarded ephemeral key. Regenerate with UPDATE_FIXTURES=1 npx vitest run test/conformance/fixture.test.ts.",
+  "$comment": "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, a valid input per planning read (which T1 uses to reach its commit's permission gate), the non-local utilities.timer.delete preview and commit, the three snapshot source answers, and the five grant cases #40 names signed by a discarded ephemeral key. Regenerate with UPDATE_FIXTURES=1 vitest run test/conformance/fixture.test.ts.",
   "plugin": "@we-the-rebel-alliance/utilities-plugin",
   "events": {
     "emitted": [
@@ -7,7 +7,7 @@
     ],
     "status": {
       "name": "utilities",
-      "version": "0.0.0-beta.3",
+      "version": "0.0.13",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -46,12 +46,269 @@
       }
     }
   ],
+  "sources": {
+    "utilities.sessions": {
+      "snapshot": {
+        "answer": {
+          "asOf": "2026-12-06T12:00:00.000Z",
+          "data": {
+            "columns": [
+              {
+                "key": "id",
+                "label": "Session ID"
+              },
+              {
+                "key": "title",
+                "label": "Title"
+              },
+              {
+                "key": "parent",
+                "label": "Parent"
+              },
+              {
+                "key": "project",
+                "label": "Project"
+              },
+              {
+                "key": "agent",
+                "label": "Agent"
+              },
+              {
+                "key": "model",
+                "label": "Model"
+              },
+              {
+                "key": "outcome",
+                "label": "Outcome"
+              },
+              {
+                "key": "cost",
+                "label": "Cost (USD)"
+              },
+              {
+                "key": "tokens_input",
+                "label": "Input tokens"
+              },
+              {
+                "key": "tokens_output",
+                "label": "Output tokens"
+              },
+              {
+                "key": "tokens_reasoning",
+                "label": "Reasoning tokens"
+              },
+              {
+                "key": "tokens_cache_read",
+                "label": "Cache read tokens"
+              },
+              {
+                "key": "tokens_cache_write",
+                "label": "Cache write tokens"
+              },
+              {
+                "key": "created",
+                "label": "Created (epoch ms)"
+              },
+              {
+                "key": "updated",
+                "label": "Updated (epoch ms)"
+              },
+              {
+                "key": "archived",
+                "label": "Archived"
+              },
+              {
+                "key": "directory",
+                "label": "Directory"
+              }
+            ],
+            "rows": [
+              {
+                "id": "ses_recorded",
+                "title": "Recorded session",
+                "parent": null,
+                "project": "proj_1",
+                "agent": "build",
+                "model": "openai/gpt-5",
+                "outcome": "succeeded",
+                "cost": 0.0123,
+                "tokens_input": 100,
+                "tokens_output": 40,
+                "tokens_reasoning": 5,
+                "tokens_cache_read": 10,
+                "tokens_cache_write": 2,
+                "created": 1790000000000,
+                "updated": 1790000100000,
+                "archived": null,
+                "directory": "/project"
+              }
+            ],
+            "asOf": "2026-12-06T12:00:00.000Z",
+            "rowCount": 1,
+            "truncated": false
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "utilities.timers": {
+      "snapshot": {
+        "answer": {
+          "asOf": "2026-12-06T12:00:00.000Z",
+          "data": {
+            "columns": [
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "deadline_utc",
+                "label": "Deadline (UTC)"
+              },
+              {
+                "key": "original_deadline",
+                "label": "Original deadline"
+              },
+              {
+                "key": "timezone",
+                "label": "Time zone"
+              },
+              {
+                "key": "status",
+                "label": "Status"
+              },
+              {
+                "key": "overdue",
+                "label": "Overdue"
+              },
+              {
+                "key": "remaining",
+                "label": "Remaining"
+              },
+              {
+                "key": "tags",
+                "label": "Tags"
+              },
+              {
+                "key": "description",
+                "label": "Description"
+              },
+              {
+                "key": "created_at_utc",
+                "label": "Created (UTC)"
+              },
+              {
+                "key": "updated_at_utc",
+                "label": "Updated (UTC)"
+              }
+            ],
+            "rows": [
+              {
+                "name": "<redacted:personal>",
+                "deadline_utc": "2027-01-01T00:00:00Z",
+                "original_deadline": "2027-01-01T00:00:00Z",
+                "timezone": "UTC",
+                "status": "pending",
+                "overdue": false,
+                "remaining": "1s",
+                "tags": "",
+                "description": null,
+                "created_at_utc": "2026-12-06T12:00:00Z",
+                "updated_at_utc": "2026-12-06T12:00:00Z"
+              }
+            ],
+            "asOf": "2026-12-06T12:00:00.000Z",
+            "rowCount": 1,
+            "truncated": false
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "utilities.weather": {
+      "snapshot": {
+        "answer": {
+          "asOf": "2026-10-29T12:00:00Z",
+          "data": {
+            "title": "Weather in Synthetic",
+            "fields": [
+              {
+                "label": "Place",
+                "value": "Synthetic"
+              },
+              {
+                "label": "Coordinates",
+                "value": "-33, 18"
+              },
+              {
+                "label": "Time zone",
+                "value": "Africa/Johannesburg"
+              },
+              {
+                "label": "Observed",
+                "value": "2026-10-29T12:00"
+              },
+              {
+                "label": "WMO code",
+                "value": "1"
+              },
+              {
+                "label": "Temperature",
+                "value": "21 °C"
+              },
+              {
+                "label": "Feels like",
+                "value": "20 °C"
+              },
+              {
+                "label": "Humidity",
+                "value": "50 %"
+              },
+              {
+                "label": "Precipitation",
+                "value": "0 mm"
+              },
+              {
+                "label": "Rain",
+                "value": "0 mm"
+              },
+              {
+                "label": "Cloud cover",
+                "value": "10 %"
+              },
+              {
+                "label": "Wind",
+                "value": "12 km/h"
+              },
+              {
+                "label": "Wind gusts",
+                "value": "20 km/h"
+              },
+              {
+                "label": "Source",
+                "value": "open-meteo"
+              },
+              {
+                "label": "Cache",
+                "value": "miss"
+              },
+              {
+                "label": "Attribution",
+                "value": "Weather data by Open-Meteo.com (CC BY 4.0)"
+              }
+            ]
+          },
+          "trust": "untrusted"
+        }
+      }
+    }
+  },
   "grants": {
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAEbPWnMvmeChjannnpUk+kRcGKVWljRwMcGQBoM1k/8E=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAAgaQv7zC6gdETW9xVmw/MQNMqkSflgnl33ZNzqbDw2E=\n-----END PUBLIC KEY-----\n",
     "cases": [
       {
         "name": "valid",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.ascPl0StoY1eHBZnONUiLQbLEmX6VMSDa766Ho5lbNRf5-jBalWR_jR7I6RLMB0C6Jl-xcCJpL4JA_5akMrgDw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.o3QFRIsOMn8dULXqCmqBl0bz8yU2oHf6tLePRh8L8Ty1Lt9-z2vRw59dyXY09mbyzyfseg6ZAyt48lFTadpBCg",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -65,7 +322,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
           "now": 1800000000
         },
         "store": {
@@ -77,7 +334,7 @@
       },
       {
         "name": "wrong audience",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Zml4dHVyZSIsImNhcGFiaWxpdHkiOiJ0aW1lcl9kZWxldGUiLCJhY2NvdW50IjoiZGVmYXVsdCIsInNjb3BlIjp7fSwiYWN0IjoidXRpbGl0aWVzLnRpbWVyLmRlbGV0ZSIsImRpZ2VzdCI6InNoYTI1NjpkMmQwYzYyZTY4MTZkZDhkYmU2MDYzMzhjOGM1OGZmNDIzZDliNGM5ZDU3NzJjMzA3ZmE5NTQ0NjFjNjQ5NGUwIiwibWFuaWZlc3QiOiJzaGEyNTY6YjlkODVjZTJlZTc3MWExNWM3NGQ0OTk0MDAyYjZmZmM3OWY0ZDRlZDQ2MDAxYjZmMmQzOTZmM2JkMzUxMGJlMSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJ1dGlsaXRpZXNfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.vHE74vAKHJdF_7Z1AYtTquBHQYbsxXWglHPkLWLCy8_GymwGeMhH9IyhleW4K_9-XfC1e3ySvMiivxnOMdVUCQ",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Zml4dHVyZSIsImNhcGFiaWxpdHkiOiJ0aW1lcl9kZWxldGUiLCJhY2NvdW50IjoiZGVmYXVsdCIsInNjb3BlIjp7fSwiYWN0IjoidXRpbGl0aWVzLnRpbWVyLmRlbGV0ZSIsImRpZ2VzdCI6InNoYTI1NjpkMmQwYzYyZTY4MTZkZDhkYmU2MDYzMzhjOGM1OGZmNDIzZDliNGM5ZDU3NzJjMzA3ZmE5NTQ0NjFjNjQ5NGUwIiwibWFuaWZlc3QiOiJzaGEyNTY6YmY1MjU4NTg4NmI5ODFlM2FiZTkxYjU5MjM1NDQ1ZTE4N2EzODdkMDVlZjlhOTU2MWJhZjE0NjYyYTEyZDRiYiIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJ1dGlsaXRpZXNfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.svC9p7V8xhmHUNHjg4Pw4v2zaQQ3yhfubzD7sX2C1EXGjEik6inOfNi1xc6m9V-y14Qoy6Xx69VKo3R_3ReMAA",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -91,7 +348,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
           "now": 1800000000
         },
         "store": {
@@ -104,7 +361,7 @@
       },
       {
         "name": "replayed",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.ascPl0StoY1eHBZnONUiLQbLEmX6VMSDa766Ho5lbNRf5-jBalWR_jR7I6RLMB0C6Jl-xcCJpL4JA_5akMrgDw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.o3QFRIsOMn8dULXqCmqBl0bz8yU2oHf6tLePRh8L8Ty1Lt9-z2vRw59dyXY09mbyzyfseg6ZAyt48lFTadpBCg",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -118,7 +375,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
           "now": 1800000000
         },
         "store": {
@@ -133,7 +390,7 @@
       },
       {
         "name": "expired",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk4ODAsImV4cCI6MTc5OTk5OTk0MCwianRpIjoidXRpbGl0aWVzX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.kSLGo2gtDsw_iEZv4axTtuH74LVRnlMQYYlBd0iD5LlEc_3DZ2GF9yhgoBWaXFZn0XaCXlMtDoOoiqQKZTECDQ",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk4ODAsImV4cCI6MTc5OTk5OTk0MCwianRpIjoidXRpbGl0aWVzX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.qSNpsU8jj-Y4kWutaTi2CelgoqSR-o9O0yps6xc9ZnzBBboG9QQcXJFEthASyexKctORKrgbCcnm36KbUzKNAA",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -147,7 +404,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
           "now": 1800000000
         },
         "store": {
@@ -160,7 +417,7 @@
       },
       {
         "name": "digest mismatch",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6OWMzNzQ5NDhiY2ZiMmNlMDI2YTAzZDRmMDkwODZmMTg2YWVjMWRiZjYzMDU2Yzg2NWZhM2MzNGQ3MDNiNTlmYSIsIm1hbmlmZXN0Ijoic2hhMjU2OmI5ZDg1Y2UyZWU3NzFhMTVjNzRkNDk5NDAwMmI2ZmZjNzlmNGQ0ZWQ0NjAwMWI2ZjJkMzk2ZjNiZDM1MTBiZTEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.cFP7tKWFphdRMm6DXU4VxTyj6ClSp4fuafszyDuPbtRti2-E-b6nKZGZAkXsDt0bvsa5iYIwIQYSUmJSxZqdCw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6OWMzNzQ5NDhiY2ZiMmNlMDI2YTAzZDRmMDkwODZmMTg2YWVjMWRiZjYzMDU2Yzg2NWZhM2MzNGQ3MDNiNTlmYSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.7IBSXEFE_redjNcapDTARw5Fg6m8-PdqoCWF04qGx_4H11WDatPPfRD5FYU_u6dPnxj65cyAUFxAL5QBH9a6BQ",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -174,7 +431,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:b9d85ce2ee771a15c74d4994002b6ffc79f4d4ed46001b6f2d396f3bd3510be1",
+          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
           "now": 1800000000
         },
         "store": {

@@ -41,7 +41,8 @@ every other file that could import it, so a helper that nothing reaches fails th
 The v2 metadata and contract tests read the installed manifest, the action schemas and the shipped skills together:
 every action has a title, description, explicit `effects` and `reversible`; every planning read is effect-free; a
 preview and commit pair shares one schema; every skill names only declared methods; no account or provider sign-in is
-declared; and the synthetic time, weather, speech and session doubles cover positive and negative halves of each route.
+declared; three private snapshot sources wrap the timer, session and weather reads; and the synthetic time, weather,
+speech and session doubles cover positive and negative halves of each route.
 
 The host tests start an embedded OpenCode 2.6.7 in an isolated temporary home and project, so an answer comes from the plugin's
 registration alone and nothing is discovered from this repository. `test/unit/telemetry.test.ts` reads the event log
@@ -62,7 +63,7 @@ build or check step writes it. It keeps the `v0.0.0` pins, whose files are publi
 
 ## The contract pin
 
-`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.6`, and
+`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3`, and
 `package-lock.json` resolves the same tag over `git+https`, so a runner with no SSH key installs it. The tag and its
 commit are on [the contract page](../reference/contract.md); move the pin to the contract's next release tag, never a
 branch, and never copy a contract module into this repository.

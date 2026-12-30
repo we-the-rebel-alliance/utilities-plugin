@@ -1,6 +1,6 @@
 # Release
 
-A release is the tag `v<version>` (including `v0.0.0-beta` and `v0.0.0-beta.1`) on a `master` commit whose CI passed.
+A release is the tag `v<version>` (such as `v0.0.13`) on a `master` commit whose CI passed.
 Nothing is published to npm: a consumer pins the tag, and the committed `dist/index.js` is what the tag installs.
 
 `.github/workflows/release.yml` triggers on `v*` tags and builds the GitHub Release from the tagged commit.
@@ -19,7 +19,7 @@ Only the 0.0.x line releases while the package is 0.x.
 
 ## Cut it
 
-On a clean `master`, level with `origin/master` and green in CI, push the `v<version>` tag (such as `v0.0.0-beta.1`). Only
+On a clean `master`, level with `origin/master` and green in CI, push the `v<version>` tag (such as `v0.0.13`). Only
 the release owner cuts and pushes a tag.
 
 ## What a tag publishes
@@ -54,7 +54,7 @@ holds it on a twelve-file release.
 ## What a consumer installs
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.0-beta.2
+opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.13
 ```
 
 A release tree has no `manifest/native.json`, so `native_install` fetches `native.json` from the `v<version>` release,

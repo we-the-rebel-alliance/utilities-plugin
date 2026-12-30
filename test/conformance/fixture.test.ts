@@ -8,7 +8,8 @@ import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register
 import { createHandlers } from "../../src/handlers/index.js"
 import { manifest, version } from "../../src/manifest.js"
 import type { Provider } from "../../src/provider/index.js"
-import { calendar } from "../fixtures.js"
+import { WEATHER_ATTRIBUTION } from "../../src/domain/contract.js"
+import { calendar, weatherBase } from "../fixtures.js"
 
 /**
  * The conformance evidence: `fixtures/conformance.json`, recorded from the plugin's own handlers. It holds the status
@@ -33,10 +34,30 @@ const RPC_INPUTS = {
   plan_speech_install: {},
 }
 
-/** The provider's answers, as the recorded status and the recorded writes see them. */
+const NOW = Date.parse("2026-12-06T12:00:00Z")
+const timerRecord = {
+  name: RPC_INPUTS.plan_timer_delete.name, deadline_utc: "2027-01-01T00:00:00Z", original_deadline: "2027-01-01T00:00:00Z",
+  timezone: "UTC", tags: [], created_at_utc: "2026-12-06T12:00:00Z", updated_at_utc: "2026-12-06T12:00:00Z",
+  status: "pending", overdue: false, remaining_seconds: 1, remaining: "1s",
+}
+const weatherCurrent = {
+  ...weatherBase,
+  current: {
+    time: "2026-10-29T12:00", interval: 900, temperature_2m: 21, relative_humidity_2m: 50,
+    apparent_temperature: 20, precipitation: 0, rain: 0, showers: 0, snowfall: 0,
+    weather_code: 1, cloud_cover: 10, wind_speed_10m: 12, wind_gusts_10m: 20,
+  },
+  units: { temperature_2m: "°C", apparent_temperature: "°C", relative_humidity_2m: "%", precipitation: "mm", rain: "mm", cloud_cover: "%", wind_speed_10m: "km/h", wind_gusts_10m: "km/h", weather_code: "WMO code" },
+  attribution: WEATHER_ATTRIBUTION,
+}
+
+/** The provider's answers, as the recorded status, source and write reads see them. */
 const provider: Provider = {
   invoke: async (tool) =>
-    tool === "timer_delete" ? { name: RPC_INPUTS.plan_timer_delete.name, deleted: true, deleted_tags: 0 } : calendar,
+    tool === "timer_delete" ? { name: RPC_INPUTS.plan_timer_delete.name, deleted: true, deleted_tags: 0 }
+      : tool === "timer_list" ? { total: 1, count: 1, nextOffset: null, timers: [timerRecord] }
+      : tool === "weather_current" ? weatherCurrent
+      : calendar,
   runtimeStatus: async () => ({
     platform: { target: "linux-x64-gnu", availability: "AVAILABLE" },
     modules: { time: { availability: "AVAILABLE" }, weather: { availability: "AVAILABLE" }, speech: { availability: "AVAILABLE" } },
@@ -51,14 +72,23 @@ const provider: Provider = {
   }),
   weatherStatus: async () => ({ tier: "free", key: "none", attribution: "Weather data by Open-Meteo.com (CC BY 4.0)" }),
   settleWeather: async () => {},
-  sessions: async () => { throw new Error("not recorded") },
+  sessions: async () => ({
+    window: { from: null, to: null },
+    totals: { sessions: 1, subagents: 0, cost: 0.0123, unknownCost: 0, unknownTokens: 0, tokens: { input: 100, output: 40, reasoning: 5, cache: { read: 10, write: 2 } } },
+    rows: [{
+      id: "ses_recorded", title: "Recorded session", project: "proj_1", agent: "build", model: "openai/gpt-5",
+      outcome: "succeeded", cost: 0.0123, tokens: { input: 100, output: 40, reasoning: 5, cache: { read: 10, write: 2 } },
+      created: 1_790_000_000_000, updated: 1_790_000_100_000, directory: "/project",
+    }],
+    more: false, trust: "untrusted",
+  }),
   grep: async () => { throw new Error("not recorded") },
   installNatives: async () => ({ downloaded: [], bytes: 0, cacheDirectory: "/cache" }),
   installSpeech: async () => ({ downloaded: [], bytes: 0, cacheDirectory: "/cache" }),
   close: async () => {},
 }
 
-const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.6.7", access: "all" })
+const handlers = createHandlers({ provider, manifest, version, hostVersion: "2.6.7", access: "all", now: () => NOW })
 
 /** One handler call, with only what the recorded methods read. */
 function call(emitted: string[]): Pick<MethodCall, "account" | "signal" | "unguardedAgents" | "bus"> {
@@ -177,9 +207,14 @@ describe("conformance fixture", () => {
     const deletePlan = (await handlers["plan_timer_delete"]!.run(RPC_INPUTS.plan_timer_delete, call(emitted) as MethodCall)) as Record<string, unknown>
     const deleteCommit = await handlers["timer_delete"]!.run({}, { ...call(emitted), plan: deletePlan } as MethodCall)
     const { method: _method, ...deletePreview } = deletePlan
+    const sourceAnswers = {
+      "utilities.sessions": { snapshot: { answer: await handlers["sessions_snapshot"]!.run({}, call(emitted) as MethodCall) } },
+      "utilities.timers": { snapshot: { answer: await handlers["timers_snapshot"]!.run({}, call(emitted) as MethodCall) } },
+      "utilities.weather": { snapshot: { answer: await handlers["weather_snapshot"]!.run({ location: "Synthetic" }, call(emitted) as MethodCall) } },
+    }
     const grants = recordGrants()
     const recorded: Record<string, unknown> = {
-      $comment: "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, a valid input per planning read (which T1 uses to reach its commit's permission gate), the non-local utilities.timer.delete preview and commit, and the five grant cases #40 names signed by a discarded ephemeral key. Regenerate with UPDATE_FIXTURES=1 npx vitest run test/conformance/fixture.test.ts.",
+      $comment: "Recorded from the plugin's own handlers: the status answer, the one bus event a write emits, a valid input per planning read (which T1 uses to reach its commit's permission gate), the non-local utilities.timer.delete preview and commit, the three snapshot source answers, and the five grant cases #40 names signed by a discarded ephemeral key. Regenerate with UPDATE_FIXTURES=1 vitest run test/conformance/fixture.test.ts.",
       plugin: PLUGIN,
       events: { emitted: [...new Set(emitted)].sort(), status },
       actions: [
@@ -189,6 +224,7 @@ describe("conformance fixture", () => {
           commit: { answer: deleteCommit },
         },
       ],
+      sources: sourceAnswers,
       grants,
       rpc: { inputs: RPC_INPUTS },
       namespace: manifest.plugin.summary,

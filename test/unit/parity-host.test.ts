@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, test } from "vitest"
+import { evaluate } from "@we-the-rebel-alliance/plugin-contract/access"
 import { cleanup, hostOf, packageCopy, root } from "../support/host.js"
 
 afterAll(cleanup)
@@ -37,16 +38,20 @@ describe("parity with v0.0.7 on the real OpenCode 2.6.7 host", () => {
         expect(permissions, `tool ${name}`).toContain(`utilities.${name}`)
         expect(methods, `rpc ${name}`).toContain(name)
       }
-      // The new methods are on top of the old 24: 34 in all, the five planning reads included.
-      for (const name of ["diagnose", "sessions", "sessions_grep", "native_install", "speech_install", "plan_timer_set", "plan_timer_delete", "plan_speech_synthesize", "plan_native_install", "plan_speech_install"]) {
+      // The new methods are on top of the old 24: 37 in all, the three snapshot reads and five planning reads included.
+      for (const name of ["diagnose", "sessions", "sessions_grep", "timers_snapshot", "sessions_snapshot", "weather_snapshot", "native_install", "speech_install", "plan_timer_set", "plan_timer_delete", "plan_speech_synthesize", "plan_native_install", "plan_speech_install"]) {
         expect(permissions, `new tool ${name}`).toContain(`utilities.${name}`)
         expect(methods, `new rpc ${name}`).toContain(name)
       }
-      expect(run.tools).toHaveLength(34)
-      expect(methods.size).toBe(34)
-      // The access rules reach every real agent.
+      expect(run.tools).toHaveLength(37)
+      expect(methods.size).toBe(37)
+      // Allow-by-default under access all: every real agent resolves every method to allow.
       expect(run.agents.length).toBeGreaterThan(0)
-      for (const agent of run.agents) expect(agent.permissions.some(rule => rule.action.startsWith("utilities")), agent.id).toBe(true)
+      for (const agent of run.agents) {
+        // An agent whose own catch-all denies tools is narrower by its configuration and is left alone.
+        if (evaluate(agent.permissions, "*", "*") === "deny") continue
+        for (const name of methods) expect(evaluate(agent.permissions, `utilities.${name}`, "*"), `${agent.id} ${name}`).toBe("allow")
+      }
     } finally {
       await run.close()
     }

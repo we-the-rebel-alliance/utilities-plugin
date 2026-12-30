@@ -83,6 +83,14 @@ describe("declared actions", () => {
     expect(manifest.actions).toHaveLength(ACTIONS.length)
   })
 
+  test("timer actions apply to the declared timers snapshot source", () => {
+    for (const id of ["utilities.timer.set", "utilities.timer.delete"]) {
+      const action = manifest.actions.find(entry => entry.id === id)
+      expect(action?.appliesTo?.sources, id).toEqual(["utilities.timers"])
+      expect(manifest.sources.some(source => source.id === "utilities.timers"), id).toBe(true)
+    }
+  })
+
   test("each action's preview is a planning read and its commit names it", () => {
     for (const action of ACTIONS) {
       const declared = manifest.actions.find(entry => entry.id === action.id)

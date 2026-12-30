@@ -82,19 +82,21 @@ sentence, so the agent sees both. A `RegisterError` and any other error pass thr
 
 ## Contract joins
 
-- **Read authority:** read scope, source and broker binding belong to the contract. Utilities
-  declares no sources, so there is no source grant to bind; its reads are local tool reads, its sessions are private
-  stopgaps and weather is the only external read. Access rules come from the contract's `access` module and every method
-  is `accounts: "none"`.
+- **Read authority:** read scope, source and broker binding belong to the contract. Utilities declares three private
+  snapshot sources: `utilities.timers` and `utilities.sessions` read this project's local state, and `utilities.weather`
+  reads a current-weather record for a place bound to the source scope key `location`. It declares no events feed and no
+  source brokers content; weather is the only external read. Access rules come from the contract's `access` module (allow
+  by default under `all`) and every method is `accounts: "none"`.
 - **Durable execution:** durable single-use plans, confirmation, replay records and uncertain
   outcomes belong to the executing host. Utilities contributes effect-free previews, commits that read only the stored
   `call.plan`, and one `changed` nudge after each local write; it keeps no retry loop and preserves `TIMER_STATE_UNKNOWN`
-  as uncertain. Delete, export and admin methods declare `effect: "ask"`, so they require a fresh host ask or a
-  host-signed grant even under `access: "all"`. Production trusts no `ctx.authority` property and passes no grant wiring
-  to `register`: the public OpenCode 2.6.7 context has no authority extension, and the plugin reads no keys or store from
-  options or method input and synthesizes no grants. Grant-bearing calls therefore fail closed with `GRANT_INVALID` while
-  host permission asks remain required. The synthetic
-  tests exercise only the local kit plan store.
+  as uncertain. Under `access: "all"` every non-denied method runs without a forced prompt; `ask-changes` asks before
+  every mutating method and `read-only` denies them; the person's OpenCode rules and a method's `effect: "deny"` always
+  apply. Production trusts no `ctx.authority` property and passes no grant wiring to `register`: the public OpenCode
+  2.6.7 context has no authority extension, and the plugin reads no keys or store from options or method input and
+  synthesizes no grants. Grant-bearing calls therefore fail closed with `GRANT_INVALID` while the host permission gate
+  remains the authority for any ask a user rule or `ask-changes` requires. The synthetic tests exercise only the local
+  kit plan store.
 - **Session scope:** the provider injects the host-verified project directory and project id from `ctx.location` into
   both session stopgaps. Omitted directories stay within this location; explicit directories must stay inside the
   project, nested paths are included without sibling prefixes, and `..foo` remains a legitimate directory name. Missing

@@ -11,6 +11,7 @@ Every method and bus event the manifest declares.
 | `diagnose` | read | none | none |
 | `sessions` | read | none | `sessions.list` |
 | `sessions_grep` | read | none | `sessions.database` |
+| `sessions_snapshot` | read | none | `sessions.list` |
 | `time_now` | read | none | `time.local` |
 | `time_zones` | read | none | `time.local` |
 | `time_zone_info` | read | none | `time.local` |
@@ -26,6 +27,7 @@ Every method and bus event the manifest declares.
 | `timer_list` | read | none | `time.timers.read` |
 | `timer_check` | read | none | `time.timers.read` |
 | `timer_delete` | delete | none | `time.timers.delete` |
+| `timers_snapshot` | read | none | `time.timers.read` |
 | `native_install` | admin | none | `native.files` |
 | `weather_geocode` | read | none | `weather.geocode` |
 | `weather_current` | read | none | `weather.forecast` |
@@ -33,6 +35,7 @@ Every method and bus event the manifest declares.
 | `weather_hourly` | read | none | `weather.forecast` |
 | `weather_demand_signal` | read | none | `weather.forecast` |
 | `weather_summary` | read | none | `weather.forecast` |
+| `weather_snapshot` | read | none | `weather.forecast` |
 | `speech_transcribe` | read | none | `speech.transcribe` |
 | `speech_synthesize` | export | none | `speech.synthesize` |
 | `speech_install` | admin | none | `speech.files` |
@@ -46,6 +49,9 @@ Every method and bus event the manifest declares.
 
 | Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
 |---|---|---|---|---|---|---|---|
+| `utilities.timers` | snapshot | `table` | `timers_snapshot` | work | true | `time.timers.read` | free |
+| `utilities.sessions` | snapshot | `table` | `sessions_snapshot` | session | true | `sessions.list` | free |
+| `utilities.weather` | snapshot | `record` | `weather_snapshot` | web | true | `weather.forecast` | free |
 
 ### Actions
 
@@ -73,9 +79,10 @@ Every method and bus event the manifest declares.
   `rpc.utilities.changed` for the timer capability after the change. `speech_synthesize` is `export`: the WAV leaves
   the plugin, and it emits `changed` for the speech capability. Each is the commit of a declared action: its planning read
   (`plan_timer_set`, `plan_timer_delete` or `plan_speech_synthesize`) shows what will be written, writes nothing, and
-  answers the planId the commit takes. `timer_delete`, `speech_synthesize`, `native_install` and `speech_install`
-  declare `effect: "ask"`, so they ask for confirmation even under `access: "all"`; `read-only` refuses them. `timer_set`
-  still runs under `all`, asks under `ask-changes` and is refused under `read-only`.
+  answers the planId the commit takes. Under `access: "all"` (the default) every non-denied method runs without a forced
+  prompt; `ask-changes` asks before every mutating method (`timer_set`, `timer_delete`, `speech_synthesize`,
+  `native_install`, `speech_install`), and `read-only` denies them. The person's OpenCode permission rules and a method's
+  `effect: "deny"` always apply.
 - **`native_install` and `speech_install` are `admin`.** They download pinned files from this repository's release. A
   read never downloads: it refuses with `NATIVE_FILES_MISSING` or `SPEECH_ASSETS_MISSING` and names the install method.
   Both are commits too: `plan_native_install` and `plan_speech_install` name the platform and the files first. Speech
@@ -91,7 +98,11 @@ Every method and bus event the manifest declares.
   availability, the weather tier, the speech files, due timers, the access level and each stopgap's deletion criterion.
 - **Speech paths.** A file outside the verified project passed to `speech_transcribe` is read as the session's agent, so the host may ask for permission.
 - **No pinned methods.** Every call shape lives in a skill, so Code Mode sends no signature on every turn.
-- **No sources, five local actions.** A tools-only plugin declares no source an app can bind; its five writes are
-  declared actions, each with a title, a one-sentence description, `reversible: false` (there is no tested undo action),
-  `effects: ["local"]`, titled inputs, the planning read that previews it and the commit that takes only the planId. The
+- **Three snapshot sources.** `utilities.timers` (`timers_snapshot`) reads a table of this project's timers,
+  `utilities.sessions` (`sessions_snapshot`) reads a table of this project's recent sessions, and `utilities.weather`
+  (`weather_snapshot`) reads a current-weather record for a location bound to the source scope key `location`. All three
+  are private, free, read-only snapshots over existing handlers; no events feed is declared.
+- **Five local actions.** The five writes are declared actions, each with a title, a one-sentence description,
+  `reversible: false` (there is no tested undo action), `effects: ["local"]`, titled inputs, the planning read that
+  previews it and the commit that takes only the planId. The timer actions name `utilities.timers` in `appliesTo`. The
   preview writes nothing and every commit emits one `changed` event.

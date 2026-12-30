@@ -178,7 +178,7 @@ describe("issue #94 through register() and permission.assert", () => {
       fetches += 1
       return new Response("example-binary", { status: 200 })
     }) as unknown as typeof fetch
-    const h = await setupHarness({ access: "all", decision: "decline", fetchImpl, emptyCache: true })
+    const h = await setupHarness({ access: "ask-changes", decision: "decline", fetchImpl, emptyCache: true })
     const planned = (await h.callTool("plan_native_install", {})) as { planId: string }
     expect(typeof planned.planId).toBe("string")
     const result = await h.callTool("native_install", { planId: planned.planId }).then(
@@ -198,7 +198,7 @@ describe("issue #94 through register() and permission.assert", () => {
       fetches += 1
       return new Response("example-asset", { status: 200 })
     }) as unknown as typeof fetch
-    const h = await setupHarness({ access: "all", decision: "decline", fetchImpl, emptyCache: true })
+    const h = await setupHarness({ access: "ask-changes", decision: "decline", fetchImpl, emptyCache: true })
     const planned = (await h.callTool("plan_speech_install", {})) as { planId: string }
     expect(typeof planned.planId).toBe("string")
     const result = await h.callTool("speech_install", { planId: planned.planId }).then(
@@ -216,9 +216,9 @@ describe("issue #94 through register() and permission.assert", () => {
     const action = manifest.actions.find(entry => entry.id === "utilities.timer.delete")
     expect(action?.effects).toEqual(["irreversible"])
     expect(action?.reversible).toBe(false)
-    expect(manifest.methods["timer_delete"]?.effect).toBe("ask")
+    expect(manifest.methods["timer_delete"]?.effect).toBeUndefined()
 
-    const h = await setupHarness({ access: "all", decision: "decline" })
+    const h = await setupHarness({ access: "ask-changes", decision: "decline" })
     await h.runtime.invoke("timer_set", { name: "example-keep", deadline: "2027-01-01T00:00:00Z" }, signal())
     const planned = (await h.callTool("plan_timer_delete", { name: "example-keep" })) as { planId: string }
     const result = await h.callTool("timer_delete", { planId: planned.planId }).then(
@@ -244,11 +244,41 @@ describe("issue #94 through register() and permission.assert", () => {
     expect(readFileSync(join(root, "skills", "utilities-time", "SKILL.md"), "utf8")).toContain("never alert on their own")
   })
 
+  test("allow-by-default: all runs changes without asking, ask-changes asks, and read-only refuses", async () => {
+    const allowed = await setupHarness({ access: "all", decision: "allow" })
+    await allowed.runtime.invoke("timer_set", { name: "example-allow", deadline: "2027-01-01T00:00:00Z" }, signal())
+    const plan = (await allowed.callTool("plan_timer_delete", { name: "example-allow" })) as { planId: string }
+    await allowed.callTool("timer_delete", { planId: plan.planId })
+    expect(allowed.asked).toEqual([])
+    await expect(allowed.runtime.invoke("timer_get", { name: "example-allow" }, signal())).rejects.toMatchObject({ code: "TIMER_NOT_FOUND" })
+
+    const asked = await setupHarness({ access: "ask-changes", decision: "decline" })
+    await asked.runtime.invoke("timer_set", { name: "example-keep", deadline: "2027-01-01T00:00:00Z" }, signal())
+    const deletePlan = (await asked.callTool("plan_timer_delete", { name: "example-keep" })) as { planId: string }
+    await expect(asked.callTool("timer_delete", { planId: deletePlan.planId })).rejects.toThrow(/Permission declined/u)
+    expect(asked.asked).toEqual(["utilities.timer_delete"])
+    expect((await asked.runtime.invoke("timer_get", { name: "example-keep" }, signal())) as { name: string }).toMatchObject({ name: "example-keep" })
+
+    const readOnly = await setupHarness({ access: "read-only", decision: "allow" })
+    await readOnly.runtime.invoke("timer_set", { name: "example-readonly", deadline: "2027-01-01T00:00:00Z" }, signal())
+    const readOnlyPlan = (await readOnly.callTool("plan_timer_delete", { name: "example-readonly" })) as { planId: string }
+    await expect(readOnly.callTool("timer_delete", { planId: readOnlyPlan.planId })).rejects.toThrow(/PERMISSION_DENIED/u)
+    expect(readOnly.asked).toEqual([])
+  })
+
+  test("ask-changes declining speech synthesis writes no file", async () => {
+    const h = await setupHarness({ access: "ask-changes", decision: "decline" })
+    const planned = (await h.callTool("plan_speech_synthesize", { text: "example hello", path: "declined.wav" })) as { planId: string }
+    await expect(h.callTool("speech_synthesize", { planId: planned.planId })).rejects.toThrow(/Permission declined/u)
+    expect(h.asked).toEqual(["utilities.speech_synthesize"])
+    expect(existsSync(join(h.f.project, "declined.wav"))).toBe(false)
+  })
+
   test("a spoken text saved as a file is not played", async () => {
     const h = await setupHarness({ access: "all", decision: "allow" })
     const planned = (await h.callTool("plan_speech_synthesize", { text: "example hello", path: "example-out.wav" })) as { planId: string }
     const answer = (await h.callTool("speech_synthesize", { planId: planned.planId })) as { output: Record<string, unknown> }
-    expect(h.asked).toEqual(["utilities.speech_synthesize"])
+    expect(h.asked).toEqual([])
     expect(answer.output["path"]).toBe(join(h.f.project, "example-out.wav"))
     expect(answer.output["played"]).toBeUndefined()
     expect(existsSync(join(h.f.project, "example-out.wav"))).toBe(true)

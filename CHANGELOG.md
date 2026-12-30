@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.0.13] - 2026-12-30
+
+- **Contract:** moves to `plugin-contract` v0.8.3, commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`, and the pin keeps
+  the plain tag `#v0.8.3` over `git+https`.
+- **Release:** moves the package to the plain `0.0.13` version and tag `v0.0.13`. `release.yml` already grants
+  `contents: write` and `actions: read` beside the reviewed reusable-release pin.
+- **Allow-by-default permissions:** under `options.access: "all"` every non-denied method runs without a forced prompt;
+  `ask-changes` asks before every mutating method and `read-only` denies them. The now-inert `effect: "ask"`
+  declarations are removed, and a method's `effect: "deny"` and the person's OpenCode rules always apply.
+- **Sources:** declares three private, free snapshot sources over existing handlers: `utilities.timers` (a table from
+  `timers_snapshot`), `utilities.sessions` (a table from `sessions_snapshot`) and `utilities.weather` (a record from
+  `weather_snapshot`, with a location param bound to the source scope key `location`). The manifest now declares 37
+  methods, and the timer actions name `utilities.timers` in `appliesTo`.
+- **Docs and fixtures:** refreshes the generated capability, configuration and error tables, the recorded conformance
+  snapshots, the access wording in docs and skills, and the plain release pins in README and docs.
+
 ## 0.0.0-beta.3 (2026-12-28)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.6, commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`.

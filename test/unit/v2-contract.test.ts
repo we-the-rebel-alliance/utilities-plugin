@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
-import { effectFor, evaluate, rulesFor } from "@we-the-rebel-alliance/plugin-contract/access"
+import { effectFor, evaluate, isMutatingMethod, rulesFor } from "@we-the-rebel-alliance/plugin-contract/access"
 import { checkManifest, readInstalledManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { loadConfig } from "../../src/domain/config.js"
 import { manifest } from "../../src/manifest.js"
@@ -22,12 +22,21 @@ describe("the v2 manifest", () => {
     if (!installed.ok) return
     expect(installed.value.manifest.version).toBe(2)
     expect(installed.value.manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
-    expect(installed.value.version).toBe("0.0.0-beta.3")
+    expect(installed.value.version).toBe("0.0.13")
   })
 
-  test("declares no accounts, no sources, no MCP passthrough and no account option", () => {
+  test("declares no accounts, three private snapshot sources, no MCP passthrough and no account option", () => {
     expect(manifest.accounts).toBeUndefined()
-    expect(manifest.sources).toEqual([])
+    expect(manifest.sources.map(source => source.id)).toEqual(["utilities.timers", "utilities.sessions", "utilities.weather"])
+    for (const source of manifest.sources) {
+      expect(source.kind).toBe("snapshot")
+      expect(source.private).toBe(true)
+      expect(source.cost.class).toBe("free")
+      expect(source.maxBytes).toBeLessThanOrEqual(1_048_576)
+      const method = manifest.methods[source.method]
+      expect(method?.class, source.id).toBe("read")
+      for (const operation of source.operations) expect(method?.operations, source.id).toContain(operation)
+    }
     expect(Object.keys(manifest.methods).filter(name => name.startsWith("mcp:"))).toEqual([])
     expect(Object.hasOwn(manifest.methods, "probe")).toBe(false)
     expect(Object.values(manifest.methods).every(method => method.accounts === "none")).toBe(true)
@@ -55,7 +64,7 @@ describe("the v2 manifest", () => {
     expect("allowUntestedHost" in loadConfig({ allowUntestedHost: true })).toBe(false)
   })
 
-  test("every action is explicit, irreversible without an undo action, and every read is allowed", () => {
+  test("every action is explicit, irreversible without an undo action, and access is allow-by-default", () => {
     expect(manifest.actions).toHaveLength(5)
     for (const action of manifest.actions) {
       expect(action.title.trim(), action.id).not.toBe("")
@@ -67,20 +76,12 @@ describe("the v2 manifest", () => {
       expect(manifest.methods[action.commit]?.class).not.toBe("read")
       expect(manifest.methods[action.commit]?.commits).toBe(action.preview)
     }
-    for (const name of ["timer_delete", "speech_synthesize", "native_install", "speech_install"]) {
-      expect(manifest.methods[name]?.effect, name).toBe("ask")
-    }
-    expect(manifest.methods["timer_set"]?.effect).toBeUndefined()
-    const expected: Record<"all" | "ask-changes" | "read-only", Record<string, "allow" | "ask" | "deny">> = {
-      all: { read: "allow", write: "allow", delete: "ask", export: "ask", admin: "ask" },
-      "ask-changes": { read: "allow", write: "ask", delete: "ask", export: "ask", admin: "ask" },
-      "read-only": { read: "allow", write: "deny", delete: "deny", export: "deny", admin: "deny" },
-    }
+    for (const [name, method] of Object.entries(manifest.methods)) expect(method.effect, name).toBeUndefined()
     for (const level of ["all", "ask-changes", "read-only"] as const) {
       const rules = rulesFor(manifest, level)
       for (const [name, method] of Object.entries(manifest.methods)) {
-        const base = expected[level][method.class]!
-        const wanted = method.effect === "deny" ? "deny" : method.effect === "ask" && base === "allow" ? "ask" : base
+        const mutating = isMutatingMethod(method)
+        const wanted = mutating ? (level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny") : "allow"
         expect(effectFor(method, level), `${level} ${name}`).toBe(wanted)
         expect(evaluate(rules, `utilities.${name}`, "*"), `${level} ${name}`).toBe(wanted)
       }
@@ -137,8 +138,8 @@ describe("skills and disclosure boundaries", () => {
     const speech = read("skills/utilities-speech/SKILL.md")
     expect(speech).not.toContain("can download 105 MB")
     expect(speech).toContain("refuses `SPEECH_ASSETS_MISSING` and never downloads")
-    expect(speech).toContain("asks for confirmation under every access level")
-    expect(read("skills/utilities-time/SKILL.md")).toContain("asks for confirmation under every access level")
+    expect(speech).toContain("asks under `ask-changes`")
+    expect(read("skills/utilities-time/SKILL.md")).toContain("asks under `ask-changes`")
     expect(read("docs/security.md")).toContain("best-effort masking")
     expect(read("docs/security.md")).toContain("secretKinds")
   })
@@ -148,7 +149,8 @@ describe("skills and disclosure boundaries", () => {
     expect(security).toContain("Open-Meteo")
     expect(security).toContain("This repository's GitHub release (`github.com`)")
     expect(security).toContain("Nothing else leaves the machine.")
-    expect(manifest.sources).toEqual([])
+    expect(manifest.sources.map(source => source.id)).toEqual(["utilities.timers", "utilities.sessions", "utilities.weather"])
+    for (const source of manifest.sources) expect(source.private).toBe(true)
     expect(manifest.accounts).toBeUndefined()
     const hosts = [...read("src/provider/modules/weather/argv.ts").matchAll(/https:\/\/([a-z.-]+)/g)].map(match => match[1])
     expect(hosts.length).toBe(6)
