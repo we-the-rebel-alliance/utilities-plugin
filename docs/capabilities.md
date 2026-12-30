@@ -102,7 +102,8 @@ Every method and bus event the manifest declares.
   `utilities.sessions` (`sessions_snapshot`) reads a table of this project's recent sessions, and `utilities.weather`
   (`weather_snapshot`) reads a current-weather record for a location bound to the source scope key `location`. All three
   are private, free, read-only snapshots over existing handlers; no events feed is declared.
-- **Five local actions.** The five writes are declared actions, each with a title, a one-sentence description,
-  `reversible: false` (there is no tested undo action), `effects: ["local"]`, titled inputs, the planning read that
-  previews it and the commit that takes only the planId. The timer actions name `utilities.timers` in `appliesTo`. The
-  preview writes nothing and every commit emits one `changed` event.
+- **Five declared actions.** The five writes are declared actions, each with a title, a one-sentence description,
+  `reversible: false` (there is no tested undo action), titled inputs, the planning read that previews it and the
+  commit that takes only the planId. Four have `effects: ["local"]` and `utilities.timer.delete` has
+  `effects: ["irreversible"]`. The timer actions name `utilities.timers` in `appliesTo`. The preview writes nothing and
+  every commit emits one `changed` event.

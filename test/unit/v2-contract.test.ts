@@ -22,7 +22,7 @@ describe("the v2 manifest", () => {
     if (!installed.ok) return
     expect(installed.value.manifest.version).toBe(2)
     expect(installed.value.manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
-    expect(installed.value.version).toBe("0.0.13")
+    expect(installed.value.version).toBe("0.0.14")
   })
 
   test("declares no accounts, three private snapshot sources, no MCP passthrough and no account option", () => {
@@ -142,6 +142,23 @@ describe("skills and disclosure boundaries", () => {
     expect(read("skills/utilities-time/SKILL.md")).toContain("asks under `ask-changes`")
     expect(read("docs/security.md")).toContain("best-effort masking")
     expect(read("docs/security.md")).toContain("secretKinds")
+  })
+
+  test("every declared source and action is named in the shipped skills with current permission wording", () => {
+    const skills = readSkills()
+    const text = skills.map(skill => `${skill.description}\n${skill.content}`).join("\n")
+    for (const source of manifest.sources) expect(text, `skill coverage for ${source.id}`).toContain(source.id)
+    for (const action of manifest.actions) expect(text, `skill coverage for ${action.id}`).toContain(action.id)
+    for (const skill of skills) {
+      expect(skill.content, skill.id).not.toMatch(/v0\.0\.0-beta|0\.0\.0-beta/u)
+      expect(skill.content, skill.id).not.toMatch(/effect: "ask"|effect: ask/u)
+      expect(skill.content, skill.id).not.toMatch(/asks? (?:every time|by default|before every call)/u)
+    }
+    const root = skills.find(skill => skill.id === "utilities")?.content ?? ""
+    expect(root).toContain("access: all")
+    expect(root).toContain("ask-changes")
+    expect(root).toContain("read-only")
+    expect(root).toContain("effect: deny")
   })
 
   test("only Open-Meteo and the plugin release are named as external destinations, and no source brokers data", () => {

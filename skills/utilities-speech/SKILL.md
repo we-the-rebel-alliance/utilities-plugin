@@ -15,9 +15,9 @@ Call shapes (`?` is optional): `utilities_speech_transcribe({path, language?})`,
 Transcription and synthesis need the speech engine and models (about 105 MB), which a release does not carry. Install
 them first: `utilities_plan_speech_install` names the platform and every file, then `utilities_speech_install` commits
 it with the `planId`. It downloads from the plugin's GitHub release and checks every file by SHA-256. A speech call with
-files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by itself. Installing is an
-`admin` action: it runs under `all` (the default), asks under `ask-changes`, and `read-only` refuses it; a user rule or
-a `deny` can still stop it.
+files missing refuses `SPEECH_ASSETS_MISSING` and names that method; it never downloads by itself. Installing is the
+`utilities.speech.install` action (`admin`): it runs under `access: all` (the default), asks under `ask-changes`, and
+`read-only` refuses it; a user rule or a `deny` can still stop it.
 
 An offline machine can pre-seed the files instead: the `speech.assetsDir` plugin option points at copies already on
 disk, verified by the same hashes.
@@ -43,8 +43,9 @@ The result is `text`, `language`, `duration_secs` and timed `segments`. The tran
 ## Speak
 
 `utilities_plan_speech_synthesize` with `text` (up to 5,000 characters; split longer text into several files), then
-commit with `utilities_speech_synthesize`, passing only the `planId`. Writing speech is an `export` action: it runs under `all` (the default), asks under `ask-changes`, and `read-only`
-refuses it; a user rule or a `deny` can still stop it.
+commit with `utilities_speech_synthesize`, passing only the `planId`. Writing speech is the
+`utilities.speech.synthesize` action (`export`): it runs under `access: all` (the default), asks under `ask-changes`, and
+`read-only` refuses it; a user rule or a `deny` can still stop it.
 - `voice`: one of Bella, Jasper, Luna, Bruno, Rosie, Hugo, Kiki or Leo. The default is Luna.
 - `path`: where the `.wav` goes. It must end in `.wav` and not exist yet (`OUTPUT_EXISTS` otherwise). Without `path`, the file goes to the plugin's folder and is deleted after 7 days, so pass `path` when the user wants to keep it.
 

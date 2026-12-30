@@ -123,7 +123,7 @@ describe("the release programs", () => {
         rmSync(root, { recursive: true, force: true })
       }
     }
-    expect(NATIVE_TAG).toBe("v0.0.13")
+    expect(NATIVE_TAG).toBe("v0.0.14")
     const speech = JSON.parse(readFileSync(join(f.root, "manifest", "speech-assets.json"), "utf8")) as { engines: Record<string, { url: string }>; models: Record<string, { url: string }> }
     for (const asset of [...Object.values(speech.engines), ...Object.values(speech.models)]) {
       expect(asset.url).toMatch(/^https:\/\/github\.com\/we-the-rebel-alliance\/utilities-plugin\/releases\/download\/v0\.0\.0\//u)
