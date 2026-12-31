@@ -119,7 +119,8 @@ interface NativeExecutable { readonly path: string; readonly sha256: string }
  * is downloaded only by `install`, which the caller reaches after its permission check, so a read never downloads.
  */
 export class NativeBinaries {
-  private manifest: Promise<NativeManifest> | undefined
+  private resolved: NativeManifest | undefined
+  private readonly inflight: { read?: Promise<NativeManifest>; fetch?: Promise<NativeManifest> } = {}
   constructor(private readonly options: { readonly packageRoot: string; readonly cacheRoot: string; readonly target: string; readonly glibc?: string | null; readonly fetchImpl?: FetchLike }) {}
 
   /** UNSUPPORTED_PLATFORM on a Linux system whose glibc is older than the programs' floor, before anything is fetched. */
@@ -128,16 +129,31 @@ export class NativeBinaries {
     if (reason) fail("UNSUPPORTED_PLATFORM", { message: `The ${module} program ${reason}.`, hint: "Use a Linux with glibc 2.34 or later, such as Ubuntu 22.04, Debian 12 or RHEL 9." })
   }
 
-  /** The release manifest, read once while it works. A failure is not kept, so a fixed checkout answers on the next call. */
+  /**
+   * The release manifest, read once per in-flight policy. A read (fetch: false) and an accepted install (fetch: true)
+   * never share one in-flight promise: a cold-cache read cannot suppress the install's fetch, and a read never joins or
+   * starts a fetch. A failure is not kept, so a fixed checkout or completed install answers the next call.
+   */
   private release(fetch: boolean): Promise<NativeManifest> {
-    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch })
-      .then(raw => raw ?? refuse(new NativeError(
-        "NATIVE_MANIFEST_MISSING",
-        "this copy of the plugin has no release manifest, so it names no time or weather program",
-        "Run npm run native:ensure in a checkout, or install a release of the plugin.",
-      )))
-      .catch(error => { this.manifest = undefined; return refuse(error) })
-    return this.manifest
+    if (this.resolved !== undefined) return Promise.resolve(this.resolved)
+    const key = fetch ? "fetch" : "read"
+    const existing = this.inflight[key]
+    if (existing !== undefined) return existing
+    let work: Promise<NativeManifest>
+    work = readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch })
+      .then(raw => {
+        const manifest = raw ?? refuse(new NativeError(
+          "NATIVE_MANIFEST_MISSING",
+          "this copy of the plugin has no release manifest, so it names no time or weather program",
+          "Run npm run native:ensure in a checkout, or install a release of the plugin.",
+        ))
+        this.resolved = manifest
+        return manifest
+      })
+      .catch(error => refuse(error))
+      .finally(() => { if (this.inflight[key] === work) delete this.inflight[key] })
+    this.inflight[key] = work
+    return work
   }
 
   private optionsFor(release: NativeManifest, module: NativeBinary) {

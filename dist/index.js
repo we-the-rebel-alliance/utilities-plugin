@@ -36270,23 +36270,37 @@ var NativeBinaries = class {
     this.options = options;
   }
   options;
-  manifest;
+  resolved;
+  inflight = {};
   /** UNSUPPORTED_PLATFORM on a Linux system whose glibc is older than the programs' floor, before anything is fetched. */
   requireGlibc(module) {
     const reason = belowGlibcFloor(this.options.target, this.options.glibc, module);
     if (reason) fail2("UNSUPPORTED_PLATFORM", { message: `The ${module} program ${reason}.`, hint: "Use a Linux with glibc 2.34 or later, such as Ubuntu 22.04, Debian 12 or RHEL 9." });
   }
-  /** The release manifest, read once while it works. A failure is not kept, so a fixed checkout answers on the next call. */
+  /**
+   * The release manifest, read once per in-flight policy. A read (fetch: false) and an accepted install (fetch: true)
+   * never share one in-flight promise: a cold-cache read cannot suppress the install's fetch, and a read never joins or
+   * starts a fetch. A failure is not kept, so a fixed checkout or completed install answers the next call.
+   */
   release(fetch2) {
-    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch: fetch2 }).then((raw) => raw ?? refuse3(new NativeError(
-      "NATIVE_MANIFEST_MISSING",
-      "this copy of the plugin has no release manifest, so it names no time or weather program",
-      "Run npm run native:ensure in a checkout, or install a release of the plugin."
-    ))).catch((error3) => {
-      this.manifest = void 0;
-      return refuse3(error3);
+    if (this.resolved !== void 0) return Promise.resolve(this.resolved);
+    const key = fetch2 ? "fetch" : "read";
+    const existing = this.inflight[key];
+    if (existing !== void 0) return existing;
+    let work;
+    work = readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch: fetch2 }).then((raw) => {
+      const manifest2 = raw ?? refuse3(new NativeError(
+        "NATIVE_MANIFEST_MISSING",
+        "this copy of the plugin has no release manifest, so it names no time or weather program",
+        "Run npm run native:ensure in a checkout, or install a release of the plugin."
+      ));
+      this.resolved = manifest2;
+      return manifest2;
+    }).catch((error3) => refuse3(error3)).finally(() => {
+      if (this.inflight[key] === work) delete this.inflight[key];
     });
-    return this.manifest;
+    this.inflight[key] = work;
+    return work;
   }
   optionsFor(release, module) {
     return { manifest: release, module, key: this.options.target, cacheRoot: this.options.cacheRoot };

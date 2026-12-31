@@ -105,6 +105,70 @@ describe("the release programs", () => {
     }
   })
 
+  test("a cold-cache read overlapping an accepted install cannot suppress the install's fetch", async () => {
+    const server = await releaseServer(); cleanups.push(server.close)
+    const f = await fixture(); cleanups.push(f.cleanup)
+    const released = readFileSync(join(f.root, "manifest", "native.json"), "utf8")
+    server.add([...f.nativeFiles, { name: "native.json", content: Buffer.from(released) }])
+    const { root, cache } = packageRoot(undefined)
+    try {
+      const binaries = new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64" })
+      const read = binaries.platform().then(() => undefined, error => error)
+      const install = binaries.install("time-keep")
+      expect(await read).toMatchObject({ code: "NATIVE_FILES_MISSING" })
+      const installed = await install
+      expect(installed.downloaded).toBe(true)
+      expect(server.requests.get("native.json")).toBe(1)
+      await expect(binaries.platform()).resolves.toBeUndefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test("a read overlapping an accepted install's pending fetch neither joins nor starts a fetch", async () => {
+    const server = await releaseServer(); cleanups.push(server.close)
+    const f = await fixture(); cleanups.push(f.cleanup)
+    const released = readFileSync(join(f.root, "manifest", "native.json"), "utf8")
+    server.add([...f.nativeFiles, { name: "native.json", content: Buffer.from(released) }])
+    const routed = globalThis.fetch
+    let releaseFetch = () => {}
+    const gate = new Promise<void>(resolve => { releaseFetch = resolve })
+    let manifestFetches = 0
+    const fetchImpl = async (input: string) => {
+      if (input.endsWith("/native.json")) {
+        manifestFetches += 1
+        await gate
+      }
+      return routed(input)
+    }
+    const { root, cache } = packageRoot(undefined)
+    try {
+      const binaries = new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64", fetchImpl })
+      const install = binaries.install("time-keep")
+      while (manifestFetches === 0) await new Promise(resolve => setImmediate(resolve))
+      expect(manifestFetches).toBe(1)
+      const read = binaries.platform().then(() => undefined, error => error)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const readResult = await Promise.race([
+        read,
+        new Promise(resolve => { timer = setTimeout(() => resolve("waited-for-install-fetch"), 1000) }),
+      ])
+      if (timer !== undefined) clearTimeout(timer)
+      expect(readResult).toMatchObject({ code: "NATIVE_FILES_MISSING" })
+      expect(manifestFetches).toBe(1)
+      expect(server.requests.get("native.json")).toBeUndefined()
+      releaseFetch()
+      const installed = await install
+      expect(installed.downloaded).toBe(true)
+      expect(manifestFetches).toBe(1)
+      expect(server.requests.get("native.json")).toBe(1)
+      await expect(binaries.platform()).resolves.toBeUndefined()
+    } finally {
+      releaseFetch()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   test("fetching native.json uses v<version> for every version including beta prereleases", async () => {
     const f = await fixture(); cleanups.push(f.cleanup)
     const cases: readonly (readonly [string, string])[] = [

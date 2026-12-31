@@ -229,7 +229,7 @@ export async function releaseServer() {
     return realFetch(`${local}/${path}`, init)
   }, realFetch)
   return {
-    url, nativeUrl, requests,
+    url, nativeUrl, local, requests,
     releaseUrl: (tag: string) => `${PREFIX}${tag}`,
     use(files: ReadonlyMap<SpeechAssetRole, { name: string; content: Buffer }>, modes: Partial<Record<string, Serve>> = {}, release = SPEECH_RELEASE) {
       const tag = tagOf(release)
