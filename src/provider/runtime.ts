@@ -224,10 +224,9 @@ export async function createRuntime(given: RuntimeOptions): Promise<Runtime> {
     const signal = install.signal ? AbortSignal.any([install.signal, shutdown.signal]) : shutdown.signal
     const downloaded: { name: string; bytes: number }[] = []
     for (const module of ["time-keep", "weather-signal"] as const) {
-      if (await binaries.cached(module)) continue
       fence(signal)
       const executable = await binaries.install(module, signal)
-      downloaded.push({ name: module, bytes: (await lstat(executable.path)).size })
+      if (executable.downloaded) downloaded.push({ name: module, bytes: (await lstat(executable.path)).size })
     }
     return { downloaded, bytes: downloaded.reduce((n, e) => n + e.bytes, 0), cacheDirectory: options.cacheRoot }
   }

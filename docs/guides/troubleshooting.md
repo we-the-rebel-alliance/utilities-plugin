@@ -68,8 +68,9 @@ when it is not empty.
 
 `TIMER_EXISTS` means the name is taken: ask the person before previewing it again with `replace: true` and committing
 with `timer_set`, or choose another name. `TIMER_QUOTA` and `TIMER_BYTE_QUOTA` mean the project's store is full, and
-`plan_timer_delete` and `timer_delete` free room. `TIMER_STATE_UNKNOWN` means the write may or may not have landed:
-read the timer before you retry.
+`plan_timer_delete` and `timer_delete` free room. Deleting a timer is irreversible: the record, description and tags
+are gone and there is no undo; read the timer with `timer_get` first if you need its values to recreate it with
+`plan_timer_set`. `TIMER_STATE_UNKNOWN` means the write may or may not have landed: read the timer before you retry.
 
 ## A recording is refused
 

@@ -52,7 +52,8 @@ await tools.utilities.timer_check({ limit: 20 })
 ```
 
 `timer_get` and `timer_list` read one or many; `plan_timer_delete` previews a removal and `timer_delete` commits it.
-[Automations](../automations.md) has the whole recipe.
+Deleting a timer is irreversible and cannot be undone; read it first if you need its values to set it again. A timer
+stores a deadline, not a countdown or an alert. [Automations](../automations.md) has the whole recipe.
 
 ## Weather
 

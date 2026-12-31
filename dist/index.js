@@ -12098,7 +12098,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve7) {
+function isRecursive(inst, stack, resolve8) {
   const cached22 = recursive.get(inst);
   if (cached22 !== void 0)
     return cached22 ? PROVEN : NONE;
@@ -12108,7 +12108,7 @@ function isRecursive(inst, stack, resolve7) {
   let result2 = NONE;
   const check2 = (child) => {
     if (result2 !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve7);
+      const answer = isRecursive(child, stack, resolve8);
       if (answer > result2)
         result2 = answer;
     }
@@ -12119,7 +12119,7 @@ function isRecursive(inst, stack, resolve7) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve7) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve8) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -12183,7 +12183,7 @@ function isRecursive(inst, stack, resolve7) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve7 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve8 ? inst._zod.innerType : void 0);
       merge22(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -23429,10 +23429,10 @@ function processStartIdentity(pid) {
     }
   }
   try {
-    const stat2 = readFileSync3(`/proc/${pid}/stat`, "utf8");
-    const close = stat2.lastIndexOf(")");
+    const stat = readFileSync3(`/proc/${pid}/stat`, "utf8");
+    const close = stat.lastIndexOf(")");
     if (close === -1) return void 0;
-    const fields = stat2.slice(close + 1).trim().split(/\s+/);
+    const fields = stat.slice(close + 1).trim().split(/\s+/);
     const starttime = fields[19];
     if (starttime === void 0 || starttime === "") return void 0;
     const boot = readFileSync3("/proc/sys/kernel/random/boot_id", "utf8").trim();
@@ -32280,7 +32280,7 @@ var recursive2 = /* @__PURE__ */ new WeakMap();
 var NONE2 = 0;
 var ASSUMED2 = 1;
 var PROVEN2 = 2;
-function isRecursive2(inst, stack, resolve7) {
+function isRecursive2(inst, stack, resolve8) {
   const cached3 = recursive2.get(inst);
   if (cached3 !== void 0)
     return cached3 ? PROVEN2 : NONE2;
@@ -32290,7 +32290,7 @@ function isRecursive2(inst, stack, resolve7) {
   let result2 = NONE2;
   const check2 = (child) => {
     if (result2 !== PROVEN2 && child?._zod) {
-      const answer = isRecursive2(child, stack, resolve7);
+      const answer = isRecursive2(child, stack, resolve8);
       if (answer > result2)
         result2 = answer;
     }
@@ -32301,7 +32301,7 @@ function isRecursive2(inst, stack, resolve7) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED2 : desc.value?._zod ? isRecursive2(desc.value, stack, resolve7) : NONE2;
+      const child = desc.get ? ASSUMED2 : desc.value?._zod ? isRecursive2(desc.value, stack, resolve8) : NONE2;
       if (child > answer)
         answer = child;
     }
@@ -32365,7 +32365,7 @@ function isRecursive2(inst, stack, resolve7) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve7 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve8 ? inst._zod.innerType : void 0);
       merge3(inner ? isRecursive2(inner, stack, false) : ASSUMED2);
       break;
     }
@@ -35717,7 +35717,7 @@ import { rmdir as rmdir2 } from "node:fs/promises";
 import { join as join6 } from "node:path";
 
 // src/provider/backends.ts
-import { lstat as lstat2 } from "node:fs/promises";
+import { lstat as lstat3 } from "node:fs/promises";
 
 // src/provider/process/files.ts
 import { constants } from "node:fs";
@@ -35865,8 +35865,8 @@ async function sweep(directory, match, age, kind2) {
 // src/provider/process/install.ts
 import { createHash as createHash6, randomUUID as randomUUID6 } from "node:crypto";
 import { constants as constants2, createReadStream, createWriteStream } from "node:fs";
-import { chmod, mkdir as mkdir2, open as open4, readFile, rename, rm as rm2, stat, writeFile } from "node:fs/promises";
-import { dirname as dirname4, join as join4 } from "node:path";
+import { chmod, lstat as lstat2, mkdir as mkdir2, open as open4, readFile, rename, rm as rm2, writeFile } from "node:fs/promises";
+import { dirname as dirname4, join as join4, parse as parsePath, resolve as resolve4 } from "node:path";
 import { createGunzip } from "node:zlib";
 var NativeError = class extends Error {
   code;
@@ -36025,6 +36025,7 @@ async function readNativeManifest(packageRoot2, options = {}) {
         }
       }
     }
+    if (options.fetch === false) return void 0;
     const manifest2 = await fetchNativeManifest(tag2, options.fetchImpl);
     if (cached3 !== void 0) await cacheManifest(cached3, manifest2);
     return manifest2;
@@ -36051,20 +36052,46 @@ function cachePath(options) {
   const entry = entryFor(options);
   return join4(options.cacheRoot, "native", options.manifest.tag, options.module, options.key, entry.executable.name);
 }
-async function sha256File(path) {
-  const hash2 = createHash6("sha256");
-  let bytes = 0;
-  for await (const chunk of createReadStream(path)) {
-    bytes += chunk.byteLength;
-    hash2.update(chunk);
+async function pathHasSymlink(path) {
+  const absolute2 = resolve4(path), root = parsePath(absolute2).root;
+  let cursor = root;
+  for (const part of absolute2.slice(root.length).split(/[\\/]+/).filter(Boolean)) {
+    cursor = join4(cursor, part);
+    try {
+      if ((await lstat2(cursor)).isSymbolicLink()) return true;
+    } catch (error3) {
+      if (error3.code === "ENOENT") return false;
+      return true;
+    }
   }
-  return { bytes, sha256: hash2.digest("hex") };
+  return false;
+}
+async function sha256File(path) {
+  const handle = await open4(path, constants2.O_RDONLY | constants2.O_NOFOLLOW | constants2.O_NONBLOCK);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error("not a file");
+    const hash2 = createHash6("sha256");
+    const buffer = Buffer.alloc(65536);
+    let offset2 = 0;
+    while (offset2 < info.size) {
+      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, info.size - offset2), offset2);
+      if (bytesRead === 0) throw new Error("short read");
+      hash2.update(buffer.subarray(0, bytesRead));
+      offset2 += bytesRead;
+    }
+    return { bytes: offset2, sha256: hash2.digest("hex") };
+  } finally {
+    await handle.close();
+  }
 }
 async function verifiedFile(path, expected) {
   try {
-    const info = await stat(path);
-    if (!info.isFile() || info.size !== expected.bytes) return false;
-    return (await sha256File(path)).sha256 === expected.sha256;
+    if (await pathHasSymlink(path)) return false;
+    const info = await lstat2(path);
+    if (info.isSymbolicLink() || !info.isFile() || (info.mode & 73) === 0 || info.size !== expected.bytes) return false;
+    const actual = await sha256File(path);
+    return actual.bytes === expected.bytes && actual.sha256 === expected.sha256;
   } catch {
     return false;
   }
@@ -36089,6 +36116,7 @@ async function installNative(options) {
   const entry = entryFor(options);
   const target = cachePath(options);
   if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false };
+  if (await pathHasSymlink(target)) fail3("NATIVE_WRITE_FAILED", `the cache path for ${entry.name} contains a symbolic link`);
   if (options.signal?.aborted) fail3("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`);
   const dir = dirname4(target);
   try {
@@ -36162,16 +36190,16 @@ async function decompress(options, entry, source2, target) {
       bytes += chunk.byteLength;
       if (bytes > entry.executable.bytes) fail3("NATIVE_HASH_MISMATCH", `the decompressed ${entry.executable.name} is larger than its pinned size`);
       hash2.update(chunk);
-      if (!write4.write(chunk)) await new Promise((resolve7) => write4.once("drain", () => resolve7()));
+      if (!write4.write(chunk)) await new Promise((resolve8) => write4.once("drain", () => resolve8()));
     }
   } catch (error3) {
     if (error3 instanceof NativeError) throw error3;
     fail3("NATIVE_HASH_MISMATCH", `${nameOf(options)} does not decompress, so it was discarded`);
   } finally {
-    await new Promise((resolve7, reject3) => {
+    await new Promise((resolve8, reject3) => {
       write4.once("error", reject3);
       write4.end(() => {
-        resolve7();
+        resolve8();
       });
     }).catch(() => fail3("NATIVE_WRITE_FAILED", `the cache folder ${dirname4(target)} cannot be written`));
   }
@@ -36222,7 +36250,7 @@ var Verifier = class {
     let info;
     try {
       await noSymlinks(path);
-      info = await lstat2(path);
+      info = await lstat3(path);
     } catch (error3) {
       if (error3.code === "ENOENT") return "missing";
       if (error3 instanceof UtilitiesError && error3.code === "UNSAFE_PATH") return "unsafe";
@@ -36269,23 +36297,37 @@ var NativeBinaries = class {
     this.options = options;
   }
   options;
-  manifest;
+  resolved;
+  inflight = {};
   /** UNSUPPORTED_PLATFORM on a Linux system whose glibc is older than the programs' floor, before anything is fetched. */
   requireGlibc(module) {
     const reason = belowGlibcFloor(this.options.target, this.options.glibc, module);
     if (reason) fail2("UNSUPPORTED_PLATFORM", { message: `The ${module} program ${reason}.`, hint: "Use a Linux with glibc 2.34 or later, such as Ubuntu 22.04, Debian 12 or RHEL 9." });
   }
-  /** The release manifest, read once while it works. A failure is not kept, so a fixed checkout answers on the next call. */
-  release() {
-    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl }).then((raw) => raw ?? refuse3(new NativeError(
-      "NATIVE_MANIFEST_MISSING",
-      "this copy of the plugin has no release manifest, so it names no time or weather program",
-      "Run npm run native:ensure in a checkout, or install a release of the plugin."
-    ))).catch((error3) => {
-      this.manifest = void 0;
-      return refuse3(error3);
+  /**
+   * The release manifest, read once per in-flight policy. A read (fetch: false) and an accepted install (fetch: true)
+   * never share one in-flight promise: a cold-cache read cannot suppress the install's fetch, and a read never joins or
+   * starts a fetch. A failure is not kept, so a fixed checkout or completed install answers the next call.
+   */
+  release(fetch2) {
+    if (this.resolved !== void 0) return Promise.resolve(this.resolved);
+    const key = fetch2 ? "fetch" : "read";
+    const existing = this.inflight[key];
+    if (existing !== void 0) return existing;
+    let work;
+    work = readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch: fetch2 }).then((raw) => {
+      const manifest2 = raw ?? refuse3(new NativeError(
+        "NATIVE_MANIFEST_MISSING",
+        "this copy of the plugin has no release manifest, so it names no time or weather program",
+        "Run npm run native:ensure in a checkout, or install a release of the plugin."
+      ));
+      this.resolved = manifest2;
+      return manifest2;
+    }).catch((error3) => refuse3(error3)).finally(() => {
+      if (this.inflight[key] === work) delete this.inflight[key];
     });
-    return this.manifest;
+    this.inflight[key] = work;
+    return work;
   }
   optionsFor(release, module) {
     return { manifest: release, module, key: this.options.target, cacheRoot: this.options.cacheRoot };
@@ -36293,7 +36335,7 @@ var NativeBinaries = class {
   /** Whether this platform has a build in the release. Fails with UNSUPPORTED_PLATFORM or NATIVE_FILES_MISSING. */
   async platform() {
     if (!isPlatform(this.options.target)) fail2("UNSUPPORTED_PLATFORM");
-    const release = await this.release();
+    const release = await this.release(false);
     if (!release.modules["time-keep"]?.[this.options.target]) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc("time-keep");
   }
@@ -36303,7 +36345,7 @@ var NativeBinaries = class {
    * The shared verifier hashes a file once per identity, so a call re-hashes nothing while the file is unchanged.
    */
   async cached(module) {
-    const release = await this.release();
+    const release = await this.release(false);
     const sha2562 = release.modules[module]?.[this.options.target]?.executable.sha256;
     if (sha2562 === void 0) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc(module);
@@ -36314,15 +36356,25 @@ var NativeBinaries = class {
   }
   /** The verified program, downloaded now if it is not cached. Only after the caller's permission check. */
   async install(module, signal2) {
-    const release = await this.release();
+    const release = await this.release(true);
+    const sha2562 = release.modules[module]?.[this.options.target]?.executable.sha256;
+    if (sha2562 === void 0) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc(module);
-    const { path } = await installNative({ ...this.optionsFor(release, module), signal: signal2 }).catch(refuse3);
-    return { path, sha256: release.modules[module][this.options.target].executable.sha256 };
+    const options = this.optionsFor(release, module);
+    let target;
+    try {
+      target = cachePath(options);
+    } catch (error3) {
+      refuse3(error3);
+    }
+    if (await verifier.check(target, sha2562, true) === "unsafe") fail2("UNSAFE_PATH");
+    const { path, downloaded } = await installNative({ ...options, signal: signal2 }).catch(refuse3);
+    return { path, sha256: sha2562, downloaded };
   }
 };
 
 // src/provider/process/lock.ts
-import { mkdir as mkdir3, rmdir, lstat as lstat3 } from "node:fs/promises";
+import { mkdir as mkdir3, rmdir, lstat as lstat4 } from "node:fs/promises";
 import { setTimeout as setTimeout2 } from "node:timers/promises";
 async function withLock(path, signal2, body, staleAfter) {
   for (; ; ) {
@@ -36333,9 +36385,9 @@ async function withLock(path, signal2, body, staleAfter) {
     } catch (error3) {
       if (error3.code !== "EEXIST") throw error3;
       try {
-        const stat2 = await lstat3(path);
-        if (!stat2.isDirectory() || stat2.isSymbolicLink()) fail2("UNSAFE_PATH");
-        if (staleAfter !== void 0 && Date.now() - stat2.mtimeMs > staleAfter) {
+        const stat = await lstat4(path);
+        if (!stat.isDirectory() || stat.isSymbolicLink()) fail2("UNSAFE_PATH");
+        if (staleAfter !== void 0 && Date.now() - stat.mtimeMs > staleAfter) {
           await rmdir(path).catch(() => void 0);
           continue;
         }
@@ -36880,14 +36932,14 @@ var TEXTS = {
   time_format: "Reformat a date or date-time as iso8601, rfc3339, rfc2822 or epoch seconds. Inputs: input, output_format. A value without Z or an offset is read as UTC; use utilities_time_convert first for a local time.",
   time_holidays: "Check or list public holidays offline for 2000-2030. Inputs: mode check with date, or mode list with year; plus country and optional region (required for UK nations). Use utilities_time_business_days to count working days.",
   time_business_days: "Count working days between dates or find the nearest next or previous one, skipping weekends and, with country, nationwide holidays. Inputs: mode between, next or prev; from or date; to, country, region. For GB pass region. Use utilities_time_holidays to check a date.",
-  timer_set: "Commit a utilities_plan_timer_set plan to create or replace a named timer exactly as previewed. Input: planId only. Timers never alert; check with utilities_timer_check. Runs under all, asks under ask-changes, refused under read-only.",
-  plan_timer_set: "Preview creating or replacing a project timer: name, deadline with Z or offset, description, tags and replace. It writes nothing. Show it, then call utilities_timer_set with the planId. Timers never alert; check with utilities_timer_check.",
+  timer_set: "Commit a utilities_plan_timer_set plan to create or replace a named timer exactly as previewed. Input: planId only. Timers store a deadline and never alert or count down; check with utilities_timer_check. Runs under all, asks under ask-changes, refused under read-only.",
+  plan_timer_set: "Preview creating or replacing a project timer: name, deadline with Z or offset, description, tags and replace. It writes nothing. Show it, then call utilities_timer_set with the planId. Timers store a deadline and never alert or count down; check with utilities_timer_check.",
   timer_get: "Read one project timer by name: due time, status and remaining. Input: name. Use utilities_timer_list or utilities_timer_check for many.",
   timer_list: "List this project's timers, optionally filtered by tag, a page at a time. Inputs: tag, offset, limit. Use utilities_timer_check to see due or overdue timers.",
   timer_check: "Check this project's timers that are due or overdue now. Inputs: offset, limit. Call when the user asks about reminders; timers never alert on their own.",
   timers_snapshot: "Read a snapshot table of this project's timers: name, deadline, status, overdue, remaining, tags and description. No inputs. Use utilities_timer_list for filtered paging.",
-  timer_delete: "Commit a utilities_plan_timer_delete plan to delete the named timer exactly as previewed. Input: planId only. Runs under all, asks under ask-changes, refused under read-only.",
-  plan_timer_delete: "Preview deleting one project timer by name. Input: name. It writes nothing. Show it, then call utilities_timer_delete with the planId.",
+  timer_delete: "Commit a utilities_plan_timer_delete plan to permanently delete the named timer exactly as previewed; it cannot be undone. Input: planId only. Runs under all, asks under ask-changes, refused under read-only.",
+  plan_timer_delete: "Preview permanently deleting one project timer by name; deletion cannot be undone. Input: name. It writes nothing. Show it, then call utilities_timer_delete with the planId.",
   native_install: "Commit a utilities_plan_native_install plan to download the pinned time-keep and weather-signal programs. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Time and weather tools refuse NATIVE_FILES_MISSING until installed.",
   plan_native_install: "Preview downloading this platform's pinned time-keep and weather-signal programs from the plugin release. No inputs. It writes nothing. Show it, then call utilities_native_install with the planId.",
   weather_geocode: `Find coordinates and zone. Inputs: query, country, count. Use first for shared names. ${WEATHER_TERMS}`,
@@ -36898,8 +36950,8 @@ var TEXTS = {
   weather_summary: `Short forecast up to 16 days: headline, day counts. Inputs: location, country, days. ${WEATHER_TERMS}`,
   weather_snapshot: "Read a snapshot record of current weather for a place: temperature, feels-like, humidity, rain, cloud, wind and attribution. Input: location. Use utilities_weather_current for the full structured answer.",
   speech_transcribe: "Transcribe a 16-bit PCM WAV to timed text on this machine. Inputs: path, language. Needs speech files (utilities_plan_speech_install then utilities_speech_install) or refuses SPEECH_ASSETS_MISSING. A file outside the project needs host permission. Not hosted Speech.",
-  speech_synthesize: "Commit a utilities_plan_speech_synthesize plan to write text as a spoken WAV on this machine exactly as previewed. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Without path, the WAV is deleted after 7 days; for hosted speech use Speech.",
-  plan_speech_synthesize: "Preview local text to speech: text (up to 5,000 characters), voice (default Luna) and path (.wav, must not exist). It writes nothing. Show it, then call utilities_speech_synthesize with the planId. Speech files must be installed; for hosted speech use Speech.",
+  speech_synthesize: "Commit a utilities_plan_speech_synthesize plan to write text as a spoken WAV on this machine exactly as previewed; it never plays audio. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Without path, the WAV is deleted after 7 days; for hosted speech use Speech.",
+  plan_speech_synthesize: "Preview local text to speech: text (up to 5,000 characters), voice (default Luna) and path (.wav, must not exist). It writes nothing and never plays audio. Show it, then call utilities_speech_synthesize with the planId. Speech files must be installed; for hosted speech use Speech.",
   speech_install: "Commit a utilities_plan_speech_install plan to download the pinned on-device speech engine and models. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Speech tools refuse SPEECH_ASSETS_MISSING until installed; for hosted speech use Speech.",
   plan_speech_install: "Preview downloading this platform's pinned on-device speech engine and models from the plugin release. No inputs. It writes nothing. Show it, then call utilities_speech_install with the planId. For hosted speech use Speech."
 };
@@ -37081,7 +37133,7 @@ function planTimerDelete(_provider) {
     output: outputJson(timerDeletePreview),
     run: guard(async (raw) => {
       const input = parse4(timeInputs.timer_delete, raw, "INPUT_INVALID");
-      return preview("timer_delete", { name: input.name }, [`Delete timer ${input.name}`]);
+      return preview("timer_delete", { name: input.name }, [`Permanently delete timer ${input.name}; this cannot be undone`]);
     })
   };
 }
@@ -37760,7 +37812,7 @@ var manifest = pkg.capabilities;
 var version3 = pkg.version;
 
 // src/provider/modules/sessions/adapter.ts
-import { isAbsolute as isAbsolute2, relative, resolve as resolve4, sep } from "node:path";
+import { isAbsolute as isAbsolute2, relative, resolve as resolve5, sep } from "node:path";
 
 // src/provider/modules/sessions/bytes.ts
 var byteLength = (text5) => Buffer.byteLength(text5, "utf8");
@@ -37922,10 +37974,10 @@ function authorityRoot(directory) {
   if (typeof directory !== "string" || directory.trim() === "" || !isAbsolute2(directory)) {
     fail2("PERMISSION_DENIED", { message: "This call has no verified project directory authority.", hint: AUTHORITY_NEXT });
   }
-  return resolve4(directory);
+  return resolve5(directory);
 }
 function inside(root, candidate) {
-  const child = resolve4(root, candidate), rel = relative(root, child);
+  const child = resolve5(root, candidate), rel = relative(root, child);
   return rel === "" || rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute2(rel);
 }
 function authorizedDirectory(source2, requested) {
@@ -37937,7 +37989,7 @@ function authorizedDirectory(source2, requested) {
       hint: AUTHORITY_NEXT
     });
   }
-  return resolve4(root, wanted);
+  return resolve5(root, wanted);
 }
 function authorizedProject(source2, requested) {
   if (requested !== void 0 && source2.project !== void 0 && requested !== source2.project) {
@@ -38271,13 +38323,13 @@ function messageRow(row, query) {
 
 // src/provider/runtime.ts
 import { createHash as createHash9, randomUUID as randomUUID9 } from "node:crypto";
-import { lstat as lstat6, readdir as readdir2, writeFile as writeFile3 } from "node:fs/promises";
-import { extname, join as join13, resolve as resolve6 } from "node:path";
+import { lstat as lstat7, readdir as readdir2, writeFile as writeFile3 } from "node:fs/promises";
+import { extname, join as join13, resolve as resolve7 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/provider/artifacts/audio.ts
 import { constants as constants4 } from "node:fs";
-import { lstat as lstat4, mkdir as mkdir4, open as open6, writeFile as writeFile2 } from "node:fs/promises";
+import { lstat as lstat5, mkdir as mkdir4, open as open6, writeFile as writeFile2 } from "node:fs/promises";
 import { createHash as createHash8 } from "node:crypto";
 import { dirname as dirname6, join as join7 } from "node:path";
 
@@ -38310,7 +38362,7 @@ function validateWav(bytes, maxBytes = 20 * 1024 * 1024) {
 var MAX_SOURCE = 20 * 1024 * 1024;
 var MAX_OUTPUT = 50 * 1024 * 1024;
 async function identifySource(path) {
-  const s2 = await lstat4(path).catch(() => fail2("SOURCE_REJECTED"));
+  const s2 = await lstat5(path).catch(() => fail2("SOURCE_REJECTED"));
   if (!s2.isFile() || s2.nlink !== 1 || s2.size > MAX_SOURCE) fail2("SOURCE_REJECTED");
   return identity(s2);
 }
@@ -38351,7 +38403,7 @@ async function saveOutput(engineOutput, target, signal2) {
 
 // src/provider/modules/speech/adapter.ts
 import { join as join8 } from "node:path";
-import { lstat as lstat5 } from "node:fs/promises";
+import { lstat as lstat6 } from "node:fs/promises";
 import { randomUUID as randomUUID8 } from "node:crypto";
 var response = discriminatedUnion2("ok", [
   strictObject2({ protocolVersion: literal2(1), requestId: string4().uuid(), ok: literal2(true), result: unknown2() }),
@@ -38375,7 +38427,7 @@ async function invoke2(op, input, ctx, job) {
     payload = { inputPath: await stageSource(source2.path, identity2, ctx.stage, ctx.signal), modelPath: asset2("tiny-q5_1"), ...i.language ? { language: i.language } : {} };
   } else {
     const i = input;
-    if (job.output && await lstat5(job.output.path).then(() => true, () => false)) fail2("OUTPUT_EXISTS");
+    if (job.output && await lstat6(job.output.path).then(() => true, () => false)) fail2("OUTPUT_EXISTS");
     payload = { text: i.text, outputPath: engineOutput, modelPath: asset2("kitten-model"), voicesPath: asset2("kitten-voices"), configPath: asset2("kitten-config"), ...i.voice ? { voice: i.voice } : {} };
   }
   fence(ctx.signal);
@@ -38494,7 +38546,7 @@ var BackendFailure = class extends UtilitiesError {
 async function run(request) {
   fence(request.signal);
   if (request.stdin && Buffer.byteLength(request.stdin) > LIMITS.input) fail2("INPUT_LIMIT");
-  return new Promise((resolve7, reject3) => {
+  return new Promise((resolve8, reject3) => {
     fence(request.signal);
     request.beforeSpawn?.();
     const child = spawn(request.executable, request.args, { cwd: request.cwd, env: environment(request.cwd, request.env), shell: false, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
@@ -38548,7 +38600,7 @@ async function run(request) {
       if (request.signal.aborted) return reject3(new UtilitiesError(abortCode(request.signal)));
       if (code !== 0) return reject3(new BackendFailure(json3(stderr)));
       try {
-        resolve7(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))));
+        resolve8(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))));
       } catch {
         reject3(new UtilitiesError("BACKEND_JSON_INVALID"));
       }
@@ -38756,8 +38808,8 @@ var Queue = class {
     else {
       const waiting = this.waiting[module];
       if (waiting.length >= LIMITS.queued[module]) fail2("QUEUE_FULL");
-      await new Promise((resolve7, reject3) => {
-        const waiter = { signal: signal2, resolve: resolve7, abort: () => {
+      await new Promise((resolve8, reject3) => {
+        const waiter = { signal: signal2, resolve: resolve8, abort: () => {
           const index = waiting.indexOf(waiter);
           if (index >= 0) waiting.splice(index, 1);
           reject3(new UtilitiesError(abortCode(signal2)));
@@ -38783,7 +38835,7 @@ var Queue = class {
 
 // src/provider/files.ts
 import { homedir as homedir4 } from "node:os";
-import { isAbsolute as isAbsolute3, join as join12, parse as parse5, relative as relative2, resolve as resolve5 } from "node:path";
+import { isAbsolute as isAbsolute3, join as join12, parse as parse5, relative as relative2, resolve as resolve6 } from "node:path";
 var contains = (parent, child) => {
   const path = relative2(parent, child);
   return path === "" || !isAbsolute3(path) && path !== ".." && !path.startsWith("../");
@@ -38791,8 +38843,8 @@ var contains = (parent, child) => {
 var slashes = (path) => path.replaceAll("\\", "/");
 async function fileAccess({ directory, projectDirectory }, path) {
   const home = homedir4();
-  const project = resolve5(projectDirectory);
-  const absolute2 = resolve5(directory, path === "~" ? home : path.startsWith("~/") ? join12(home, path.slice(2)) : path);
+  const project = resolve6(projectDirectory);
+  const absolute2 = resolve6(directory, path === "~" ? home : path.startsWith("~/") ? join12(home, path.slice(2)) : path);
   const inside2 = contains(directory, absolute2) || project !== parse5(project).root && contains(project, absolute2);
   return { absolute: absolute2, resource: slashes(inside2 ? relative2(directory, absolute2) || "." : absolute2) };
 }
@@ -38814,7 +38866,7 @@ async function createRuntime(given) {
     given.speechAssetsDir === void 0 ? void 0 : resolveRoot(given.speechAssetsDir)
   ]);
   const options = { ...given, packageRoot: packageRoot2, stateRoot, cacheRoot, ...speechAssetsDir === void 0 ? {} : { speechAssetsDir } };
-  const target = options.target ?? detectTarget(), directory = resolve6(options.location.directory);
+  const target = options.target ?? detectTarget(), directory = resolve7(options.location.directory);
   const glibc = options.glibc === void 0 ? detectGlibc() : options.glibc;
   const location2 = { directory, projectDirectory: options.location.projectDirectory };
   const hash2 = (value) => createHash9("sha256").update(JSON.stringify(value)).digest("hex");
@@ -38965,7 +39017,7 @@ async function createRuntime(given) {
   async function dueTimers(signal2) {
     if (!options.modules.time || closed) return void 0;
     try {
-      if (!await lstat6(paths2.store).then(() => true, () => false)) return 0;
+      if (!await lstat7(paths2.store).then(() => true, () => false)) return 0;
       const step = await plan("timer_check", { offset: 0, limit: 1 });
       if (!step.executable) return void 0;
       const output = await perform("timer_check", parse4(timeInputs.timer_check, { offset: 0, limit: 1 }), step, signal2);
@@ -39010,10 +39062,9 @@ async function createRuntime(given) {
     const signal2 = install.signal ? AbortSignal.any([install.signal, shutdown.signal]) : shutdown.signal;
     const downloaded = [];
     for (const module of ["time-keep", "weather-signal"]) {
-      if (await binaries.cached(module)) continue;
       fence(signal2);
       const executable = await binaries.install(module, signal2);
-      downloaded.push({ name: module, bytes: (await lstat6(executable.path)).size });
+      if (executable.downloaded) downloaded.push({ name: module, bytes: (await lstat7(executable.path)).size });
     }
     return { downloaded, bytes: downloaded.reduce((n2, e) => n2 + e.bytes, 0), cacheDirectory: options.cacheRoot };
   }

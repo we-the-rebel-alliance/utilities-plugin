@@ -15,7 +15,11 @@ Timers never alert by themselves.
    `tools.utilities.timer_check({ limit: 20 })`. The answer lists the due and overdue timers with their remaining time;
    an automation that should notify someone reads it and does so.
 3. Remove it when it is done: `tools.utilities.plan_timer_delete({ name })` previews it, then
-   `tools.utilities.timer_delete({ planId })` commits it.
+   `tools.utilities.timer_delete({ planId })` commits it. Deletion is irreversible and cannot be undone; read the
+   timer with `tools.utilities.timer_get` first if its values are needed to set it again.
+
+A timer is a stored deadline, not a live countdown or an alert. `timer_check` reports what is due or overdue when the
+automation runs; the timer itself never notifies anyone.
 
 ## The bus
 

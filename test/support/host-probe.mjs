@@ -45,7 +45,7 @@ const host = await OpenCode.create({
 })
 try {
   const session = await host.sessions.create({ location: { directory }, agent: "build" })
-  await host.sessions.prompt({ sessionID: session.id, text: "activate the utilities plugin", delivery: "queue" }).catch(() => undefined)
+  await host.sessions.prompt({ sessionID: session.id, text: "activate the utilities plugin", delivery: "queue", resume: false })
   const until = Date.now() + 20_000
   for (;;) {
     const active = await host.plugin.list({ location: { directory } }).then((list) => list.data.some(item => item.id === "utilities"), () => false)

@@ -76,13 +76,18 @@ Every method and bus event the manifest declares.
   programs are installed by `native_install`, the speech engine and models by `speech_install`. A connected Open-Meteo
   commercial key selects the `customer-` hosts; its subscription is not represented as metered USD spend.
 - **`timer_set` is `write` and `timer_delete` is `delete`.** Both change this project's timer store and both emit
-  `rpc.utilities.changed` for the timer capability after the change. `speech_synthesize` is `export`: the WAV leaves
-  the plugin, and it emits `changed` for the speech capability. Each is the commit of a declared action: its planning read
-  (`plan_timer_set`, `plan_timer_delete` or `plan_speech_synthesize`) shows what will be written, writes nothing, and
-  answers the planId the commit takes. Under `access: "all"` (the default) every non-denied method runs without a forced
-  prompt; `ask-changes` asks before every mutating method (`timer_set`, `timer_delete`, `speech_synthesize`,
-  `native_install`, `speech_install`), and `read-only` denies them. The person's OpenCode permission rules and a method's
-  `effect: "deny"` always apply.
+  `rpc.utilities.changed` for the timer capability after the change. A timer stores a deadline record: it never alerts
+  or counts down on its own, so `timer_check` reports due and overdue timers when an automation or agent asks. Deleting a
+  timer is irreversible: its record, description and tags are discarded permanently and there is no undo action; read
+  it with `timer_get` first if the values are needed to recreate it with `plan_timer_set`. `speech_synthesize` is
+  `export`: the WAV leaves the plugin, and it emits `changed` for the speech capability. It writes a file and never
+  plays audio; playback is a separate user action. Each is the commit of a declared action: its planning read
+  (`plan_timer_set`, `plan_timer_delete`, `plan_speech_synthesize`) shows what will be written, writes nothing, and
+  answers the planId the commit takes. The plan and its commit replay once across a restart without repeating the
+  write, and `plan_timer_delete` names the deletion as permanent. Under `access: "all"` (the default) every non-denied
+  method runs without a forced prompt; `ask-changes` asks before every mutating method (`timer_set`, `timer_delete`,
+  `speech_synthesize`, `native_install`, `speech_install`), and `read-only` denies them. The person's OpenCode
+  permission rules and a method's `effect: "deny"` always apply.
 - **`native_install` and `speech_install` are `admin`.** They download pinned files from this repository's release. A
   read never downloads: it refuses with `NATIVE_FILES_MISSING` or `SPEECH_ASSETS_MISSING` and names the install method.
   Both are commits too: `plan_native_install` and `plan_speech_install` name the platform and the files first. Speech
@@ -102,8 +107,9 @@ Every method and bus event the manifest declares.
   `utilities.sessions` (`sessions_snapshot`) reads a table of this project's recent sessions, and `utilities.weather`
   (`weather_snapshot`) reads a current-weather record for a location bound to the source scope key `location`. All three
   are private, free, read-only snapshots over existing handlers; no events feed is declared.
-- **Five declared actions.** The five writes are declared actions, each with a title, a one-sentence description,
-  `reversible: false` (there is no tested undo action), titled inputs, the planning read that previews it and the
-  commit that takes only the planId. Four have `effects: ["local"]` and `utilities.timer.delete` has
-  `effects: ["irreversible"]`. The timer actions name `utilities.timers` in `appliesTo`. The preview writes nothing and
-  every commit emits one `changed` event.
+- **Four local actions and one irreversible action.** The five writes are declared actions, each with a title, a
+  one-sentence description, `reversible: false` (there is no undo action), titled inputs, the planning read that
+  previews it and the commit that takes only the planId. Four have `effects: ["local"]`; `utilities.timer.delete` has
+  `effects: ["irreversible"]`, because a deleted timer's record, description and tags cannot be recovered and it must
+  be set again from known values. The timer actions name `utilities.timers` in `appliesTo`. The preview writes nothing
+  and every commit emits one `changed` event.

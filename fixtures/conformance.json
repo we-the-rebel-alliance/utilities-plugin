@@ -29,7 +29,7 @@
             "name": "<redacted:personal>"
           },
           "changes": [
-            "Delete timer <redacted:personal>"
+            "Permanently delete timer <redacted:personal>; this cannot be undone"
           ],
           "trust": "untrusted"
         }
@@ -304,11 +304,11 @@
     }
   },
   "grants": {
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA9QbIv2pVwNL4g+kiXoUtQPRq9F4RYf6uL5NrWyBkLrI=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZnYB9DlMSpwcnGpX7LD8a1v4z2FJXBwmX1VxuKZAJfo=\n-----END PUBLIC KEY-----\n",
     "cases": [
       {
         "name": "valid",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.gs9oOjs1nfGLtqQNRNag4VO0JEo249JqJN-S_xL9MdrcYxzU4z6KIM5My6gZZamFQRQke3qiODZUwaBcfKofAg",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OjhlOWIzYWI4MDEzZDQ1ZjM2MmY5NmM4YmMzMjU5YjA4YTg4NTE2ZDg3ZjkzNTlkNTdlYTg1MmZhNWFmNWIxZDYiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.7pAyMY8eupW7V2ijTl99s8KmmkeV3V1KyBT2glmiJDn18BH2OXkWW0azv3Tt2D6t3lhQeJnnujSDzSZjHqEcCA",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -322,7 +322,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
+          "manifest": "sha256:8e9b3ab8013d45f362f96c8bc3259b08a88516d87f9359d57ea852fa5af5b1d6",
           "now": 1800000000
         },
         "store": {
@@ -334,7 +334,7 @@
       },
       {
         "name": "wrong audience",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Zml4dHVyZSIsImNhcGFiaWxpdHkiOiJ0aW1lcl9kZWxldGUiLCJhY2NvdW50IjoiZGVmYXVsdCIsInNjb3BlIjp7fSwiYWN0IjoidXRpbGl0aWVzLnRpbWVyLmRlbGV0ZSIsImRpZ2VzdCI6InNoYTI1NjpkMmQwYzYyZTY4MTZkZDhkYmU2MDYzMzhjOGM1OGZmNDIzZDliNGM5ZDU3NzJjMzA3ZmE5NTQ0NjFjNjQ5NGUwIiwibWFuaWZlc3QiOiJzaGEyNTY6YmY1MjU4NTg4NmI5ODFlM2FiZTkxYjU5MjM1NDQ1ZTE4N2EzODdkMDVlZjlhOTU2MWJhZjE0NjYyYTEyZDRiYiIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJ1dGlsaXRpZXNfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.7HTzE4xkcPlYGNNkZvd7CpTcu64kgASLywbkCKgU6dX7nTXA09CM3PeN5wfBPPvvDRClZ0a8gMhgC3A0lCREBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Zml4dHVyZSIsImNhcGFiaWxpdHkiOiJ0aW1lcl9kZWxldGUiLCJhY2NvdW50IjoiZGVmYXVsdCIsInNjb3BlIjp7fSwiYWN0IjoidXRpbGl0aWVzLnRpbWVyLmRlbGV0ZSIsImRpZ2VzdCI6InNoYTI1NjpkMmQwYzYyZTY4MTZkZDhkYmU2MDYzMzhjOGM1OGZmNDIzZDliNGM5ZDU3NzJjMzA3ZmE5NTQ0NjFjNjQ5NGUwIiwibWFuaWZlc3QiOiJzaGEyNTY6OGU5YjNhYjgwMTNkNDVmMzYyZjk2YzhiYzMyNTliMDhhODg1MTZkODdmOTM1OWQ1N2VhODUyZmE1YWY1YjFkNiIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJ1dGlsaXRpZXNfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.L8pvJlSbNlkLZus69Twm9SNLTe4DqzvFOI5J9GVMkeTPRKgllR7X4-CzU9__2QialyvIuHdkeJ3NKbCxomtOCQ",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -348,7 +348,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
+          "manifest": "sha256:8e9b3ab8013d45f362f96c8bc3259b08a88516d87f9359d57ea852fa5af5b1d6",
           "now": 1800000000
         },
         "store": {
@@ -361,7 +361,7 @@
       },
       {
         "name": "replayed",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.gs9oOjs1nfGLtqQNRNag4VO0JEo249JqJN-S_xL9MdrcYxzU4z6KIM5My6gZZamFQRQke3qiODZUwaBcfKofAg",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OjhlOWIzYWI4MDEzZDQ1ZjM2MmY5NmM4YmMzMjU5YjA4YTg4NTE2ZDg3ZjkzNTlkNTdlYTg1MmZhNWFmNWIxZDYiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX3ZhbGlkXzEiLCJjZm0iOnRydWV9.7pAyMY8eupW7V2ijTl99s8KmmkeV3V1KyBT2glmiJDn18BH2OXkWW0azv3Tt2D6t3lhQeJnnujSDzSZjHqEcCA",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -375,7 +375,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
+          "manifest": "sha256:8e9b3ab8013d45f362f96c8bc3259b08a88516d87f9359d57ea852fa5af5b1d6",
           "now": 1800000000
         },
         "store": {
@@ -390,7 +390,7 @@
       },
       {
         "name": "expired",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk4ODAsImV4cCI6MTc5OTk5OTk0MCwianRpIjoidXRpbGl0aWVzX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.DrQbCSGRW6AuVVnyMgHT4KEi2WBkvjh8gSYoR3cHz9AaNnicCmWsq-um-Af35VcrX2DZ2wqlJIhBFMcp3Ak6Bg",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6ZDJkMGM2MmU2ODE2ZGQ4ZGJlNjA2MzM4YzhjNThmZjQyM2Q5YjRjOWQ1NzcyYzMwN2ZhOTU0NDYxYzY0OTRlMCIsIm1hbmlmZXN0Ijoic2hhMjU2OjhlOWIzYWI4MDEzZDQ1ZjM2MmY5NmM4YmMzMjU5YjA4YTg4NTE2ZDg3ZjkzNTlkNTdlYTg1MmZhNWFmNWIxZDYiLCJpYXQiOjE3OTk5OTk4ODAsImV4cCI6MTc5OTk5OTk0MCwianRpIjoidXRpbGl0aWVzX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.Dk31dKhhDBRHEjltoBapS-50XfClXlXvOm4ahz0jLD_75Ke1jAYVx-_l-Xl5cBM4bhhQr3QjR-w0l5LIyLk3AA",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -404,7 +404,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
+          "manifest": "sha256:8e9b3ab8013d45f362f96c8bc3259b08a88516d87f9359d57ea852fa5af5b1d6",
           "now": 1800000000
         },
         "store": {
@@ -417,7 +417,7 @@
       },
       {
         "name": "digest mismatch",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6OWMzNzQ5NDhiY2ZiMmNlMDI2YTAzZDRmMDkwODZmMTg2YWVjMWRiZjYzMDU2Yzg2NWZhM2MzNGQ3MDNiNTlmYSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJmNTI1ODU4ODZiOTgxZTNhYmU5MWI1OTIzNTQ0NWUxODdhMzg3ZDA1ZWY5YTk1NjFiYWYxNDY2MmExMmQ0YmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.HYxNqj2mtoW86Ax0nuMfCCAEe_um-deqMUhXEfm6hAJCs4QeWZVfqBm427A1k2cXzcm82ivzzl5LLofdDlDIBg",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL3V0aWxpdGllcy1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoidGltZXJfZGVsZXRlIiwiYWNjb3VudCI6ImRlZmF1bHQiLCJzY29wZSI6e30sImFjdCI6InV0aWxpdGllcy50aW1lci5kZWxldGUiLCJkaWdlc3QiOiJzaGEyNTY6OWMzNzQ5NDhiY2ZiMmNlMDI2YTAzZDRmMDkwODZmMTg2YWVjMWRiZjYzMDU2Yzg2NWZhM2MzNGQ3MDNiNTlmYSIsIm1hbmlmZXN0Ijoic2hhMjU2OjhlOWIzYWI4MDEzZDQ1ZjM2MmY5NmM4YmMzMjU5YjA4YTg4NTE2ZDg3ZjkzNTlkNTdlYTg1MmZhNWFmNWIxZDYiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoidXRpbGl0aWVzX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.2rDoiVYHspRVOjiFT81uoAWsFCMRKnKddwMEdVjJY3p32LNaGWuI_9_aqywhtNTrGNRfwn6byaCFzSH0tsXnBQ",
         "input": {
           "name": "<redacted:personal>"
         },
@@ -431,7 +431,7 @@
           "capability": "timer_delete",
           "account": "default",
           "scope": {},
-          "manifest": "sha256:bf52585886b981e3abe91b59235445e187a387d05ef9a9561baf14662a12d4bb",
+          "manifest": "sha256:8e9b3ab8013d45f362f96c8bc3259b08a88516d87f9359d57ea852fa5af5b1d6",
           "now": 1800000000
         },
         "store": {

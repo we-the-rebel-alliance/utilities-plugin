@@ -6,8 +6,8 @@
 // asset (gzip) by its sha256 and the executable it holds by its size and sha256. Nothing runs until both match.
 import { createHash, randomUUID } from "node:crypto"
 import { constants, createReadStream, createWriteStream } from "node:fs"
-import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { chmod, lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises"
+import { dirname, join, parse as parsePath, resolve } from "node:path"
 import { createGunzip } from "node:zlib"
 
 export type NativeCode =
@@ -232,7 +232,7 @@ async function cacheManifest(path: string, manifest: NativeManifest): Promise<vo
  * Speech assets are pinned separately by URL and SHA-256 in `manifest/speech-assets.json`. A missing release manifest
  * is a NATIVE_MANIFEST_MISSING refusal with the install next step, never a crash.
  */
-export async function readNativeManifest(packageRoot: string, options: { readonly cacheRoot?: string; readonly fetchImpl?: FetchLike } = {}): Promise<NativeManifest | undefined> {
+export async function readNativeManifest(packageRoot: string, options: { readonly cacheRoot?: string; readonly fetchImpl?: FetchLike; readonly fetch?: boolean } = {}): Promise<NativeManifest | undefined> {
   let text: string
   try {
     text = await readFile(join(packageRoot, "manifest", "native.json"), "utf8")
@@ -252,6 +252,8 @@ export async function readNativeManifest(packageRoot: string, options: { readonl
         }
       }
     }
+    // A read never downloads or caches a release manifest; only an accepted install does.
+    if (options.fetch === false) return undefined
     const manifest = await fetchNativeManifest(tag, options.fetchImpl)
     if (cached !== undefined) await cacheManifest(cached, manifest)
     return manifest
@@ -283,22 +285,50 @@ export function cachePath(options: NativeOptions): string {
   return join(options.cacheRoot, "native", options.manifest.tag, options.module, options.key, entry.executable.name)
 }
 
-async function sha256File(path: string): Promise<{ bytes: number; sha256: string }> {
-  const hash = createHash("sha256")
-  let bytes = 0
-  for await (const chunk of createReadStream(path)) {
-    bytes += (chunk as Buffer).byteLength
-    hash.update(chunk as Buffer)
+/** True when any existing component of the path is a symbolic link. Missing components are allowed. */
+async function pathHasSymlink(path: string): Promise<boolean> {
+  const absolute = resolve(path), root = parsePath(absolute).root
+  let cursor = root
+  for (const part of absolute.slice(root.length).split(/[\\/]+/).filter(Boolean)) {
+    cursor = join(cursor, part)
+    try {
+      if ((await lstat(cursor)).isSymbolicLink()) return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false
+      return true
+    }
   }
-  return { bytes, sha256: hash.digest("hex") }
+  return false
 }
 
-/** True when the file is the pinned size and sha256. A missing or unreadable file is not verified. */
+async function sha256File(path: string): Promise<{ bytes: number; sha256: string }> {
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const info = await handle.stat()
+    if (!info.isFile()) throw new Error("not a file")
+    const hash = createHash("sha256")
+    const buffer = Buffer.alloc(65536)
+    let offset = 0
+    while (offset < info.size) {
+      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, info.size - offset), offset)
+      if (bytesRead === 0) throw new Error("short read")
+      hash.update(buffer.subarray(0, bytesRead))
+      offset += bytesRead
+    }
+    return { bytes: offset, sha256: hash.digest("hex") }
+  } finally {
+    await handle.close()
+  }
+}
+
+/** True when the file is a regular, executable, unlinked file of the pinned size and sha256. */
 async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
   try {
-    const info = await stat(path)
-    if (!info.isFile() || info.size !== expected.bytes) return false
-    return (await sha256File(path)).sha256 === expected.sha256
+    if (await pathHasSymlink(path)) return false
+    const info = await lstat(path)
+    if (info.isSymbolicLink() || !info.isFile() || (info.mode & 0o111) === 0 || info.size !== expected.bytes) return false
+    const actual = await sha256File(path)
+    return actual.bytes === expected.bytes && actual.sha256 === expected.sha256
   } catch {
     return false
   }
@@ -331,6 +361,7 @@ export async function installNative(options: NativeOptions): Promise<{ path: str
   const entry = entryFor(options)
   const target = cachePath(options)
   if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false }
+  if (await pathHasSymlink(target)) fail("NATIVE_WRITE_FAILED", `the cache path for ${entry.name} contains a symbolic link`)
 
   if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`)
   const dir = dirname(target)
