@@ -8,6 +8,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { afterAll, afterEach, describe, expect, test } from "vitest"
@@ -53,6 +54,18 @@ interface ProbeOutput {
   readonly results: Record<string, StepResult>
   readonly prompts: ReadonlyArray<{ readonly action: string; readonly decision: string }>
   readonly failure?: string
+  readonly crashed?: boolean
+}
+interface CrashHook {
+  readonly on: "rename" | "writeFile"
+  readonly path?: string
+  readonly under?: string
+}
+interface HarnessOptions {
+  readonly access?: "all" | "ask-changes" | "read-only"
+  readonly path?: string
+  readonly crash?: CrashHook
+  readonly expectCrash?: boolean
 }
 
 /** Every app-owned file and directory under these roots, with mode and file digest: writes are counted by comparing maps. */
@@ -98,13 +111,14 @@ async function environment(options: { readonly cached: boolean }) {
   const roots: ReadonlyArray<readonly [string, string]> = [["cache", cacheRoot], ["state", f.state], ["project", f.project], ["package", packageRoot]]
   const dirs = ["home", "xdg-data", "xdg-cache", "xdg-config", "xdg-state", "tmp"]
   for (const dir of dirs) mkdirSync(join(f.root, dir), { recursive: true })
-  const runHost = async (steps: readonly Step[], harness: { readonly access?: "all" | "ask-changes" | "read-only"; readonly path?: string } = {}): Promise<ProbeOutput> => {
+  const runHost = async (steps: readonly Step[], harness: HarnessOptions = {}): Promise<ProbeOutput> => {
     const configFile = join(f.root, "tmp", `host-${randomUUID()}.json`)
     writeFileSync(configFile, JSON.stringify({
       entry: join(packageRoot, "dist", "index.js"),
       directory: f.project,
       options: { access: harness.access ?? "all", stateRoot: f.state },
       database: join(f.root, "xdg-data", "opencode.db"),
+      ...(harness.crash === undefined ? {} : { crash: harness.crash }),
       steps,
     }))
     const env: NodeJS.ProcessEnv = {
@@ -124,14 +138,24 @@ async function environment(options: { readonly cached: boolean }) {
     try {
       ({ stdout } = await runProbe(process.execPath, [probe, configFile], { cwd: f.project, env, timeout: 180_000, maxBuffer: 4 * 1024 * 1024 }))
     } catch (error) {
-      const failure = error as { stderr?: string; stdout?: string; message: string }
+      const failure = error as { stderr?: string; stdout?: string; message: string; signal?: string | null }
+      if (harness.expectCrash === true && failure.signal === "SIGKILL") return { results: {}, prompts: [], crashed: true }
       throw new Error(`host probe failed: ${failure.stderr || failure.stdout || failure.message}`)
     }
+    if (harness.expectCrash === true) throw new Error("host probe completed instead of being interrupted")
     const output = JSON.parse(stdout) as ProbeOutput
     if (output.failure !== undefined) throw new Error(`host probe failed: ${output.failure}`)
     return output
   }
-  return { f, server, packageRoot, cacheRoot, roots, runHost, recorded: () => f.recorded() }
+  const journalRow = (planId: string) => {
+    const database = new DatabaseSync(join(f.root, "xdg-data", "opencode", "plugin-data", "utilities", "execution.sqlite"), { readOnly: true })
+    try {
+      return database.prepare("SELECT state, dispatched, failure_json FROM executions WHERE plan_id = ?").get(planId) as { state?: string; dispatched?: number; failure_json?: string | null } | undefined
+    } finally {
+      database.close()
+    }
+  }
+  return { f, server, packageRoot, cacheRoot, roots, runHost, journalRow, recorded: () => f.recorded() }
 }
 
 const requestTotal = (server: { readonly requests: ReadonlyMap<string, number> }) => [...server.requests.values()].reduce((total, count) => total + count, 0)
@@ -213,6 +237,106 @@ describe("issue #94 through the actual packed server entry on the embedded OpenC
     expect(effects(env.roots)).toEqual(installEffects)
     expect(requestTotal(env.server)).toBe(8)
   }, 300_000)
+
+  test("an interruption after a synthetic effect leaves one destination and an uncertain journal across restart", async () => {
+    const env = await environment({ cached: false })
+    const nativePlan = await env.runHost([{ key: "plan", method: "plan_native_install", input: {} }])
+    expect(nativePlan.results["plan"]?.ok).toBe(true)
+    const nativePlanId = nativePlan.results["plan"]?.value?.planId as string
+    const timeKeepPath = join(env.cacheRoot, "native", NATIVE_TAG, "time-keep", target, "time-keep")
+    const weatherPath = join(env.cacheRoot, "native", NATIVE_TAG, "weather-signal", target, "weather-signal")
+    const nativeCrash = await env.runHost([
+      { key: "install", method: "native_install", input: { planId: nativePlanId } },
+    ], { crash: { on: "rename", path: timeKeepPath }, expectCrash: true })
+    expect(nativeCrash.crashed).toBe(true)
+    expect(existsSync(timeKeepPath)).toBe(true)
+    expect(lstatSync(timeKeepPath).mode & 0o111).not.toBe(0)
+    expect(existsSync(weatherPath)).toBe(false)
+    expect(env.server.requests.get("native.json")).toBe(1)
+    expect(env.server.requests.get(`time-keep-${target}.gz`)).toBe(1)
+    expect(env.server.requests.get(`weather-signal-${target}.gz`)).toBeUndefined()
+    expect(env.journalRow(nativePlanId)).toMatchObject({ state: "executing", dispatched: 1 })
+
+    const nativeRestart = await env.runHost([
+      { key: "replay", method: "native_install", input: { planId: nativePlanId } },
+      { key: "planFresh", method: "plan_native_install", input: {} },
+      { key: "installFresh", method: "native_install", planFrom: "planFresh" },
+    ])
+    expect(nativeRestart.results["replay"]?.ok).toBe(false)
+    expect(nativeRestart.results["replay"]?.code).toBe("PLAN_USED")
+    expect(nativeRestart.results["replay"]?.message).toMatch(/uncertain/iu)
+    expect(nativeRestart.results["installFresh"]?.ok).toBe(true)
+    expect(nativeRestart.results["installFresh"]?.value?.output?.downloaded?.map((entry: { name: string }) => entry.name)).toEqual(["weather-signal"])
+    expect(existsSync(timeKeepPath)).toBe(true)
+    expect(existsSync(weatherPath)).toBe(true)
+    expect(lstatSync(timeKeepPath).mode & 0o111).not.toBe(0)
+    expect(lstatSync(weatherPath).mode & 0o111).not.toBe(0)
+    expect(env.server.requests.get("native.json")).toBe(1)
+    expect(env.server.requests.get(`time-keep-${target}.gz`)).toBe(1)
+    expect(env.server.requests.get(`weather-signal-${target}.gz`)).toBe(1)
+    expect(env.journalRow(nativePlanId)).toMatchObject({ state: "uncertain", dispatched: 1 })
+
+    const speechPlan = await env.runHost([{ key: "plan", method: "plan_speech_install", input: {} }])
+    expect(speechPlan.results["plan"]?.ok).toBe(true)
+    const speechPlanId = speechPlan.results["plan"]?.value?.planId as string
+    const speechCrash = await env.runHost([
+      { key: "install", method: "speech_install", input: { planId: speechPlanId } },
+    ], { crash: { on: "rename", under: env.cacheRoot }, expectCrash: true })
+    expect(speechCrash.crashed).toBe(true)
+    const engineName = `utilities-speech-${target}`
+    const remainingSpeech = ["ggml-tiny-q5_1.bin", "kitten_tts_nano_v0_8.onnx", "voices.npz", "config.json"]
+    expect(env.server.requests.get(engineName)).toBe(1)
+    for (const name of remainingSpeech) expect(env.server.requests.get(name)).toBeUndefined()
+    expect(env.journalRow(speechPlanId)).toMatchObject({ state: "executing", dispatched: 1 })
+
+    const speechRestart = await env.runHost([
+      { key: "replay", method: "speech_install", input: { planId: speechPlanId } },
+      { key: "planFresh", method: "plan_speech_install", input: {} },
+      { key: "installFresh", method: "speech_install", planFrom: "planFresh" },
+      { key: "planOutput", method: "plan_speech_synthesize", input: { text: "interrupted", path: "example-out.wav" } },
+    ])
+    expect(speechRestart.results["replay"]?.ok).toBe(false)
+    expect(speechRestart.results["replay"]?.code).toBe("PLAN_USED")
+    expect(speechRestart.results["replay"]?.message).toMatch(/uncertain/iu)
+    expect(speechRestart.results["installFresh"]?.ok).toBe(true)
+    expect(speechRestart.results["installFresh"]?.value?.output?.downloaded?.map((entry: { name: string }) => entry.name)).toEqual(remainingSpeech)
+    expect(env.server.requests.get(engineName)).toBe(1)
+    for (const name of remainingSpeech) expect(env.server.requests.get(name)).toBe(1)
+    expect(env.journalRow(speechPlanId)).toMatchObject({ state: "uncertain", dispatched: 1 })
+    const assetEffects = Object.keys(effects(env.roots))
+    for (const name of [engineName, ...remainingSpeech]) {
+      expect(assetEffects.filter(key => key.startsWith("cache:") && key.endsWith(`/${name}`)), name).toHaveLength(1)
+    }
+    expect(speechRestart.results["planOutput"]?.ok).toBe(true)
+    const outputPlanId = speechRestart.results["planOutput"]?.value?.planId as string
+    const destination = join(env.f.project, "example-out.wav")
+    const outputCrash = await env.runHost([
+      { key: "synthesize", method: "speech_synthesize", input: { planId: outputPlanId } },
+    ], { crash: { on: "writeFile", path: destination }, expectCrash: true })
+    expect(outputCrash.crashed).toBe(true)
+    expect(readdirSync(env.f.project)).toEqual(["example-out.wav"])
+    const bytes = statSync(destination).size
+    expect(bytes).toBeGreaterThan(44)
+    expect(env.journalRow(outputPlanId)).toMatchObject({ state: "executing", dispatched: 1 })
+    expect(await env.recorded()).toHaveLength(1)
+    const outputEffects = effects(env.roots)
+
+    const outputRestart = await env.runHost([
+      { key: "replay", method: "speech_synthesize", input: { planId: outputPlanId } },
+      { key: "retryPlan", method: "plan_speech_synthesize", input: { text: "again", path: "example-out.wav" } },
+      { key: "duplicate", method: "speech_synthesize", planFrom: "retryPlan" },
+    ])
+    expect(outputRestart.results["replay"]?.ok).toBe(false)
+    expect(outputRestart.results["replay"]?.code).toBe("PLAN_USED")
+    expect(outputRestart.results["replay"]?.message).toMatch(/uncertain/iu)
+    expect(outputRestart.results["duplicate"]?.ok).toBe(false)
+    expect(outputRestart.results["duplicate"]?.message).toContain("OUTPUT_EXISTS")
+    expect(readdirSync(env.f.project)).toEqual(["example-out.wav"])
+    expect(statSync(destination).size).toBe(bytes)
+    expect(effects(env.roots)).toEqual(outputEffects)
+    expect(await env.recorded()).toHaveLength(1)
+    expect(env.journalRow(outputPlanId)).toMatchObject({ state: "uncertain", dispatched: 1 })
+  }, 480_000)
 
   test("a timer is a stored deadline, never an alert or countdown, and its set plan replays once across restart", async () => {
     const env = await environment({ cached: true })

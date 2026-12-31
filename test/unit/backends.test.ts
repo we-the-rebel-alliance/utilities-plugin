@@ -1,7 +1,7 @@
 // The time and weather programs are downloaded on first use, pinned by manifest/native.json. A checkout with no
 // release manifest names no program and says so: NATIVE_FILES_MISSING, not a clash with the contract.
 import { afterEach, describe, expect, test } from "vitest"
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { NativeBinaries, detectTarget } from "../../src/provider/backends.js"
@@ -167,6 +167,27 @@ describe("the release programs", () => {
       releaseFetch()
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  test("a restored cache path must be executable and unsymlinked, and an accepted install repairs or refuses it", async () => {
+    const server = await releaseServer(); cleanups.push(server.close)
+    const f = await fixture(); cleanups.push(f.cleanup)
+    server.add(f.nativeFiles)
+    const binaries = new NativeBinaries({ packageRoot: f.root, cacheRoot: f.cache, target: "darwin-arm64" })
+    const target = f.binary("time-keep"), manifest = JSON.parse(readFileSync(join(f.root, "manifest", "native.json"), "utf8")) as { modules: Record<string, Record<string, { executable: { sha256: string } }>> }
+    const sha256 = manifest.modules["time-keep"]?.["darwin-arm64"]?.executable.sha256
+    chmodSync(target, 0o644)
+    await expect(binaries.cached("time-keep")).resolves.toBeUndefined()
+    const installed = await binaries.install("time-keep")
+    expect(installed.downloaded).toBe(true)
+    expect(lstatSync(target).mode & 0o111).not.toBe(0)
+    await expect(binaries.cached("time-keep")).resolves.toEqual({ path: target, sha256 })
+    const real = join(f.root, "real-time-keep")
+    renameSync(target, real)
+    symlinkSync(real, target)
+    await expect(binaries.cached("time-keep")).rejects.toMatchObject({ code: "UNSAFE_PATH" })
+    await expect(binaries.install("time-keep")).rejects.toMatchObject({ code: "UNSAFE_PATH" })
+    expect(lstatSync(target).isSymbolicLink()).toBe(true)
   })
 
   test("fetching native.json uses v<version> for every version including beta prereleases", async () => {

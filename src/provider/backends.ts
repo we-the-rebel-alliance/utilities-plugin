@@ -188,8 +188,11 @@ export class NativeBinaries {
   async install(module: NativeBinary, signal?: AbortSignal): Promise<NativeExecutable & { readonly downloaded: boolean }> {
     const release = await this.release(true)
     this.requireGlibc(module)
-    const { path, downloaded } = await installNative({ ...this.optionsFor(release, module), signal }).catch(refuse)
-    return { path, sha256: release.modules[module]![this.options.target]!.executable.sha256, downloaded }
+    const options = this.optionsFor(release, module)
+    const target = cachePath(options), sha256 = release.modules[module]![this.options.target]!.executable.sha256
+    if (await verifier.check(target, sha256, true) === "unsafe") fail("UNSAFE_PATH")
+    const { path, downloaded } = await installNative({ ...options, signal }).catch(refuse)
+    return { path, sha256, downloaded }
   }
 }
 

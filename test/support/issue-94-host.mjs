@@ -2,12 +2,13 @@
 // The plugin is the packed ./server entry; provider traffic is routed only to the synthetic loopback release server.
 // Usage: node test/support/issue-94-host.mjs <config.json>
 import { readFileSync, writeSync } from "node:fs"
+import { createRequire, syncBuiltinESMExports } from "node:module"
 import { pathToFileURL } from "node:url"
 
 const configPath = process.argv[2]
 if (!configPath) throw new Error("usage: node test/support/issue-94-host.mjs <config.json>")
 const config = JSON.parse(readFileSync(configPath, "utf8"))
-const { entry, directory, options, steps, database } = config
+const { entry, directory, options, steps, database, crash } = config
 const realFetch = globalThis.fetch
 const releasePrefix = "https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/"
 const local = process.env.SYNTHETIC_RELEASE_URL
@@ -19,6 +20,46 @@ globalThis.fetch = Object.assign((input, init) => {
   // Offline stand-in for any embedded-SDK probe of a model or version endpoint: answer, never contact the network.
   return Promise.resolve(new Response(JSON.stringify({ error: "offline synthetic host" }), { status: 404, headers: { "content-type": "application/json" } }))
 }, realFetch)
+
+// Optional synthetic-effect interruption seam: the fixture kills this process immediately after a matching filesystem
+// effect completes, before the plugin contract can record confirmation. The shipped installer and adapter are unchanged.
+if (crash !== undefined) {
+  const require = createRequire(import.meta.url)
+  const fsp = require("node:fs/promises")
+  const matches = candidate => crash.under !== undefined
+    ? String(candidate).startsWith(crash.under)
+    : String(candidate) === crash.path
+  if (crash.on === "rename") {
+    const originalRename = fsp.rename
+    fsp.rename = async (from, to) => {
+      const result = await originalRename(from, to)
+      if (matches(to)) process.kill(process.pid, "SIGKILL")
+      return result
+    }
+  } else if (crash.on === "writeFile") {
+    const originalOpen = fsp.open
+    fsp.open = async (path, flags, mode) => {
+      const handle = await originalOpen(path, flags, mode)
+      if (!matches(path)) return handle
+      return new Proxy(handle, {
+        get(target, property) {
+          if (property === "writeFile") {
+            return async (...args) => {
+              const result = await target.writeFile(...args)
+              process.kill(process.pid, "SIGKILL")
+              return result
+            }
+          }
+          const value = Reflect.get(target, property)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+    }
+  } else {
+    throw new Error(`unknown synthetic crash hook: ${JSON.stringify(crash)}`)
+  }
+  syncBuiltinESMExports()
+}
 
 const { OpenCode } = await import("@opencode/sdk")
 const { createHostRegistration } = await import("@we-the-rebel-alliance/plugin-contract/register")
@@ -58,7 +99,7 @@ try {
     log: { level: "error", emit: () => undefined },
   })
   const session = await host.sessions.create({ location: { directory }, agent: "build" })
-  void host.sessions.prompt({ sessionID: session.id, text: "activate the utilities plugin", delivery: "queue" }).catch(() => undefined)
+  await host.sessions.prompt({ sessionID: session.id, text: "activate the utilities plugin", delivery: "queue", resume: false })
   const until = Date.now() + 30_000
   for (;;) {
     const active = await host.plugin.list({ location: { directory } }).then(list => list.data.some(item => item.id === "utilities"), () => false)
