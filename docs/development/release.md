@@ -57,10 +57,11 @@ holds it on a twelve-file release.
 opencode plugin add github:we-the-rebel-alliance/utilities-plugin#v0.0.14
 ```
 
-A release tree has no `manifest/native.json`, so `native_install` fetches `native.json` from the `v<version>` release,
-checks it with the same parser and caches it under `<cacheRoot>/native/<tag>/native.json`. When the release
-has no `native.json`, the fetch is a clean `NATIVE_MANIFEST_MISSING` refusal with the install step. The committed
-`manifest/speech-assets.json` keeps its pinned URLs at `v0.0.0`.
+A release tree has no `manifest/native.json`, so an accepted `native_install` fetches `native.json` from the
+`v<version>` release, checks it with the same parser and caches it under `<cacheRoot>/native/<tag>/native.json`.
+Reads and planning reads never fetch or write that cache, so declining or merely previewing installs downloads nothing.
+When the release has no `native.json`, the fetch is a clean `NATIVE_MANIFEST_MISSING` refusal with the install step. The
+committed `manifest/speech-assets.json` keeps its pinned URLs at `v0.0.0`.
 
 ## A re-cut
 

@@ -36025,6 +36025,7 @@ async function readNativeManifest(packageRoot2, options = {}) {
         }
       }
     }
+    if (options.fetch === false) return void 0;
     const manifest2 = await fetchNativeManifest(tag2, options.fetchImpl);
     if (cached3 !== void 0) await cacheManifest(cached3, manifest2);
     return manifest2;
@@ -36276,8 +36277,8 @@ var NativeBinaries = class {
     if (reason) fail2("UNSUPPORTED_PLATFORM", { message: `The ${module} program ${reason}.`, hint: "Use a Linux with glibc 2.34 or later, such as Ubuntu 22.04, Debian 12 or RHEL 9." });
   }
   /** The release manifest, read once while it works. A failure is not kept, so a fixed checkout answers on the next call. */
-  release() {
-    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl }).then((raw) => raw ?? refuse3(new NativeError(
+  release(fetch2) {
+    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch: fetch2 }).then((raw) => raw ?? refuse3(new NativeError(
       "NATIVE_MANIFEST_MISSING",
       "this copy of the plugin has no release manifest, so it names no time or weather program",
       "Run npm run native:ensure in a checkout, or install a release of the plugin."
@@ -36293,7 +36294,7 @@ var NativeBinaries = class {
   /** Whether this platform has a build in the release. Fails with UNSUPPORTED_PLATFORM or NATIVE_FILES_MISSING. */
   async platform() {
     if (!isPlatform(this.options.target)) fail2("UNSUPPORTED_PLATFORM");
-    const release = await this.release();
+    const release = await this.release(false);
     if (!release.modules["time-keep"]?.[this.options.target]) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc("time-keep");
   }
@@ -36303,7 +36304,7 @@ var NativeBinaries = class {
    * The shared verifier hashes a file once per identity, so a call re-hashes nothing while the file is unchanged.
    */
   async cached(module) {
-    const release = await this.release();
+    const release = await this.release(false);
     const sha2562 = release.modules[module]?.[this.options.target]?.executable.sha256;
     if (sha2562 === void 0) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc(module);
@@ -36314,10 +36315,10 @@ var NativeBinaries = class {
   }
   /** The verified program, downloaded now if it is not cached. Only after the caller's permission check. */
   async install(module, signal2) {
-    const release = await this.release();
+    const release = await this.release(true);
     this.requireGlibc(module);
-    const { path } = await installNative({ ...this.optionsFor(release, module), signal: signal2 }).catch(refuse3);
-    return { path, sha256: release.modules[module][this.options.target].executable.sha256 };
+    const { path, downloaded } = await installNative({ ...this.optionsFor(release, module), signal: signal2 }).catch(refuse3);
+    return { path, sha256: release.modules[module][this.options.target].executable.sha256, downloaded };
   }
 };
 
@@ -36880,14 +36881,14 @@ var TEXTS = {
   time_format: "Reformat a date or date-time as iso8601, rfc3339, rfc2822 or epoch seconds. Inputs: input, output_format. A value without Z or an offset is read as UTC; use utilities_time_convert first for a local time.",
   time_holidays: "Check or list public holidays offline for 2000-2030. Inputs: mode check with date, or mode list with year; plus country and optional region (required for UK nations). Use utilities_time_business_days to count working days.",
   time_business_days: "Count working days between dates or find the nearest next or previous one, skipping weekends and, with country, nationwide holidays. Inputs: mode between, next or prev; from or date; to, country, region. For GB pass region. Use utilities_time_holidays to check a date.",
-  timer_set: "Commit a utilities_plan_timer_set plan to create or replace a named timer exactly as previewed. Input: planId only. Timers never alert; check with utilities_timer_check. Runs under all, asks under ask-changes, refused under read-only.",
-  plan_timer_set: "Preview creating or replacing a project timer: name, deadline with Z or offset, description, tags and replace. It writes nothing. Show it, then call utilities_timer_set with the planId. Timers never alert; check with utilities_timer_check.",
+  timer_set: "Commit a utilities_plan_timer_set plan to create or replace a named timer exactly as previewed. Input: planId only. Timers store a deadline and never alert or count down; check with utilities_timer_check. Runs under all, asks under ask-changes, refused under read-only.",
+  plan_timer_set: "Preview creating or replacing a project timer: name, deadline with Z or offset, description, tags and replace. It writes nothing. Show it, then call utilities_timer_set with the planId. Timers store a deadline and never alert or count down; check with utilities_timer_check.",
   timer_get: "Read one project timer by name: due time, status and remaining. Input: name. Use utilities_timer_list or utilities_timer_check for many.",
   timer_list: "List this project's timers, optionally filtered by tag, a page at a time. Inputs: tag, offset, limit. Use utilities_timer_check to see due or overdue timers.",
   timer_check: "Check this project's timers that are due or overdue now. Inputs: offset, limit. Call when the user asks about reminders; timers never alert on their own.",
   timers_snapshot: "Read a snapshot table of this project's timers: name, deadline, status, overdue, remaining, tags and description. No inputs. Use utilities_timer_list for filtered paging.",
-  timer_delete: "Commit a utilities_plan_timer_delete plan to delete the named timer exactly as previewed. Input: planId only. Runs under all, asks under ask-changes, refused under read-only.",
-  plan_timer_delete: "Preview deleting one project timer by name. Input: name. It writes nothing. Show it, then call utilities_timer_delete with the planId.",
+  timer_delete: "Commit a utilities_plan_timer_delete plan to permanently delete the named timer exactly as previewed; it cannot be undone. Input: planId only. Runs under all, asks under ask-changes, refused under read-only.",
+  plan_timer_delete: "Preview permanently deleting one project timer by name; deletion cannot be undone. Input: name. It writes nothing. Show it, then call utilities_timer_delete with the planId.",
   native_install: "Commit a utilities_plan_native_install plan to download the pinned time-keep and weather-signal programs. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Time and weather tools refuse NATIVE_FILES_MISSING until installed.",
   plan_native_install: "Preview downloading this platform's pinned time-keep and weather-signal programs from the plugin release. No inputs. It writes nothing. Show it, then call utilities_native_install with the planId.",
   weather_geocode: `Find coordinates and zone. Inputs: query, country, count. Use first for shared names. ${WEATHER_TERMS}`,
@@ -36898,8 +36899,8 @@ var TEXTS = {
   weather_summary: `Short forecast up to 16 days: headline, day counts. Inputs: location, country, days. ${WEATHER_TERMS}`,
   weather_snapshot: "Read a snapshot record of current weather for a place: temperature, feels-like, humidity, rain, cloud, wind and attribution. Input: location. Use utilities_weather_current for the full structured answer.",
   speech_transcribe: "Transcribe a 16-bit PCM WAV to timed text on this machine. Inputs: path, language. Needs speech files (utilities_plan_speech_install then utilities_speech_install) or refuses SPEECH_ASSETS_MISSING. A file outside the project needs host permission. Not hosted Speech.",
-  speech_synthesize: "Commit a utilities_plan_speech_synthesize plan to write text as a spoken WAV on this machine exactly as previewed. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Without path, the WAV is deleted after 7 days; for hosted speech use Speech.",
-  plan_speech_synthesize: "Preview local text to speech: text (up to 5,000 characters), voice (default Luna) and path (.wav, must not exist). It writes nothing. Show it, then call utilities_speech_synthesize with the planId. Speech files must be installed; for hosted speech use Speech.",
+  speech_synthesize: "Commit a utilities_plan_speech_synthesize plan to write text as a spoken WAV on this machine exactly as previewed; it never plays audio. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Without path, the WAV is deleted after 7 days; for hosted speech use Speech.",
+  plan_speech_synthesize: "Preview local text to speech: text (up to 5,000 characters), voice (default Luna) and path (.wav, must not exist). It writes nothing and never plays audio. Show it, then call utilities_speech_synthesize with the planId. Speech files must be installed; for hosted speech use Speech.",
   speech_install: "Commit a utilities_plan_speech_install plan to download the pinned on-device speech engine and models. Input: planId only. Runs under all, asks under ask-changes, refused under read-only. Speech tools refuse SPEECH_ASSETS_MISSING until installed; for hosted speech use Speech.",
   plan_speech_install: "Preview downloading this platform's pinned on-device speech engine and models from the plugin release. No inputs. It writes nothing. Show it, then call utilities_speech_install with the planId. For hosted speech use Speech."
 };
@@ -37081,7 +37082,7 @@ function planTimerDelete(_provider) {
     output: outputJson(timerDeletePreview),
     run: guard(async (raw) => {
       const input = parse4(timeInputs.timer_delete, raw, "INPUT_INVALID");
-      return preview("timer_delete", { name: input.name }, [`Delete timer ${input.name}`]);
+      return preview("timer_delete", { name: input.name }, [`Permanently delete timer ${input.name}; this cannot be undone`]);
     })
   };
 }
@@ -39010,10 +39011,9 @@ async function createRuntime(given) {
     const signal2 = install.signal ? AbortSignal.any([install.signal, shutdown.signal]) : shutdown.signal;
     const downloaded = [];
     for (const module of ["time-keep", "weather-signal"]) {
-      if (await binaries.cached(module)) continue;
       fence(signal2);
       const executable = await binaries.install(module, signal2);
-      downloaded.push({ name: module, bytes: (await lstat6(executable.path)).size });
+      if (executable.downloaded) downloaded.push({ name: module, bytes: (await lstat6(executable.path)).size });
     }
     return { downloaded, bytes: downloaded.reduce((n2, e) => n2 + e.bytes, 0), cacheDirectory: options.cacheRoot };
   }

@@ -49,7 +49,7 @@ commit with `utilities_speech_synthesize`, passing only the `planId`. Writing sp
 - `voice`: one of Bella, Jasper, Luna, Bruno, Rosie, Hugo, Kiki or Leo. The default is Luna.
 - `path`: where the `.wav` goes. It must end in `.wav` and not exist yet (`OUTPUT_EXISTS` otherwise). Without `path`, the file goes to the plugin's folder and is deleted after 7 days, so pass `path` when the user wants to keep it.
 
-Tell the user where the file is and how to play it, for example `afplay <path>` on macOS.
+These tools only write the WAV; they never play audio. Tell the user where the file is and how to play it, for example `afplay <path>` on macOS, so playback stays a separate user action.
 
 ## Tidying dictation
 

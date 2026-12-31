@@ -77,7 +77,7 @@ describe("the release programs", () => {
     }
   })
 
-  test("a package with no local manifest fetches native.json, caches it by tag, and installs", async () => {
+  test("a package with no local manifest reads without fetching, and an accepted install fetches native.json once and caches it by tag", async () => {
     const server = await releaseServer(); cleanups.push(server.close)
     const f = await fixture(); cleanups.push(f.cleanup)
     const released = readFileSync(join(f.root, "manifest", "native.json"), "utf8")
@@ -85,11 +85,15 @@ describe("the release programs", () => {
     const { root, cache } = packageRoot(undefined)
     try {
       const binaries = new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64" })
-      await expect(binaries.platform()).resolves.toBeUndefined()
-      expect(server.requests.get("native.json")).toBe(1)
+      await expect(binaries.platform()).rejects.toMatchObject({ code: "NATIVE_FILES_MISSING" })
+      await expect(binaries.cached("time-keep")).rejects.toMatchObject({ code: "NATIVE_FILES_MISSING" })
+      expect(server.requests.get("native.json")).toBeUndefined()
       const cached = join(cache, "native", NATIVE_TAG, "native.json")
-      expect(JSON.parse(readFileSync(cached, "utf8"))).toEqual(JSON.parse(released))
+      expect(existsSync(cached)).toBe(false)
       const installed = await binaries.install("time-keep")
+      expect(installed.downloaded).toBe(true)
+      expect(server.requests.get("native.json")).toBe(1)
+      expect(JSON.parse(readFileSync(cached, "utf8"))).toEqual(JSON.parse(released))
       expect(existsSync(installed.path)).toBe(true)
       expect(installed.sha256).toBe(JSON.parse(released).modules["time-keep"]["darwin-arm64"].executable.sha256)
       // The cache is keyed by the tag and read before any request: the next process answers with no network.
@@ -147,18 +151,18 @@ describe("the release programs", () => {
     expect((await fetch(`${SPEECH_RELEASE}/native.json`)).status).toBe(404)
   })
 
-  test("a package with no local manifest refuses cleanly when native.json is 404, offline or not JSON", async () => {
+  test("a package with no local manifest refuses cleanly when an install's native.json is 404, offline or not JSON", async () => {
     const server = await releaseServer(); cleanups.push(server.close)
     const { root, cache } = packageRoot(undefined)
     try {
-      const missing = await new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64" }).platform().catch(error => error)
+      const missing = await new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64" }).install("time-keep").catch(error => error)
       expect(missing).toMatchObject({ code: "NATIVE_FILES_MISSING" })
       expect(missing.message).toContain("has no native.json")
       expect(missing.hint).toContain("native_install")
-      const offline = await new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64", fetchImpl: async () => { throw new TypeError("offline") } }).platform().catch(error => error)
+      const offline = await new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64", fetchImpl: async () => { throw new TypeError("offline") } }).install("time-keep").catch(error => error)
       expect(offline).toMatchObject({ code: "NATIVE_FILES_MISSING" })
       expect(offline.hint).toContain("Check the network")
-      const invalid = await new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64", fetchImpl: async () => new Response("{", { status: 200 }) }).platform().catch(error => error)
+      const invalid = await new NativeBinaries({ packageRoot: root, cacheRoot: cache, target: "darwin-arm64", fetchImpl: async () => new Response("{", { status: 200 }) }).install("time-keep").catch(error => error)
       expect(invalid).toMatchObject({ code: "CONTRACT_MISMATCH" })
       expect(invalid.hint).toContain("manifest is valid")
     } finally {

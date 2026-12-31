@@ -41,7 +41,7 @@ export function planTimerDelete(_provider: Provider): MethodHandler {
     output: outputJson(timerDeletePreview),
     run: guard(async (raw) => {
       const input = parse(timeInputs.timer_delete, raw, "INPUT_INVALID")
-      return preview("timer_delete", { name: input.name }, [`Delete timer ${input.name}`])
+      return preview("timer_delete", { name: input.name }, [`Permanently delete timer ${input.name}; this cannot be undone`])
     }),
   }
 }

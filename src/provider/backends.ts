@@ -129,8 +129,8 @@ export class NativeBinaries {
   }
 
   /** The release manifest, read once while it works. A failure is not kept, so a fixed checkout answers on the next call. */
-  private release(): Promise<NativeManifest> {
-    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl })
+  private release(fetch: boolean): Promise<NativeManifest> {
+    this.manifest ??= readNativeManifest(this.options.packageRoot, { cacheRoot: this.options.cacheRoot, fetchImpl: this.options.fetchImpl, fetch })
       .then(raw => raw ?? refuse(new NativeError(
         "NATIVE_MANIFEST_MISSING",
         "this copy of the plugin has no release manifest, so it names no time or weather program",
@@ -147,7 +147,7 @@ export class NativeBinaries {
   /** Whether this platform has a build in the release. Fails with UNSUPPORTED_PLATFORM or NATIVE_FILES_MISSING. */
   async platform(): Promise<void> {
     if (!isPlatform(this.options.target)) fail("UNSUPPORTED_PLATFORM")
-    const release = await this.release()
+    const release = await this.release(false)
     if (!release.modules["time-keep"]?.[this.options.target]) fail("UNSUPPORTED_PLATFORM")
     this.requireGlibc("time-keep")
   }
@@ -158,7 +158,7 @@ export class NativeBinaries {
    * The shared verifier hashes a file once per identity, so a call re-hashes nothing while the file is unchanged.
    */
   async cached(module: NativeBinary): Promise<NativeExecutable | undefined> {
-    const release = await this.release()
+    const release = await this.release(false)
     const sha256 = release.modules[module]?.[this.options.target]?.executable.sha256
     if (sha256 === undefined) fail("UNSUPPORTED_PLATFORM")
     this.requireGlibc(module)
@@ -169,11 +169,11 @@ export class NativeBinaries {
   }
 
   /** The verified program, downloaded now if it is not cached. Only after the caller's permission check. */
-  async install(module: NativeBinary, signal?: AbortSignal): Promise<NativeExecutable> {
-    const release = await this.release()
+  async install(module: NativeBinary, signal?: AbortSignal): Promise<NativeExecutable & { readonly downloaded: boolean }> {
+    const release = await this.release(true)
     this.requireGlibc(module)
-    const { path } = await installNative({ ...this.optionsFor(release, module), signal }).catch(refuse)
-    return { path, sha256: release.modules[module]![this.options.target]!.executable.sha256 }
+    const { path, downloaded } = await installNative({ ...this.optionsFor(release, module), signal }).catch(refuse)
+    return { path, sha256: release.modules[module]![this.options.target]!.executable.sha256, downloaded }
   }
 }
 

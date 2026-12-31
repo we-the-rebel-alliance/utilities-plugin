@@ -86,10 +86,10 @@ if (argv.length) {
   else if (cmd[0] === 'timer') {
     const file = path.join(data, 'synthetic-timers.json'), list = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : [], action = cmd[1], name = cmd[2]
     const missing = () => fail({ error: { error_code: 'INVALID_PARAMS', message: 'timer not found: ' + name, details: { parameter: 'name', value: name } } })
-    if (action === 'set') { const old = list.find(x => x.name === name); const item = { name, deadline_utc: cmd[3], original_deadline: cmd[3], timezone: 'UTC', tags: [], created_at_utc: '2026-10-29T12:00:00Z', updated_at_utc: '2026-10-29T12:00:00Z', status: 'pending', overdue: false, remaining_seconds: 100, remaining: '100s' }; if (old) list.splice(list.indexOf(old), 1); list.push(item); fs.writeFileSync(file, JSON.stringify(list)); out(item) }
+    if (action === 'set') { const old = list.find(x => x.name === name), description = flag('description'), tags = argv.filter(x => x.startsWith('--tag=')).map(x => x.slice(6)), item = { name, deadline_utc: cmd[3], original_deadline: cmd[3], timezone: 'UTC', ...(description === undefined ? {} : { description }), tags, created_at_utc: '2026-10-29T12:00:00Z', updated_at_utc: '2026-10-29T12:00:00Z', status: 'pending', overdue: false, remaining_seconds: 100, remaining: '100s' }; if (old) list.splice(list.indexOf(old), 1); list.push(item); fs.writeFileSync(file, JSON.stringify(list)); out(item) }
     else if (action === 'list') out({ count: list.length, timers: list })
     else if (action === 'get') { const item = list.find(x => x.name === name); item ? out(item) : missing() }
-    else if (action === 'delete') { const index = list.findIndex(x => x.name === name); if (index < 0) missing(); else { list.splice(index, 1); fs.writeFileSync(file, JSON.stringify(list)); out({ name, deleted: true, deleted_tags: 0 }) } }
+    else if (action === 'delete') { const index = list.findIndex(x => x.name === name); if (index < 0) missing(); else { const [item] = list.splice(index, 1); fs.writeFileSync(file, JSON.stringify(list)); out({ name, deleted: true, deleted_tags: item.tags.length }) } }
     else { const due = list.filter(x => x.deadline_utc < '2026-01-01'); out({ generated_at_utc: '2026-10-29T12:00:00Z', count: due.length, timers: due }) }
   }
   else if (cmd[1] === 'Nowhere') fail({ causes: [], error: 'no geocoding result for "Nowhere"' })
@@ -130,6 +130,8 @@ export interface FixtureOptions {
   readonly release?: string
   /** Replaces the engine bytes the manifest pins (and the server serves). */
   readonly engine?: string
+  /** The platform key its synthetic release manifests name. Default darwin-arm64, so tests run on any host. */
+  readonly target?: "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 }
 export type Fixture = Awaited<ReturnType<typeof fixture>>
 export async function fixture(o: FixtureOptions = {}) {
@@ -138,25 +140,26 @@ export async function fixture(o: FixtureOptions = {}) {
   await mkdir(join(root, "manifest")); await mkdir(join(root, "state"), { mode: 0o700 }); await mkdir(join(root, "project"))
   await writeFile(join(root, "package.json"), JSON.stringify({ name: `github:we-the-rebel-alliance/utilities-plugin#${NATIVE_TAG}`, version: VERSION }))
   const gz = gzipSync(Buffer.from(code), { level: 9 })
-  const native = (module: string) => ({ name: `${module}-darwin-arm64.gz`, url: `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/${NATIVE_TAG}/${module}-darwin-arm64.gz`, bytes: gz.length, sha256: sha(gz), executable: { name: module, bytes: Buffer.byteLength(code), sha256: sha(code) } })
-  await writeFile(join(root, "manifest/native.json"), JSON.stringify({ schema: 1, plugin: "utilities", repository: "we-the-rebel-alliance/utilities-plugin", tag: NATIVE_TAG, built: { commit: "0".repeat(40), run: 0, workflow: "native" }, modules: { "time-keep": { "darwin-arm64": native("time-keep") }, "weather-signal": { "darwin-arm64": native("weather-signal") } } }))
-  const files = new Map<SpeechAssetRole, { name: string; content: Buffer }>([["engine", { name: ENGINE, content: Buffer.from(o.engine ?? code) }]])
+  const target = o.target ?? "darwin-arm64"
+  const native = (module: string) => ({ name: `${module}-${target}.gz`, url: `https://github.com/we-the-rebel-alliance/utilities-plugin/releases/download/${NATIVE_TAG}/${module}-${target}.gz`, bytes: gz.length, sha256: sha(gz), executable: { name: module, bytes: Buffer.byteLength(code), sha256: sha(code) } })
+  await writeFile(join(root, "manifest/native.json"), JSON.stringify({ schema: 1, plugin: "utilities", repository: "we-the-rebel-alliance/utilities-plugin", tag: NATIVE_TAG, built: { commit: "0".repeat(40), run: 0, workflow: "native" }, modules: { "time-keep": { [target]: native("time-keep") }, "weather-signal": { [target]: native("weather-signal") } } }))
+  const files = new Map<SpeechAssetRole, { name: string; content: Buffer }>([["engine", { name: `utilities-speech-${target}`, content: Buffer.from(o.engine ?? code) }]])
   for (const [role, name] of Object.entries(MODELS)) files.set(role as SpeechAssetRole, { name, content: Buffer.from(`synthetic:${role}`) })
   const release = o.release ?? SPEECH_RELEASE
   const asset = (role: SpeechAssetRole) => { const f = files.get(role)!; return { name: f.name, url: `${release}/${f.name}`, sha256: sha(f.content), bytes: f.content.length } }
-  const speech: SpeechAssetManifest = { engines: { "darwin-arm64": asset("engine") }, models: { "tiny-q5_1": asset("tiny-q5_1"), "kitten-model": asset("kitten-model"), "kitten-voices": asset("kitten-voices"), "kitten-config": asset("kitten-config") } }
+  const speech: SpeechAssetManifest = { engines: { [target]: asset("engine") }, models: { "tiny-q5_1": asset("tiny-q5_1"), "kitten-model": asset("kitten-model"), "kitten-voices": asset("kitten-voices"), "kitten-config": asset("kitten-config") } }
   await writeFile(join(root, "manifest/speech-assets.json"), JSON.stringify(speech))
   const cache = join(root, "cache"), seed = join(root, "seed")
   // The synthetic programs sit where the first-use cache looks for them, so no call downloads anything.
   for (const module of ["time-keep", "weather-signal"]) {
-    const program = join(cache, "native", NATIVE_TAG, module, "darwin-arm64", module)
+    const program = join(cache, "native", NATIVE_TAG, module, target, module)
     await mkdir(dirname(program), { recursive: true, mode: 0o700 }); await writeFile(program, code, { mode: 0o755 }); await chmod(program, 0o755)
   }
   const cached = (role: SpeechAssetRole) => join(cache, sha(files.get(role)!.content), files.get(role)!.name)
   /** Where the verified program for a module sits in the cache, where the first-use path looks for it. */
-  const binary = (module: "time-keep" | "weather-signal") => join(cache, "native", NATIVE_TAG, module, "darwin-arm64", module)
+  const binary = (module: "time-keep" | "weather-signal") => join(cache, "native", NATIVE_TAG, module, target, module)
   /** The release files for the two programs: the gzip of each, under the names the native manifest pins. */
-  const nativeFiles = ["time-keep", "weather-signal"].map(module => ({ name: `${module}-darwin-arm64.gz`, content: gz }))
+  const nativeFiles = ["time-keep", "weather-signal"].map(module => ({ name: `${module}-${target}.gz`, content: gz }))
   for (const [role, file] of files) {
     if ((o.speech ?? "cached") === "missing") break
     const path = o.speech === "preseed" ? join(seed, file.name) : cached(role)
@@ -169,7 +172,7 @@ export async function fixture(o: FixtureOptions = {}) {
       return {
         location: { project: "project-a", directory: join(root, "project"), projectDirectory: join(root, "project") },
         modules: { weather: true, time: true, speech: true }, stateRoot: join(root, "state"), cacheRoot: cache,
-        target: "darwin-arm64", packageRoot: root, ...o.speech === "preseed" ? { speechAssetsDir: seed } : {}, ...extra,
+        target, packageRoot: root, ...o.speech === "preseed" ? { speechAssetsDir: seed } : {}, ...extra,
       }
     },
     async recorded(): Promise<Array<{ program: string; argv: string[]; env: Record<string, string>; cwd: string; files: string[]; request?: { operation: string; cacheRoot: string; payload: Record<string, unknown> } }>> {

@@ -26,12 +26,13 @@ goes to a temporary file and is checked as it arrives, and for a program again a
 place only when every check matches, and a failed check is discarded and never executed. A cached program is checked again before every run: it must be
 a regular file, executable, and the pinned bytes. A symbolic link inside the plugin's folders is `UNSAFE_PATH`.
 
-A read never downloads. With the programs or speech files missing, the read refuses `NATIVE_FILES_MISSING` or
-`SPEECH_ASSETS_MISSING` and names `native_install` or `speech_install`, so `read-only` stays read-only. Installing is an
-`admin` action: it runs under `all` (the default), asks under `ask-changes`, and `read-only` refuses it; a user rule or
-a `deny` can still stop it, and a download is always a person's explicit decision. The planning reads (`plan_native_install`, `plan_speech_install`) list what would be fetched and write
-nothing. Speech assets are pinned independently by URL and SHA-256 in `manifest/speech-assets.json`; they do not derive
-from the native program release tag.
+A read never downloads or writes the release manifest cache. With the programs, manifest or speech files missing, the
+read refuses `NATIVE_FILES_MISSING` or `SPEECH_ASSETS_MISSING` and names `native_install` or `speech_install`, so
+`read-only` stays read-only. Installing is an `admin` action: it runs under `all` (the default), asks under
+`ask-changes`, and `read-only` refuses it; a user rule or a `deny` can still stop it, and a download is always a
+person's explicit decision. The planning reads (`plan_native_install`, `plan_speech_install`) list what would be fetched
+and write nothing, so declining either install downloads nothing. Speech assets are pinned independently by URL and
+SHA-256 in `manifest/speech-assets.json`; they do not derive from the native program release tag.
 
 ## Files
 

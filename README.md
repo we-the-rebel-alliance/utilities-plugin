@@ -49,15 +49,17 @@ manifest version 2, for a person who wants those answers to be right without a w
 - **Checks holidays and counts working days.** `time_holidays` checks or lists a country's nationwide holidays, and
   `time_business_days` counts the working days between two dates or finds the next one, from 2000 to 2030.
 - **Keeps project timers.** `plan_timer_set` previews a deadline for the current project and `timer_set` commits it;
-  `timer_get`, `timer_list`, `timer_check`, `plan_timer_delete` and `timer_delete` read and manage it. A timer never
-  alerts on its own: an OpenCode automation checks it on a cadence.
+  `timer_get`, `timer_list`, `timer_check`, `plan_timer_delete` and `timer_delete` read and manage it. A timer stores a
+  deadline and never alerts or counts down on its own: an OpenCode automation checks it on a cadence. Deletion is
+  irreversible and cannot be undone; read the timer first if its values are needed to set it again.
 - **Answers weather questions.** `weather_current`, `weather_daily`, `weather_hourly`, `weather_summary` and
   `weather_demand_signal` answer from Open-Meteo's public free tier with the attribution its licence asks for, and
   `weather_geocode` settles a place name before the forecast. The free tier is for non-commercial use only and is
   rate-limited. With an Open-Meteo commercial key connected in OpenCode, calls use the `customer-` hosts instead.
 - **Transcribes and speaks on this machine.** `speech_transcribe` turns a 16-bit PCM WAV into text with timed segments,
   `plan_speech_synthesize` previews the text to speak and `speech_synthesize` commits the spoken WAV, with a local engine
-  and models and no service in the loop.
+  and models and no service in the loop. Synthesis writes a file and never plays audio; playback is a separate user
+  action.
 - **Reads past sessions in this project.** `sessions` reports a window's outcome, cost and tokens, and `sessions_grep`
   searches tool calls, outputs and file touches for exact text, read-only, confined to the host-verified project.
   `sessions_grep` masks recognised credential patterns best-effort; other secrets can remain. Both are stopgaps, and each

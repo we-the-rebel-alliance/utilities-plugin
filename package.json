@@ -481,7 +481,7 @@
       {
         "id": "utilities.timer.set",
         "title": "Set a timer",
-        "description": "Create or replace a named timer for the current project with a due date-time; the timer never alerts on its own.",
+        "description": "Create or replace a named timer for the current project with a due date-time; it stores a deadline record and never alerts or counts down on its own.",
         "reversible": false,
         "effects": [
           "local"
@@ -666,7 +666,7 @@
       {
         "id": "utilities.timer.delete",
         "title": "Delete a timer",
-        "description": "Delete one named timer from the current project and report its name and how many tags it held.",
+        "description": "Permanently delete one named timer from the current project; it cannot be undone. Report its name and how many tags it held.",
         "reversible": false,
         "effects": [
           "irreversible"
@@ -743,7 +743,7 @@
       {
         "id": "utilities.speech.synthesize",
         "title": "Synthesize speech to a WAV file",
-        "description": "Write the given text as a spoken WAV file on this machine at the chosen path, or in the plugin speech folder.",
+        "description": "Write the given text as a spoken WAV file on this machine at the chosen path, or in the plugin speech folder; it never plays audio.",
         "reversible": false,
         "effects": [
           "local"

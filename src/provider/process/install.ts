@@ -232,7 +232,7 @@ async function cacheManifest(path: string, manifest: NativeManifest): Promise<vo
  * Speech assets are pinned separately by URL and SHA-256 in `manifest/speech-assets.json`. A missing release manifest
  * is a NATIVE_MANIFEST_MISSING refusal with the install next step, never a crash.
  */
-export async function readNativeManifest(packageRoot: string, options: { readonly cacheRoot?: string; readonly fetchImpl?: FetchLike } = {}): Promise<NativeManifest | undefined> {
+export async function readNativeManifest(packageRoot: string, options: { readonly cacheRoot?: string; readonly fetchImpl?: FetchLike; readonly fetch?: boolean } = {}): Promise<NativeManifest | undefined> {
   let text: string
   try {
     text = await readFile(join(packageRoot, "manifest", "native.json"), "utf8")
@@ -252,6 +252,8 @@ export async function readNativeManifest(packageRoot: string, options: { readonl
         }
       }
     }
+    // A read never downloads or caches a release manifest; only an accepted install does.
+    if (options.fetch === false) return undefined
     const manifest = await fetchNativeManifest(tag, options.fetchImpl)
     if (cached !== undefined) await cacheManifest(cached, manifest)
     return manifest

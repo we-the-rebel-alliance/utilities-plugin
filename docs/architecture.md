@@ -38,9 +38,10 @@ manifest has no skills key, so this is the plugin's own code.
 - **The runtime** (`provider/runtime.ts`) parses the input with the module's zod schema, checks availability, admits the
   call to a per-module queue, starts the module's deadline, stages a private job directory, runs the program and removes
   the job. A timer write that fails after the program started is `TIMER_STATE_UNKNOWN`, never a retryable failure.
-- **The programs** (`provider/backends.ts`) are read from `manifest/native.json` when the installed package has one;
-  otherwise `readNativeManifest` fetches `native.json` from this version's release tag (`v<version>`),
-  checks it with the same parser, and caches it under `<cacheRoot>/native/<release tag>/native.json`. The programs are cached under
+- **The programs** (`provider/backends.ts`) are read from `manifest/native.json` when the installed package has one,
+  or from the cached copy under `<cacheRoot>/native/<release tag>/native.json`; reads never fetch or write that cache.
+  An accepted `native_install` fetches `native.json` from this version's release tag (`v<version>`) when it is not local
+  or cached, checks it with the same parser, and caches it there. The programs are cached under
   `<cacheRoot>/native/<release tag>/<module>/<platform>/<name>`, and verified against their pinned SHA-256 before every
   run. A linked or non-executable file is refused; a changed one is not the program.
 - **The speech files** (`provider/speech-assets/`) are read from `manifest/speech-assets.json`, whose
