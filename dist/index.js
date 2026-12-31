@@ -36357,9 +36357,16 @@ var NativeBinaries = class {
   /** The verified program, downloaded now if it is not cached. Only after the caller's permission check. */
   async install(module, signal2) {
     const release = await this.release(true);
+    const sha2562 = release.modules[module]?.[this.options.target]?.executable.sha256;
+    if (sha2562 === void 0) fail2("UNSUPPORTED_PLATFORM");
     this.requireGlibc(module);
     const options = this.optionsFor(release, module);
-    const target = cachePath(options), sha2562 = release.modules[module][this.options.target].executable.sha256;
+    let target;
+    try {
+      target = cachePath(options);
+    } catch (error3) {
+      refuse3(error3);
+    }
     if (await verifier.check(target, sha2562, true) === "unsafe") fail2("UNSAFE_PATH");
     const { path, downloaded } = await installNative({ ...options, signal: signal2 }).catch(refuse3);
     return { path, sha256: sha2562, downloaded };

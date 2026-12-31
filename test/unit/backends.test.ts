@@ -190,6 +190,20 @@ describe("the release programs", () => {
     expect(lstatSync(target).isSymbolicLink()).toBe(true)
   })
 
+  test("an unsupported target or absent manifest entry refuses UNSUPPORTED_PLATFORM without downloading or writing", async () => {
+    const server = await releaseServer(); cleanups.push(server.close)
+    const f = await fixture(); cleanups.push(f.cleanup)
+    server.add([...f.nativeFiles, { name: "native.json", content: Buffer.from(readFileSync(join(f.root, "manifest", "native.json"), "utf8")) }])
+    for (const unsupported of ["win32-x64", "darwin-x64"]) {
+      const cache = join(f.root, `cache-${unsupported}`)
+      const binaries = new NativeBinaries({ packageRoot: f.root, cacheRoot: cache, target: unsupported })
+      await expect(binaries.install("time-keep"), unsupported).rejects.toMatchObject({ code: "UNSUPPORTED_PLATFORM" })
+      await expect(binaries.install("weather-signal"), unsupported).rejects.toMatchObject({ code: "UNSUPPORTED_PLATFORM" })
+      expect(server.requests.size, unsupported).toBe(0)
+      expect(existsSync(cache), unsupported).toBe(false)
+    }
+  })
+
   test("fetching native.json uses v<version> for every version including beta prereleases", async () => {
     const f = await fixture(); cleanups.push(f.cleanup)
     const cases: readonly (readonly [string, string])[] = [
