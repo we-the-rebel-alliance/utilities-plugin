@@ -53,13 +53,25 @@ tool set and checks that every tool that release declared is still present, so a
 ## The synthetic fixture
 
 `test/conformance/synthetic-fixture.ts` builds the trusted programmatic Utilities fixture through
-`createFixture(factory = syntheticProviderFixture)`. An injected matching factory keeps that factory's own trust
-identity for a separate conformance run, and a separately loaded public factory is exercised without cross-checkout
-imports or fake trust markers. `FIXTURE_REFERENCE` is frozen before any factory runs and holds the plugin identity,
-the empty account list, the complete synthetic local state, exact positive inputs for every read and planning method,
-the five explicit local mutation expectations and the complete static weather and plan answers. Newer-kit `options`
-and `mcpStatus` controls are passed through only when the caller supplies them; authority and execution options are
+`createFixture(factory = syntheticProviderFixture)`. The caller's factory is invoked once with the sole spec argument,
+and the caller checks trust with its matching public verifier. An independent frozen reference is captured before the
+factory runs and holds the plugin identity, the empty account list, the complete synthetic local state, exact
+positive inputs for every read and planning method, the five explicit local mutation expectations and the complete
+static weather and plan answers. The spec receives separate clones, and both the supplied spec and the returned
+fixture are checked against the reference: the spec keys, callbacks and payloads must stay intact, and the returned
+fixture must have the exact own data descriptors, no hidden enumerable, non-enumerable or symbol fields, recursively
+frozen public contents, no unexpected uncertainty field and no null accounts. Newer-kit `options` and `mcpStatus`
+fields are allowed only with their expected values, defaulting to empty objects; authority and execution options are
 refused.
+
+`test/conformance/synthetic-fixture.test.ts` loads a disposable clean copy and a disposable instrumented copy of the
+exact pinned distribution, the latter with a test-only export of its own `serializeSyntheticFixture`. It proves the
+originating module retains the exact `utilitiesAnswerAsk` and `utilitiesFixtureFetch` callback identities, declares
+no MCP tools or callbacks and no uncertainty, and exercises those returned callbacks. Substitution of callbacks,
+tools, uncertainty or ownership is detected at the caller boundary even when the public fixture fields match and the
+original spec stays intact. Checks on public descriptors, payloads and options belong to `createFixture`; checks on
+the retained adapters, tool declarations and trust ownership belong to the matching module's instrumented harness,
+because the pinned public result omits the adapters.
 
 Utilities declares no accounts, so the fixture has `accounts: []` and no synthetic alias profiles. Positive and
 negative account routing, sibling alias isolation and owned event cursors do not apply; malformed requests that add an
@@ -73,19 +85,24 @@ string-only fetch response cannot carry verified binary gzip release bytes witho
 adapter therefore validates every field, serves only the exact text native release manifest and refuses binary release
 assets with `UNAVAILABLE`, changing no state and recording no effect. It never fabricates an install success.
 
-`test/conformance/synthetic-fixture.test.ts` proves the frozen reference, factory identity, separately loaded
-factory, opt-in controls, rejected authority options, exact action resources in permission asks, strict fetch
-validation and zero state or effect changes on refusal. `test/conformance/utilities-236.test.ts` with
-`test/support/utilities-236-host.mjs` packs this repository, byte-checks the packed `dist/index.js` against the
-committed bundle, loads that entry through the public registration callback with a persistent SQLite journal and
-drives only disposable synthetic programs, synthetic local release files and a synthetic session source. It proves
-fresh permission decisions and no dispatch before approval, exact ordered requests including refused and malformed
-calls, actual declined and approved commits, plan replay with zero second attempts within and across a restart,
-independent timer store, WAV bytes and cache file hashes and modes compared with the fixture reference, timer reads and
-snapshot, every weather method and snapshot, two nonempty distinguishable session pages with the explicit time window
-preserved, cursor continuation after a restart for an empty result and a newly added row, wrong owner, directory,
-project and foreign row refusals, and negative controls that fail on a wrong result, account, permission, cursor,
-state, rejection or attempt count.
+`test/conformance/utilities-236.test.ts` with `test/support/utilities-236-host.mjs` packs this repository,
+byte-checks the packed `dist/index.js` against the committed bundle, loads that entry through the public registration
+callback with a persistent SQLite journal and drives only disposable synthetic programs, synthetic local release
+files and a synthetic session source. It proves fresh permission decisions and no dispatch before approval; complete
+ordered requests recorded before validation; complete spawn arguments, environment, destinations and exact speech
+stdin payloads, with no spawn, fetch or stdin on refusals; complete fetch requests and destinations for both installs;
+and full trees of the state, project, cache, home, temporary and XDG directories, apart from the plugin telemetry
+spool, captured after every step, including raw duplicate timer names, non-WAV project files and sibling state
+directories, unchanged on every refusal and replay.
+It proves actual declined and approved commits, plan replay with zero second attempts within and across a restart,
+independent timer store, WAV bytes and cache file hashes and modes compared with the fixture reference, timer reads
+and snapshot, every weather method and snapshot, two nonempty distinguishable session pages with the explicit time
+window preserved on both restarts, an out-of-window control and complete filtered answers, cursor continuation after
+a restart for an empty result and a newly added row, wrong owner, directory, project and foreign row refusals, and
+negative controls that fail on a wrong result, account, permission, cursor, state, rejection, duplicate timer,
+non-WAV file, state directory or attempt count. It also interrupts each of the five writes after its applied effect
+and before confirmation, checks the exact persisted local effects, restarts, and proves replay refuses with
+`PLAN_USED` as uncertain with one recorded dispatch and zero repeated dispatch.
 
 Local transport limitations remain. Pinned plugin-contract v0.8.3 has no local filesystem or child-process effect
 transport and its string-only fetch response cannot carry binary release assets, so the generic conformance checks

@@ -1,6 +1,6 @@
 // Direct tests for the programmatic Utilities synthetic fixture. No worker, CLI conformance command, real program,
 // real timer, real session database, real speech engine, network, model or release is started here.
-import { copyFileSync, cpSync, mkdtempSync, rmSync } from "node:fs"
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -30,8 +30,19 @@ import {
   utilitiesSyntheticFixture,
 } from "./synthetic-fixture.js"
 
+type Json = Record<string, any>
 const require = createRequire(import.meta.url)
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+const canonical = (value: unknown): string =>
+  value === null || typeof value !== "object"
+    ? JSON.stringify(value)
+    : Array.isArray(value)
+      ? `[${value.map(canonical).join(",")}]`
+      : `{${Object.entries(value as Json)
+          .filter(([, entry]) => entry !== undefined)
+          .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+          .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
+          .join(",")}}`
 const neverProvider = new Proxy({} as Provider, { get: () => async () => { throw new Error("the schema check does not call the provider") } })
 const handlers = createHandlers({ provider: neverProvider, manifest, version, hostVersion: "2.6.7", access: "all" })
 
@@ -74,6 +85,94 @@ function requestOf(overrides: Partial<SyntheticFetchRequest> = {}): SyntheticFet
     json: null,
     ...overrides,
   }
+}
+
+function freezeValue(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value
+  for (const child of Object.values(value as Record<string, unknown>)) freezeValue(child)
+  return Object.freeze(value)
+}
+
+function manualFixture(
+  overrides: Record<string, unknown> = {},
+  mode: { readonly writable?: boolean; readonly mutableState?: boolean; readonly hidden?: boolean; readonly symbol?: boolean; readonly extra?: boolean } = {},
+) {
+  const fixture: Record<string, unknown> = {
+    kind: "synthetic-provider-fixture",
+    plugin: clone(FIXTURE_REFERENCE.plugin),
+    accounts: clone(FIXTURE_REFERENCE.accounts),
+    state: clone(FIXTURE_REFERENCE.state),
+    inputs: clone(FIXTURE_REFERENCE.inputs),
+    expectedEffects: clone(FIXTURE_REFERENCE.expectedEffects),
+    ...clone(overrides),
+  }
+  for (const [key, value] of Object.entries(fixture)) {
+    if (key === "state" && mode.mutableState === true) continue
+    freezeValue(value)
+  }
+  if (mode.writable === true) return fixture
+  if (mode.hidden === true) Object.defineProperty(fixture, "hidden", { value: "hidden", enumerable: false, writable: false, configurable: false })
+  if (mode.symbol === true) Object.defineProperty(fixture, Symbol("hidden"), { value: "hidden", enumerable: false, writable: false, configurable: false })
+  if (mode.extra === true) fixture["extra"] = "unexpected"
+  return Object.freeze(fixture)
+}
+
+function copyContractGraph(parent: string, name: string, instrumented: boolean): string {
+  const directory = join(parent, name)
+  mkdirSync(directory, { recursive: true })
+  const source = require.resolve("@we-the-rebel-alliance/plugin-contract/conformance")
+  copyFileSync(source, join(directory, "conformance.js"))
+  cpSync(join(dirname(source), "chunks"), join(directory, "chunks"), { recursive: true })
+  if (instrumented) {
+    const chunkPath = join(directory, "chunks", "chunk-QVJLQOP7.js")
+    const originalChunk = readFileSync(chunkPath, "utf8")
+    const patchedChunk = originalChunk.replace(
+      "export {\n  syntheticProviderFixture,",
+      "export {\n  serializeSyntheticFixture,\n  syntheticProviderFixture,",
+    )
+    expect(patchedChunk, "instrumented chunk export patched").not.toBe(originalChunk)
+    writeFileSync(chunkPath, patchedChunk)
+    const conformancePath = join(directory, "conformance.js")
+    const originalConformance = readFileSync(conformancePath, "utf8")
+    const patchedConformance = originalConformance
+      .replace("import {\n  isTrustedSyntheticFixture,", "import {\n  isTrustedSyntheticFixture,\n  serializeSyntheticFixture,")
+      .replace("export {\n  isTrustedSyntheticFixture,", "export {\n  isTrustedSyntheticFixture,\n  serializeSyntheticFixture,")
+    expect(patchedConformance, "instrumented conformance export patched").not.toBe(originalConformance)
+    writeFileSync(conformancePath, patchedConformance)
+  }
+  return join(directory, "conformance.js")
+}
+
+interface InstrumentedConformance {
+  readonly syntheticProviderFixture: typeof syntheticProviderFixture
+  readonly isTrustedSyntheticFixture: (value: unknown) => boolean
+  readonly serializeSyntheticFixture: (value: unknown) => {
+    readonly serialized: Record<string, any>
+    readonly adapters: Record<string, any>
+  }
+}
+
+function assertInstrumentedFixture(fixture: SyntheticProviderFixture, instrumented: InstrumentedConformance, expected: ReturnType<typeof exposedReference>) {
+  if (!instrumented.isTrustedSyntheticFixture(fixture)) throw new Error("ownership substituted: the matching module does not own the fixture")
+  const bundle = instrumented.serializeSyntheticFixture(fixture)
+  if (bundle.adapters.fetch !== utilitiesFixtureFetch) throw new Error("fetch callback substituted")
+  if (bundle.adapters.answerAsk !== utilitiesAnswerAsk) throw new Error("answerAsk callback substituted")
+  if (Object.hasOwn(bundle.adapters, "mcpCall")) throw new Error("tools substituted: mcp callback present")
+  if (bundle.serialized.hasFetch !== true || bundle.serialized.hasAnswerAsk !== true) throw new Error("callbacks omitted")
+  if (bundle.serialized.hasMcp !== false || bundle.serialized.hasMcpCall !== false || !Array.isArray(bundle.serialized.mcpTools) || bundle.serialized.mcpTools.length !== 0) {
+    throw new Error("tools substituted: MCP declarations present")
+  }
+  if (Object.hasOwn(bundle.serialized, "uncertain")) throw new Error("uncertainty substituted")
+  if (canonical({
+    plugin: bundle.serialized.plugin,
+    accounts: bundle.serialized.accounts,
+    state: bundle.serialized.state,
+    inputs: bundle.serialized.inputs,
+    expectedEffects: bundle.serialized.expectedEffects,
+  }) !== canonical(expected)) {
+    throw new Error("fixture payload substituted")
+  }
+  return bundle
 }
 
 describe("programmatic Utilities synthetic fixture identity", () => {
@@ -142,70 +241,192 @@ describe("programmatic Utilities synthetic fixture identity", () => {
     expect(Object.isFrozen(fixture)).toBe(true)
     expect(utilitiesSyntheticFixture.plugin).toBe("utilities")
     expect(fieldsOf(utilitiesSyntheticFixture)).toEqual(exposedReference())
+
+    const mutations: readonly { readonly label: string; readonly mutate: (spec: Record<string, any>) => void }[] = [
+      { label: "state", mutate: (spec) => { spec["state"]["timers"]["fixture-existing"]["name"] = "mutated" } },
+      { label: "inputs", mutate: (spec) => { spec["inputs"]["plan_timer_set"]["name"] = "mutated" } },
+      { label: "expectedEffects", mutate: (spec) => { spec["expectedEffects"]["timer_set"]["target"] = "mutated" } },
+      { label: "accounts", mutate: (spec) => { spec["accounts"].push({ alias: "work" }) } },
+      { label: "fetch callback", mutate: (spec) => { spec["fetch"] = () => ({ status: 200 }) } },
+      { label: "answerAsk callback", mutate: (spec) => { spec["answerAsk"] = () => "deny" } },
+      { label: "extra spec field", mutate: (spec) => { spec["extra"] = null } },
+    ]
+    for (const entry of mutations) {
+      expect(
+        () => createFixture((spec) => {
+          entry.mutate(spec as unknown as Record<string, any>)
+          return syntheticProviderFixture(spec)
+        }),
+        `in-place spec mutation: ${entry.label}`,
+      ).toThrow(/SYNTHETIC_FIXTURE_INVALID/)
+    }
+    expect(FIXTURE_REFERENCE, "reference is unchanged after rejected in-place mutations").toEqual(snapshot)
+
+    expect(fieldsOf(createFixture((() => manualFixture({ options: {}, mcpStatus: {} })) as never))).toEqual(exposedReference())
+    const manualOptions = { modules: { time: true } }
+    const manualStatus = { "utilities-fixture": { status: "connected" as const } }
+    expect(
+      fieldsOf(createFixture((() => manualFixture({ options: clone(manualOptions), mcpStatus: clone(manualStatus) })) as never, {
+        options: manualOptions,
+        mcpStatus: manualStatus,
+      })),
+    ).toEqual(exposedReference())
   })
 
-  test("uses a separately loaded public factory graph and rejects wrong factory results or fake trust markers", async () => {
+  test("uses clean and instrumented public factory graphs, retains originating callbacks and detects substitutions at the caller boundary", async () => {
     const directory = mkdtempSync(join(tmpdir(), "utilities-236-factory-"))
     try {
-      const source = require.resolve("@we-the-rebel-alliance/plugin-contract/conformance")
-      copyFileSync(source, join(directory, "conformance.js"))
-      cpSync(join(dirname(source), "chunks"), join(directory, "chunks"), { recursive: true })
-      const separate = (await import(pathToFileURL(join(directory, "conformance.js")).href)) as {
+      const cleanPath = copyContractGraph(directory, "clean", false)
+      const instrumentedPath = copyContractGraph(directory, "instrumented", true)
+      const clean = (await import(pathToFileURL(cleanPath).href)) as {
         readonly syntheticProviderFixture: typeof syntheticProviderFixture
         readonly isTrustedSyntheticFixture: (value: unknown) => boolean
       }
-      expect(separate.syntheticProviderFixture).not.toBe(syntheticProviderFixture)
-      const fixture = createFixture(separate.syntheticProviderFixture)
+      const instrumented = (await import(pathToFileURL(instrumentedPath).href)) as InstrumentedConformance
+      expect(clean.syntheticProviderFixture).not.toBe(syntheticProviderFixture)
+      expect(instrumented.syntheticProviderFixture).not.toBe(syntheticProviderFixture)
+      expect(instrumented.syntheticProviderFixture).not.toBe(clean.syntheticProviderFixture)
+
+      const cleanFixture = createFixture(clean.syntheticProviderFixture)
+      expect(cleanFixture.plugin).toBe(FIXTURE_REFERENCE.plugin)
+      expect(fieldsOf(cleanFixture)).toEqual(exposedReference())
+      expect(clean.isTrustedSyntheticFixture(cleanFixture), "the clean second graph trusts its own result").toBe(true)
+      expect(isTrustedSyntheticFixture(cleanFixture), "the first factory module does not trust another module's result").toBe(false)
+
+      const fixture = createFixture(instrumented.syntheticProviderFixture)
       expect(fixture.plugin).toBe(FIXTURE_REFERENCE.plugin)
       expect(fieldsOf(fixture)).toEqual(exposedReference())
-      expect(separate.isTrustedSyntheticFixture(fixture), "the separately loaded factory trusts its own result").toBe(true)
+      expect(instrumented.isTrustedSyntheticFixture(fixture), "the instrumented graph trusts its own result").toBe(true)
       expect(isTrustedSyntheticFixture(fixture), "the first factory module does not trust another module's result").toBe(false)
+      const bundle = assertInstrumentedFixture(fixture, instrumented, exposedReference())
+      expect(bundle.adapters["fetch"]).toBe(utilitiesFixtureFetch)
+      expect(bundle.adapters["answerAsk"]).toBe(utilitiesAnswerAsk)
+      expect(bundle.serialized).toMatchObject({
+        plugin: "utilities",
+        mcpTools: [],
+        hasFetch: true,
+        hasAnswerAsk: true,
+        hasMcp: false,
+        hasMcpCall: false,
+      })
+      expect(canonical(bundle.serialized.accounts)).toBe(canonical(exposedReference().accounts))
+      expect(canonical(bundle.serialized.state)).toBe(canonical(exposedReference().state))
+      expect(canonical(bundle.serialized.inputs)).toBe(canonical(exposedReference().inputs))
+      expect(canonical(bundle.serialized.expectedEffects)).toBe(canonical(exposedReference().expectedEffects))
+      const state = clone(FIXTURE_REFERENCE.state) as Record<string, unknown>
+      const effects: SyntheticEffectInput[] = []
+      const context = contextFor(state, effects)
+      expect(await bundle.adapters["fetch"](requestOf(), context)).toEqual({
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(SYNTHETIC_NATIVE_MANIFEST),
+      })
+      expect(bundle.adapters["answerAsk"]({ action: "utilities.timer_set", resources: ["default:time.timers.write"], probe: "refusal" })).toBe("deny")
+      expect(bundle.adapters["answerAsk"]({ action: "utilities.timer_set", resources: ["default:time.timers.write"], probe: "approval" })).toBe("approve")
+      expect(state).toEqual(clone(FIXTURE_REFERENCE.state))
+      expect(effects).toEqual([])
+
+      const originalKeys = ["accounts", "answerAsk", "expectedEffects", "fetch", "inputs", "plugin", "state"]
+      const substitutionCases: readonly {
+        readonly label: string
+        readonly makeSpec: (spec: SyntheticProviderFixtureSpec & Record<string, unknown>) => Record<string, unknown>
+        readonly pattern: RegExp
+      }[] = [
+        {
+          label: "fetch callback",
+          makeSpec: (spec) => ({ ...spec, fetch: () => ({ status: 200, body: "substituted" }) }),
+          pattern: /fetch callback substituted/u,
+        },
+        {
+          label: "answerAsk callback",
+          makeSpec: (spec) => ({ ...spec, answerAsk: () => "deny" }),
+          pattern: /answerAsk callback substituted/u,
+        },
+        {
+          label: "tools",
+          makeSpec: (spec) => ({ ...spec, mcp: { tools: [{ name: "foreign_tool", mutating: true }], call: async () => ({ ok: true }) } }),
+          pattern: /tools substituted/u,
+        },
+      ]
+      for (const entry of substitutionCases) {
+        let passedSpec: (SyntheticProviderFixtureSpec & Record<string, unknown>) | undefined
+        const substituted = createFixture((spec) => {
+          passedSpec = spec as SyntheticProviderFixtureSpec & Record<string, unknown>
+          expect(spec.fetch).toBe(utilitiesFixtureFetch)
+          expect(spec.answerAsk).toBe(utilitiesAnswerAsk)
+          return instrumented.syntheticProviderFixture(entry.makeSpec(passedSpec) as unknown as SyntheticProviderFixtureSpec)
+        })
+        expect(fieldsOf(substituted), `${entry.label} keeps public reference`).toEqual(exposedReference())
+        expect(instrumented.isTrustedSyntheticFixture(substituted), `${entry.label} is trusted by its factory`).toBe(true)
+        expect(() => assertInstrumentedFixture(substituted, instrumented, exposedReference()), entry.label).toThrow(entry.pattern)
+        expect(passedSpec?.fetch, `${entry.label} original spec fetch stays intact`).toBe(utilitiesFixtureFetch)
+        expect(passedSpec?.answerAsk, `${entry.label} original spec answerAsk stays intact`).toBe(utilitiesAnswerAsk)
+        expect(Object.keys(passedSpec ?? {}).sort(), `${entry.label} original spec keys stay intact`).toEqual(originalKeys)
+        expect(canonical(passedSpec?.state), `${entry.label} original spec state stays intact`).toBe(canonical(FIXTURE_REFERENCE.state))
+      }
+
+      let uncertaintySpec: (SyntheticProviderFixtureSpec & Record<string, unknown>) | undefined
+      expect(() => createFixture((spec) => {
+        uncertaintySpec = spec as SyntheticProviderFixtureSpec & Record<string, unknown>
+        expect(spec.fetch).toBe(utilitiesFixtureFetch)
+        expect(spec.answerAsk).toBe(utilitiesAnswerAsk)
+        return instrumented.syntheticProviderFixture({ ...uncertaintySpec, uncertain: { method: "timer_set" } } as SyntheticProviderFixtureSpec)
+      }), "uncertainty substitution fails the combined public check").toThrow(/unexpected own field uncertain/u)
+      expect(uncertaintySpec?.fetch).toBe(utilitiesFixtureFetch)
+      expect(uncertaintySpec?.answerAsk).toBe(utilitiesAnswerAsk)
+      expect(Object.keys(uncertaintySpec ?? {}).sort()).toEqual(originalKeys)
+      expect(canonical(uncertaintySpec?.state)).toBe(canonical(FIXTURE_REFERENCE.state))
+
+      let ownershipSpec: (SyntheticProviderFixtureSpec & Record<string, unknown>) | undefined
+      const foreignOwned = createFixture((spec) => {
+        ownershipSpec = spec as SyntheticProviderFixtureSpec & Record<string, unknown>
+        return clean.syntheticProviderFixture(spec)
+      })
+      expect(fieldsOf(foreignOwned), "ownership substitution keeps public reference").toEqual(exposedReference())
+      expect(clean.isTrustedSyntheticFixture(foreignOwned)).toBe(true)
+      expect(instrumented.isTrustedSyntheticFixture(foreignOwned)).toBe(false)
+      expect(() => assertInstrumentedFixture(foreignOwned, instrumented, exposedReference()), "ownership substitution").toThrow(/ownership substituted/u)
+      expect(ownershipSpec?.fetch).toBe(utilitiesFixtureFetch)
+      expect(ownershipSpec?.answerAsk).toBe(utilitiesAnswerAsk)
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
 
     const baseline = exposedReference()
-    const fakeTrusted = createFixture((() => ({ kind: "synthetic-provider-fixture", ...baseline })) as never)
+    const fakeTrusted = createFixture((() => manualFixture()) as never)
     expect(isTrustedSyntheticFixture(fakeTrusted)).toBe(false)
-    const wrongCases: readonly { readonly label: string; readonly factory: (spec: SyntheticProviderFixtureSpec) => SyntheticProviderFixture }[] = [
-      {
-        label: "missing kind",
-        factory: () => ({ ...baseline }) as unknown as SyntheticProviderFixture,
-      },
-      {
-        label: "wrong plugin",
-        factory: (spec) => syntheticProviderFixture({ ...spec, plugin: "other" }),
-      },
-      {
-        label: "widened accounts",
-        factory: (spec) => syntheticProviderFixture({ ...spec, accounts: [{ alias: "work" }] }),
-      },
-      {
-        label: "changed state",
-        factory: (spec) => syntheticProviderFixture({ ...spec, state: { timers: {} } }),
-      },
-      {
-        label: "changed inputs",
-        factory: (spec) =>
-          syntheticProviderFixture({
-            ...spec,
-            inputs: { ...spec.inputs, plan_timer_set: { ...spec.inputs?.["plan_timer_set"], name: "other" } },
-          }),
-      },
+    const wrongManual: readonly { readonly label: string; readonly fixture: unknown; readonly controls?: unknown }[] = [
+      { label: "null accounts", fixture: manualFixture({ accounts: null }) },
+      { label: "wrong plugin", fixture: manualFixture({ plugin: "other" }) },
+      { label: "widened accounts", fixture: manualFixture({ accounts: [{ alias: "work" }] }) },
+      { label: "changed state", fixture: manualFixture({ state: { timers: {} } }) },
+      { label: "changed inputs", fixture: manualFixture({ inputs: { ...baseline.inputs, plan_timer_set: { name: "other" } } }) },
       {
         label: "changed expected effects",
-        factory: (spec) =>
-          syntheticProviderFixture({
-            ...spec,
-            expectedEffects: {
-              ...spec.expectedEffects,
-              timer_set: { ...spec.expectedEffects!["timer_set"]!, account: "other" },
-            },
-          }),
+        fixture: manualFixture({
+          expectedEffects: {
+            ...baseline.expectedEffects,
+            timer_set: { ...(baseline.expectedEffects["timer_set"] as Json), account: "other" },
+          },
+        }),
       },
+      { label: "extra public field", fixture: manualFixture({}, { extra: true }) },
+      { label: "hidden non-enumerable field", fixture: manualFixture({}, { hidden: true }) },
+      { label: "hidden symbol field", fixture: manualFixture({}, { symbol: true }) },
+      { label: "writable own descriptor", fixture: manualFixture({}, { writable: true }) },
+      { label: "mutable nested state", fixture: manualFixture({}, { mutableState: true }) },
+      { label: "unexpected uncertainty field", fixture: manualFixture({ uncertain: { method: "timer_set" } }) },
+      { label: "wrong default options", fixture: manualFixture({ options: { extra: true }, mcpStatus: {} }) },
+      { label: "wrong default mcpStatus", fixture: manualFixture({ options: {}, mcpStatus: { server: { status: "connected" } } }) },
+      { label: "options changed from controls", fixture: manualFixture({ options: { modules: { time: false } }, mcpStatus: {} }), controls: { options: { modules: { time: true } }, mcpStatus: {} } },
+      { label: "mcpStatus changed from controls", fixture: manualFixture({ options: {}, mcpStatus: { server: { status: "disabled" } } }), controls: { options: {}, mcpStatus: { server: { status: "connected" } } } },
+      { label: "missing kind", fixture: { ...baseline } },
     ]
-    for (const entry of wrongCases) {
-      expect(() => createFixture(entry.factory as never), entry.label).toThrow(/SYNTHETIC_FIXTURE_INVALID/)
+    for (const entry of wrongManual) {
+      expect(
+        () => createFixture((() => entry.fixture) as never, entry.controls as never),
+        entry.label,
+      ).toThrow(/SYNTHETIC_FIXTURE_INVALID/)
     }
   })
 

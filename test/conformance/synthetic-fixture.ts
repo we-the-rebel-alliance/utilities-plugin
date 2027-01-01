@@ -922,38 +922,117 @@ export function utilitiesFixtureFetch(request: SyntheticFetchRequest, context: S
   }
 }
 
+function checkPublicValue(value: unknown, where: string, seen = new WeakSet<object>()): void {
+  if (typeof value !== "object" || value === null) return
+  if (seen.has(value)) invalid(`${where} repeats an object reference`)
+  seen.add(value)
+  if (!Object.isFrozen(value)) invalid(`${where} is not frozen`)
+  if (Object.getOwnPropertySymbols(value).length > 0) invalid(`${where} has a hidden symbol field`)
+  if (Array.isArray(value)) {
+    const names = Object.getOwnPropertyNames(value)
+    if (names.length !== value.length + 1 || !names.includes("length")) invalid(`${where} has an unexpected own field`)
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+      if (descriptor === undefined || !("value" in descriptor)) invalid(`${where}[${index}] is not a data property`)
+      if (descriptor.writable !== false || descriptor.configurable !== false || descriptor.enumerable !== true) {
+        invalid(`${where}[${index}] must be a non-writable, non-configurable enumerable own data property`)
+      }
+      checkPublicValue(descriptor.value, `${where}[${index}]`, seen)
+    }
+    return
+  }
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) invalid(`${where} is not a plain object`)
+  for (const key of Object.getOwnPropertyNames(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (descriptor === undefined || !("value" in descriptor)) invalid(`${where}.${key} is not a data property`)
+    if (descriptor.writable !== false || descriptor.configurable !== false || descriptor.enumerable !== true) {
+      invalid(`${where}.${key} must be a non-writable, non-configurable enumerable own data property`)
+    }
+    checkPublicValue(descriptor.value, `${where}.${key}`, seen)
+  }
+}
+
+function checkDataDescriptors(value: object, where: string): void {
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key === "symbol") invalid(`${where} has a hidden symbol field`)
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (descriptor === undefined || !("value" in descriptor)) invalid(`${where}.${key} is not a data property`)
+    if (descriptor.writable !== false || descriptor.configurable !== false || descriptor.enumerable !== true) {
+      invalid(`${where}.${key} must be a non-writable, non-configurable enumerable own data property`)
+    }
+  }
+}
+
+function checkSpecIntact(
+  spec: Record<string, unknown>,
+  reference: Readonly<Record<string, unknown>>,
+  controls: UtilitiesFixtureControls,
+): void {
+  const expectedKeys = [
+    "plugin",
+    "accounts",
+    "state",
+    "inputs",
+    "expectedEffects",
+    "answerAsk",
+    "fetch",
+    ...(controls.options === undefined ? [] : ["options"]),
+    ...(controls.mcpStatus === undefined ? [] : ["mcpStatus"]),
+  ].sort()
+  if (canonical(Object.keys(spec).sort()) !== canonical(expectedKeys)) invalid("the factory changed the supplied spec fields")
+  if (spec["answerAsk"] !== utilitiesAnswerAsk) invalid("the factory replaced the supplied answerAsk callback")
+  if (spec["fetch"] !== utilitiesFixtureFetch) invalid("the factory replaced the supplied fetch callback")
+  for (const field of ["plugin", "accounts", "state", "inputs", "expectedEffects"] as const) {
+    if (canonical(spec[field]) !== canonical(reference[field])) invalid(`the factory mutated the supplied spec ${field}`)
+  }
+  if (controls.options !== undefined && canonical(spec["options"]) !== canonical(controls.options)) {
+    invalid("the factory mutated the supplied spec options")
+  }
+  if (controls.mcpStatus !== undefined && canonical(spec["mcpStatus"]) !== canonical(controls.mcpStatus)) {
+    invalid("the factory mutated the supplied spec mcpStatus")
+  }
+}
+
 function checkFactoryResult(
   reference: Readonly<Record<string, unknown>>,
   fixture: SyntheticProviderFixture,
   controls: UtilitiesFixtureControls,
 ): void {
-  if (fixture === null || typeof fixture !== "object" || fixture.kind !== "synthetic-provider-fixture") {
+  if (fixture === null || typeof fixture !== "object" || Array.isArray(fixture)) {
     invalid("the factory did not return a synthetic provider fixture")
   }
-  if (fixture.plugin !== reference["plugin"]) {
-    invalid(`the factory returned plugin ${JSON.stringify(fixture.plugin)} instead of ${JSON.stringify(reference["plugin"])}`)
+  const record = fixture as unknown as Record<string, unknown>
+  const baseKeys = ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"]
+  const ownNames = Object.getOwnPropertyNames(record)
+  const allowed = new Set([...baseKeys, "options", "mcpStatus"])
+  if (Object.getOwnPropertySymbols(record).length > 0) invalid("the factory returned a hidden symbol field")
+  const unknown = ownNames.filter((name) => !allowed.has(name))
+  if (unknown.length > 0) invalid(`the factory returned an unexpected own field ${unknown.join(", ")}`)
+  for (const name of baseKeys) if (!Object.hasOwn(record, name)) invalid(`the factory omitted the own field ${name}`)
+  const prototype = Object.getPrototypeOf(record)
+  if (prototype !== Object.prototype && prototype !== null) invalid("the fixture is not a plain object")
+  checkDataDescriptors(record, "fixture")
+  for (const name of ownNames) checkPublicValue(record[name], `fixture.${name}`)
+  if (record["kind"] !== "synthetic-provider-fixture") invalid("the factory did not return a synthetic provider fixture")
+  if (record["plugin"] !== reference["plugin"]) {
+    invalid(`the factory returned plugin ${JSON.stringify(record["plugin"])} instead of ${JSON.stringify(reference["plugin"])}`)
   }
-  for (const [field, value] of [
-    ["accounts", fixture.accounts ?? []],
-    ["state", fixture.state],
-    ["inputs", fixture.inputs],
-    ["expectedEffects", fixture.expectedEffects],
-  ] as const) {
-    if (canonical(value) !== canonical(reference[field])) invalid(`the factory changed the fixture ${field}`)
+  for (const field of ["accounts", "state", "inputs", "expectedEffects"] as const) {
+    if (canonical(record[field]) !== canonical(reference[field])) invalid(`the factory changed the fixture ${field}`)
   }
-  const extended = fixture as SyntheticProviderFixture & { readonly options?: unknown; readonly mcpStatus?: unknown }
-  if (controls.options !== undefined) {
-    if (extended.options !== undefined && canonical(extended.options) !== canonical(controls.options)) {
-      invalid("the supplied factory changed the opt-in options")
-    }
-  } else if (extended.options !== undefined && canonical(extended.options) !== "{}") {
+  const expectedOptions = controls.options === undefined ? {} : controls.options
+  const expectedMcpStatus = controls.mcpStatus === undefined ? {} : controls.mcpStatus
+  if (Object.hasOwn(record, "options") && canonical(record["options"]) !== canonical(expectedOptions)) {
+    invalid("the supplied factory changed the opt-in options")
+  }
+  if (Object.hasOwn(record, "mcpStatus") && canonical(record["mcpStatus"]) !== canonical(expectedMcpStatus)) {
+    invalid("the supplied factory changed the opt-in mcpStatus")
+  }
+  if (controls.options === undefined && Object.hasOwn(record, "options") && canonical(record["options"]) !== "{}") {
     invalid("the supplied factory added unexpected options")
   }
-  if (controls.mcpStatus !== undefined) {
-    if (extended.mcpStatus !== undefined && canonical(extended.mcpStatus) !== canonical(controls.mcpStatus)) {
-      invalid("the supplied factory changed the opt-in mcpStatus")
-    }
-  } else if (extended.mcpStatus !== undefined && canonical(extended.mcpStatus) !== "{}") {
+  if (controls.mcpStatus === undefined && Object.hasOwn(record, "mcpStatus") && canonical(record["mcpStatus"]) !== "{}") {
     invalid("the supplied factory added unexpected mcpStatus")
   }
 }
@@ -971,25 +1050,28 @@ export function createFixture(
   const factory = typeof factoryOrControls === "function" ? factoryOrControls : (syntheticProviderFixture as unknown as UtilitiesFixtureFactory)
   const controls = checkControls(typeof factoryOrControls === "function" ? maybeControls : factoryOrControls)
   if (typeof factory !== "function") invalid("the fixture factory must be a function")
-  const reference = {
+  // Capture an independent immutable reference before invoking the factory. The spec receives separate clones, so an
+  // in-place mutation of the supplied state or inputs cannot also move the reference it is compared with.
+  const reference = freezeDeep({
     plugin: FIXTURE_REFERENCE.plugin,
     accounts: clone(FIXTURE_REFERENCE.accounts),
     state: clone(FIXTURE_REFERENCE.state),
     inputs: clone(FIXTURE_REFERENCE.inputs),
     expectedEffects: clone(FIXTURE_REFERENCE.expectedEffects),
-  }
+  }) as Readonly<Record<string, unknown>>
   const spec: ExtendedUtilitiesFixtureSpec = {
-    plugin: reference.plugin,
-    accounts: reference.accounts as SyntheticProviderFixtureSpec["accounts"],
-    state: reference.state,
-    inputs: reference.inputs as SyntheticProviderFixtureSpec["inputs"],
-    expectedEffects: reference.expectedEffects as unknown as SyntheticProviderFixtureSpec["expectedEffects"],
+    plugin: reference["plugin"] as string,
+    accounts: clone(FIXTURE_REFERENCE.accounts) as SyntheticProviderFixtureSpec["accounts"],
+    state: clone(FIXTURE_REFERENCE.state),
+    inputs: clone(FIXTURE_REFERENCE.inputs) as SyntheticProviderFixtureSpec["inputs"],
+    expectedEffects: clone(FIXTURE_REFERENCE.expectedEffects) as unknown as SyntheticProviderFixtureSpec["expectedEffects"],
     answerAsk: utilitiesAnswerAsk,
     fetch: utilitiesFixtureFetch,
     ...(controls.options === undefined ? {} : { options: clone(controls.options) }),
     ...(controls.mcpStatus === undefined ? {} : { mcpStatus: clone(controls.mcpStatus) }),
   }
   const fixture = factory(spec)
+  checkSpecIntact(spec as unknown as Record<string, unknown>, reference, controls)
   checkFactoryResult(reference, fixture, controls)
   return fixture
 }

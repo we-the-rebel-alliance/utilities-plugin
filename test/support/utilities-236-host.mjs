@@ -3,15 +3,16 @@
 // before validation, every permission assertion, every spawn/fetch attempt before dispatch and every result, then
 // exits. A second process in the same scratch opens the same journal and files to prove replay and cursor continuation.
 // Usage: node test/support/utilities-236-host.mjs <config.json>
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { createRequire, syncBuiltinESMExports } from "node:module"
-import { basename } from "node:path"
+import { basename, join } from "node:path"
 import { pathToFileURL } from "node:url"
 
 const configPath = process.argv[2]
 if (configPath === undefined) throw new Error("usage: node test/support/utilities-236-host.mjs <config.json>")
 const config = JSON.parse(readFileSync(configPath, "utf8"))
-const { entry, journalPath, tracePath, outputPath, releaseFiles = {}, sessions: sessionConfig, steps } = config
+const { entry, journalPath, tracePath, outputPath, releaseFiles = {}, sessions: sessionConfig, steps, crash } = config
 const fixedNow = config.now
 
 // Deterministic handler clocks, including snapshot asOf and session windows.
@@ -20,17 +21,62 @@ if (typeof fixedNow === "number") Date.now = () => fixedNow
 const record = (event) => appendFileSync(tracePath, `${JSON.stringify(event)}\n`)
 const clone = (value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
 
-// Patch the child_process seam before the packed bundle loads, so every attempted program spawn is recorded before it
-// runs, including its exact argv and any stdin payload. The real process still runs with the original spawn.
+function snapshotTree(root, skip = []) {
+  const out = {}
+  if (typeof root !== "string" || !existsSync(root)) return out
+  const visit = (relative) => {
+    if (skip.some((prefix) => relative === prefix || relative.startsWith(`${prefix}/`))) return
+    const path = relative === "" ? root : join(root, relative)
+    const info = lstatSync(path)
+    const key = relative === "" ? "." : relative
+    const common = { mode: info.mode & 0o777, ino: info.ino, mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs }
+    if (info.isSymbolicLink()) {
+      out[key] = { type: "l", ...common }
+      return
+    }
+    if (info.isDirectory()) {
+      out[key] = { type: "d", mode: common.mode }
+      for (const name of readdirSync(path).sort()) visit(relative === "" ? name : `${relative}/${name}`)
+      return
+    }
+    if (info.isFile()) {
+      const bytes = readFileSync(path)
+      out[key] = {
+        type: "f",
+        ...common,
+        bytes: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      }
+      return
+    }
+    out[key] = { type: "other", ...common }
+  }
+  visit("")
+  return out
+}
+
+function snapshotTrees() {
+  const trees = {}
+  for (const [name, root] of Object.entries(config.stateTrees ?? {})) {
+    trees[name] = snapshotTree(root, config.stateTreeSkip?.[name] ?? [])
+  }
+  return trees
+}
+
+// Patch the child_process and filesystem seams before the packed bundle loads, so every attempted program spawn is
+// recorded before it runs, including its exact argv and any stdin payload, and an optional synthetic crash can kill
+// this process immediately after a matching applied effect but before the plugin contract can record confirmation.
 const require = createRequire(import.meta.url)
 const childProcess = require("node:child_process")
 const originalSpawn = childProcess.spawn
 childProcess.spawn = function patchedSpawn(command, args, options, ...rest) {
+  const program = basename(String(command))
+  const argv = Array.isArray(args) ? args.map(String) : []
   record({
     kind: "spawn",
     command: String(command),
-    program: basename(String(command)),
-    args: Array.isArray(args) ? args.map(String) : [],
+    program,
+    args: argv,
     cwd: typeof options === "object" && options !== null && typeof options.cwd === "string" ? options.cwd : null,
     env: typeof options === "object" && options !== null && options.env !== undefined ? clone(options.env) : null,
   })
@@ -39,12 +85,62 @@ childProcess.spawn = function patchedSpawn(command, args, options, ...rest) {
     const originalEnd = child.stdin.end.bind(child.stdin)
     child.stdin.end = function patchedEnd(chunk, ...endRest) {
       if (chunk !== undefined && chunk !== null) {
-        record({ kind: "stdin", program: basename(String(command)), data: String(chunk) })
+        record({ kind: "stdin", program, data: String(chunk) })
       }
       return originalEnd(chunk, ...endRest)
     }
   }
+  if (crash?.on === "programClose" && crash.program === program && (crash.args ?? []).every((arg) => argv.includes(arg))) {
+    child.once("close", () => process.kill(process.pid, "SIGKILL"))
+  }
   return child
+}
+const fsPromises = require("node:fs/promises")
+const crashMatches = (candidate) => {
+  const path = String(candidate)
+  if (typeof crash?.under === "string") return path.startsWith(crash.under)
+  return typeof crash?.path === "string" && path === crash.path
+}
+if (crash?.on === "writeFile") {
+  const originalOpen = fsPromises.open
+  fsPromises.open = async function patchedOpen(path, flags, mode) {
+    const handle = await originalOpen.call(this, path, flags, mode)
+    if (!crashMatches(path)) return handle
+    return new Proxy(handle, {
+      get(target, property) {
+        if (property === "writeFile") {
+          return async (...args) => {
+            const result = await target.writeFile(...args)
+            process.kill(process.pid, "SIGKILL")
+            return result
+          }
+        }
+        const value = Reflect.get(target, property)
+        return typeof value === "function" ? value.bind(target) : value
+      },
+    })
+  }
+} else if (crash?.on === "rename") {
+  const originalRename = fsPromises.rename
+  fsPromises.rename = async function patchedRename(from, to) {
+    const result = await originalRename.call(this, from, to)
+    if (crashMatches(to)) process.kill(process.pid, "SIGKILL")
+    return result
+  }
+} else if (crash?.on === "rm") {
+  const originalRm = fsPromises.rm
+  fsPromises.rm = async function patchedRm(path, options) {
+    const result = await originalRm.call(this, path, options)
+    if (crashMatches(path)) process.kill(process.pid, "SIGKILL")
+    return result
+  }
+} else if (crash?.on === "rmdir") {
+  const originalRmdir = fsPromises.rmdir
+  fsPromises.rmdir = async function patchedRmdir(path, options) {
+    const result = await originalRmdir.call(this, path, options)
+    if (crashMatches(path)) process.kill(process.pid, "SIGKILL")
+    return result
+  }
 }
 syncBuiltinESMExports()
 
@@ -53,8 +149,24 @@ const networkAttempts = []
 globalThis.fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : input instanceof URL ? input.href : String(input)
   const method = init?.method ?? (input instanceof Request ? input.method : "GET")
+  const headerSource = init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  const headers = headerSource === undefined ? {} : Object.fromEntries(new Headers(headerSource).entries())
+  const body = typeof init?.body === "string" ? init.body : init?.body === undefined || init?.body === null ? null : String(init.body)
+  let json = null
+  if (typeof body === "string" && body.trim() !== "") {
+    try { json = JSON.parse(body) } catch { json = null }
+  }
+  const request = {
+    method,
+    url,
+    headers,
+    body,
+    json,
+    redirect: typeof init?.redirect === "string" ? init.redirect : null,
+    signal: init?.signal !== undefined ? "present" : null,
+  }
   networkAttempts.push({ method, url })
-  record({ kind: "fetch", method, url })
+  record({ kind: "fetch", ...request })
   if (url.startsWith(releasePrefix)) {
     const path = releaseFiles[url]
     if (typeof path === "string" && existsSync(path)) {
@@ -92,6 +204,7 @@ function messageOf(error) {
 }
 
 const journal = openExecutionJournal({ path: journalPath })
+journal.recover()
 const expiresAt = (typeof fixedNow === "number" ? fixedNow : Date.now()) + 86_400_000
 const principal = { actor: { kind: "agent", id: "build" }, onBehalfOf: { kind: "person", id: "acct_utilities_236_person" } }
 const execution = createHostExecution({
@@ -408,6 +521,7 @@ try {
     },
   })
   dispose = await definition.setup(proxied, hostRegistration.register)
+  record({ kind: "tree", step: null, tree: snapshotTrees() })
   for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index]
     const id = step.id ?? `step_${index}`
@@ -458,6 +572,7 @@ try {
     }
     results[id] = result
     record({ kind: "result", step: id, ok: result.ok, code: result.ok ? null : result.code })
+    record({ kind: "tree", step: id, tree: snapshotTrees() })
   }
 } catch (error) {
   setupFailure = String(error?.stack ?? error).slice(0, 4000)
