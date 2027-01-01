@@ -296,9 +296,19 @@ function decodeCursor(token) {
   return value.offset
 }
 
+const savedResumeToken = typeof sessionConfig?.resumeCursorFile === "string" && existsSync(sessionConfig.resumeCursorFile) ? readFileSync(sessionConfig.resumeCursorFile, "utf8").trim() || null : null
 let startedWithResume = false
 function sessionList(input) {
-  record({ kind: "sourceList", input: clone(input) })
+  const useResume = input.cursor === undefined && !startedWithResume && savedResumeToken !== null
+  const effectiveCursor = typeof input.cursor === "string" && input.cursor !== "" ? input.cursor : useResume ? savedResumeToken : null
+  if (input.cursor === undefined) startedWithResume = true
+  record({
+    kind: "sourceList",
+    step: currentStep?.id ?? null,
+    input: clone(input),
+    resumedCursor: useResume ? savedResumeToken : null,
+    effectiveCursor,
+  })
   const corpus = readCorpus()
   const owner = corpus.owner ?? { project: location.project.id, directory: location.directory }
   if (input.directory !== undefined && input.directory !== owner.directory) {
@@ -308,16 +318,7 @@ function sessionList(input) {
     throw new Error("SOURCE_PROJECT_MISMATCH: synthetic source has no such owner project")
   }
   const rows = Array.isArray(corpus.rows) ? corpus.rows : []
-  let offset = 0
-  if (typeof input.cursor === "string" && input.cursor !== "") {
-    offset = decodeCursor(input.cursor)
-  } else if (!startedWithResume && typeof sessionConfig?.resumeCursorFile === "string" && existsSync(sessionConfig.resumeCursorFile)) {
-    startedWithResume = true
-    const saved = readFileSync(sessionConfig.resumeCursorFile, "utf8").trim()
-    if (saved !== "") offset = decodeCursor(saved)
-  } else {
-    startedWithResume = true
-  }
+  const offset = effectiveCursor === null ? 0 : decodeCursor(effectiveCursor)
   if (offset > rows.length) throw new Error("CURSOR_INVALID: cursor offset is past the synthetic session rows")
   const pageSize = typeof sessionConfig?.pageSize === "number" ? sessionConfig.pageSize : 1
   const data = rows.slice(offset, offset + pageSize)

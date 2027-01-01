@@ -59,7 +59,8 @@ factory runs and holds the plugin identity, the empty account list, the complete
 positive inputs for every read and planning method, the five explicit local mutation expectations and the complete
 static weather and plan answers. The spec receives separate clones, and both the supplied spec and the returned
 fixture are checked against the reference: the spec keys, callbacks and payloads must stay intact, and the returned
-fixture must have the exact own data descriptors, no hidden enumerable, non-enumerable or symbol fields, recursively
+fixture must have the exact own data descriptors and a frozen root, no hidden enumerable, non-enumerable or symbol
+fields, recursively exact descriptor sets and values including explicitly undefined nested fields, recursively
 frozen public contents, no unexpected uncertainty field and no null accounts. Newer-kit `options` and `mcpStatus`
 fields are allowed only with their expected values, defaulting to empty objects; authority and execution options are
 refused.
@@ -93,16 +94,19 @@ ordered requests recorded before validation; complete spawn arguments, environme
 stdin payloads, with no spawn, fetch or stdin on refusals; complete fetch requests and destinations for both installs;
 and full trees of the state, project, cache, home, temporary and XDG directories, apart from the plugin telemetry
 spool, captured after every step, including raw duplicate timer names, non-WAV project files and sibling state
-directories, unchanged on every refusal and replay.
-It proves actual declined and approved commits, plan replay with zero second attempts within and across a restart,
-independent timer store, WAV bytes and cache file hashes and modes compared with the fixture reference, timer reads
-and snapshot, every weather method and snapshot, two nonempty distinguishable session pages with the explicit time
-window preserved on both restarts, an out-of-window control and complete filtered answers, cursor continuation after
-a restart for an empty result and a newly added row, wrong owner, directory, project and foreign row refusals, and
+directories, unchanged on every refusal and replay, and complete tree transitions after approved timer and speech
+writes while undeclared project files and sibling state stay identical. It proves actual declined and approved
+commits, plan replay with zero second attempts within and across a restart, independent timer store, WAV bytes and
+cache file hashes and modes compared with the fixture reference, timer reads and snapshot, every weather method and
+snapshot, two nonempty distinguishable session pages with the explicit time window preserved on both restarts, an
+out-of-window control, complete filtered and newly added row answers, every session source call counted in
+chronology after its request and permission approval, cursor continuation after a restart for an empty result and a
+newly added row with explicit resumed requests, wrong owner, directory, project and foreign row refusals, and
 negative controls that fail on a wrong result, account, permission, cursor, state, rejection, duplicate timer,
 non-WAV file, state directory or attempt count. It also interrupts each of the five writes after its applied effect
-and before confirmation, checks the exact persisted local effects, restarts, and proves replay refuses with
-`PLAN_USED` as uncertain with one recorded dispatch and zero repeated dispatch.
+and before confirmation, checks the exact persisted local effects, exact permission resource, approval chronology and
+command or fetch payloads, restarts, and proves replay refuses with `PLAN_USED` as uncertain with one recorded
+dispatch and zero repeated dispatch.
 
 Local transport limitations remain. Pinned plugin-contract v0.8.3 has no local filesystem or child-process effect
 transport and its string-only fetch response cannot carry binary release assets, so the generic conformance checks

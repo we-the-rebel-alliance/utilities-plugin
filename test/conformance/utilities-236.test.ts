@@ -131,6 +131,7 @@ function createScratch(): Scratch {
   mkdirSync(state, { recursive: true, mode: 0o700 })
   chmodSync(state, 0o700)
   mkdirSync(join(state, "sibling"), { recursive: true, mode: 0o700 })
+  mkdirSync(join(state, "jobs"), { recursive: true, mode: 0o700 })
   writeFileSync(join(state, "sibling", "keeper.bin"), Buffer.from("synthetic state sibling\n"), { mode: 0o600 })
   writeFileSync(join(root, "project", "notes.txt"), "synthetic project note\n")
   const tracePath = join(root, "trace.jsonl")
@@ -443,6 +444,12 @@ function assertTreeRootsEqual(actual: Record<string, unknown>, expected: Record<
   for (const root of roots) expect(canonical(actual[root]), `${label} ${root} tree`).toBe(canonical(expected[root]))
 }
 
+function changedTreeKeys(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => canonical(before[key]) !== canonical(after[key]))
+    .sort()
+}
+
 function journalRow(scratch: Scratch, planId: string) {
   const database = new DatabaseSync(scratch.journalPath, { readOnly: true })
   try {
@@ -454,14 +461,72 @@ function journalRow(scratch: Scratch, planId: string) {
   }
 }
 
-function assertLostResponse(scratch: Scratch, planId: string, method: string, expectedCrashAttempts: { spawns: number; fetches: number }, crashEvents: readonly TraceEvent[], restartResult: ChildResult, restartEvents: readonly TraceEvent[], restartStepId: string, label: string) {
+function assertLostResponse(
+  scratch: Scratch,
+  planId: string,
+  method: string,
+  expected: {
+    readonly spawns: number
+    readonly fetches: number
+    readonly orderedKinds: readonly string[]
+    readonly verify: (crashEvents: readonly TraceEvent[]) => void
+  },
+  crashEvents: readonly TraceEvent[],
+  restartResult: ChildResult,
+  restartEvents: readonly TraceEvent[],
+  restartStepId: string,
+  label: string,
+) {
   expect(crashEvents.filter((event) => event.kind === "result")).toEqual([])
-  expect(crashEvents.filter((event) => event.kind === "request" && event["step"] === "commit")).toHaveLength(1)
-  const permissions = crashEvents.filter((event) => event.kind === "permission" && event["step"] === "commit")
+  const requests = crashEvents.filter((event) => event.kind === "request")
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toEqual({
+    kind: "request",
+    step: "commit",
+    door: "rpc",
+    method,
+    sessionID: "ses_fixture_1",
+    input: { planId },
+    planFrom: null,
+    codemode: null,
+    ask: "approve",
+    rules: null,
+  })
+  const permissions = crashEvents.filter((event) => event.kind === "permission")
   expect(permissions).toHaveLength(1)
-  expect(permissions[0]).toMatchObject({ action: `utilities.${method}`, decision: "approve", sessionID: "ses_fixture_1", agent: "build" })
-  expect(crashEvents.filter((event) => event.kind === "spawn")).toHaveLength(expectedCrashAttempts.spawns)
-  expect(crashEvents.filter((event) => event.kind === "fetch")).toHaveLength(expectedCrashAttempts.fetches)
+  const permission = permissions[0]!
+  expect({
+    step: permission["step"],
+    action: permission["action"],
+    resources: permission["resources"],
+    sessionID: permission["sessionID"],
+    agent: permission["agent"],
+    verdict: permission["verdict"],
+    decision: permission["decision"],
+    save: permission["save"],
+    sourceType: (permission["source"] as Json | undefined)?.["type"],
+    metadataRequired: (permission["metadata"] as Json | undefined)?.["required"],
+  }, `${label} exact permission record`).toEqual({
+    step: "commit",
+    action: `utilities.${method}`,
+    resources: [...expectedResources(method)],
+    sessionID: "ses_fixture_1",
+    agent: "build",
+    verdict: "ask",
+    decision: "approve",
+    save: null,
+    sourceType: "tool",
+    metadataRequired: true,
+  })
+  const requestIndex = crashEvents.indexOf(requests[0]!)
+  const permissionIndex = crashEvents.indexOf(permission)
+  const firstEffectIndex = crashEvents.findIndex((event) => event.kind === "spawn" || event.kind === "fetch")
+  expect(permissionIndex, `${label} permission follows request`).toBeGreaterThan(requestIndex)
+  expect(firstEffectIndex, `${label} first dispatch follows approval`).toBeGreaterThan(permissionIndex)
+  expect(crashEvents.filter((event) => event.kind !== "tree").map((event) => event.kind), `${label} ordered crash events`).toEqual(expected.orderedKinds)
+  expect(crashEvents.filter((event) => event.kind === "spawn")).toHaveLength(expected.spawns)
+  expect(crashEvents.filter((event) => event.kind === "fetch")).toHaveLength(expected.fetches)
+  expected.verify(crashEvents)
   const refusal = expectFailure(restartResult, "PLAN_USED", `${label} lost-response replay`)
   expect(refusal.message).toMatch(/uncertain|already in flight or failed after starting|dispatch outcome/iu)
   assertAttemptBoundary(restartEvents, { [restartStepId]: 0 }, `${label} restart`)
@@ -858,6 +923,60 @@ function assertCommandTrace(
   return { spawn, stdin: stdin[0]! }
 }
 
+function assertSpeechStdinPayload(data: string, scratch: Scratch, cwd: string): void {
+  const assets = syntheticSpeechAssets()
+  const byRole = Object.fromEntries(assets.map((asset) => [asset.role, asset]))
+  const payload = JSON.parse(data) as Json
+  expect(payload["requestId"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u)
+  expect(Object.keys(payload).sort()).toEqual(["cacheRoot", "operation", "payload", "protocolVersion", "requestId"])
+  expect(payload["protocolVersion"]).toBe(1)
+  expect(payload["operation"]).toBe("synthesize")
+  expect(payload["cacheRoot"]).toBe(join(cwd, "speech-cache"))
+  expect(payload["payload"]).toEqual({
+    text: "Fixture speech.",
+    outputPath: join(cwd, "output.wav"),
+    modelPath: join(scratch.cacheRoot, byRole["kitten-model"]!.sha256, byRole["kitten-model"]!.name),
+    voicesPath: join(scratch.cacheRoot, byRole["kitten-voices"]!.sha256, byRole["kitten-voices"]!.name),
+    configPath: join(scratch.cacheRoot, byRole["kitten-config"]!.sha256, byRole["kitten-config"]!.name),
+    voice: "Luna",
+  })
+}
+
+function assertCrashSpawns(
+  crashEvents: readonly TraceEvent[],
+  scratch: Scratch,
+  program: string,
+  command: string,
+  expectedArgs: readonly ((cwd: string) => readonly string[])[],
+  expectedStdin: readonly (string | ((data: string, cwd: string) => void))[],
+  label: string,
+) {
+  const spawns = crashEvents.filter((event) => event.kind === "spawn")
+  const stdins = crashEvents.filter((event) => event.kind === "stdin")
+  expect(spawns, `${label} spawn count`).toHaveLength(expectedArgs.length)
+  expect(stdins, `${label} stdin count`).toHaveLength(expectedArgs.length)
+  for (let index = 0; index < expectedArgs.length; index += 1) {
+    const spawn = spawns[index]!
+    const cwd = String(spawn["cwd"])
+    expect(spawn["program"], `${label} spawn ${index} program`).toBe(program)
+    expect(spawn["command"], `${label} spawn ${index} command`).toBe(command)
+    expect(cwd.startsWith(`${scratch.state}/jobs/job-`), `${label} spawn ${index} job destination`).toBe(true)
+    expect(cwd).toMatch(/\/jobs\/job-[^/]+$/u)
+    expect(spawn["args"], `${label} spawn ${index} args`).toEqual(expectedArgs[index]!(cwd))
+    expect(spawn["env"], `${label} spawn ${index} env`).toEqual(expectedScrubEnv(cwd))
+    const stdin = stdins[index]!
+    expect(stdin["program"], `${label} stdin ${index} program`).toBe(program)
+    const expected = expectedStdin[index]!
+    if (typeof expected === "string") expect(stdin["data"], `${label} stdin ${index} payload`).toBe(expected)
+    else expected(String(stdin["data"]), cwd)
+  }
+  return spawns
+}
+
+function assertCrashFetches(crashEvents: readonly TraceEvent[], urls: readonly string[], label: string) {
+  expect(crashEvents.filter((event) => event.kind === "fetch"), `${label} exact ordered fetches`).toEqual(urls.map((url) => expectedFetch(url)))
+}
+
 function assertNoCommands(events: readonly TraceEvent[], stepIds: readonly string[], label: string): void {
   for (const stepId of stepIds) {
     const slice = stepSlices(events).get(stepId)
@@ -1038,6 +1157,14 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       expect(stepStdin(events, "query_snapshot")[0]!["data"]).toBe("")
       assertNoCommands(events, ["bad_plan", "plan", "malformed_before", "deny", "malformed_after", "replay_deny", "replay_tool", "malformed_get"], "timer_set")
       assertStepsLeaveTreesUnchanged(events, ["bad_plan", "plan", "malformed_before", "deny", "malformed_after", "replay_deny", "replay_tool", "malformed_get"], "timer_set")
+      const timerBeforeTree = treeAt(events, "deny")
+      const timerAfterTree = treeAt(events, "approve")
+      assertTreeRootsEqual(timerAfterTree, timerBeforeTree, ["project", "cache", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "timer_set approve")
+      expect(changedTreeKeys(timerBeforeTree["state"]!, timerAfterTree["state"]!), "timer_set complete state tree transition").toEqual([
+        relative(scratch.state, timerStoreFile(scratch)).split(sep).join("/"),
+      ])
+      expect(timerAfterTree["project"]!["notes.txt"]).toEqual(timerBeforeTree["project"]!["notes.txt"])
+      expect(timerAfterTree["state"]!["sibling/keeper.bin"]).toEqual(timerBeforeTree["state"]!["sibling/keeper.bin"])
       const after = captureState(scratch)
       expectSiblingsUnchanged(before, after, "timers")
       expect(canonical(after.timers)).toBe(canonical({
@@ -1145,6 +1272,14 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       assertCommandTrace(events, "query_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state)
       assertNoCommands(events, ["plan", "deny", "malformed_after", "replay_deny", "replay_approve"], "timer_delete")
       assertStepsLeaveTreesUnchanged(events, ["plan", "deny", "malformed_after", "replay_deny", "replay_approve", "query_missing", "query_list"], "timer_delete")
+      const deleteBeforeTree = treeAt(events, "deny")
+      const deleteAfterTree = treeAt(events, "approve")
+      assertTreeRootsEqual(deleteAfterTree, deleteBeforeTree, ["project", "cache", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "timer_delete approve")
+      expect(changedTreeKeys(deleteBeforeTree["state"]!, deleteAfterTree["state"]!), "timer_delete complete state tree transition").toEqual([
+        relative(scratch.state, timerStoreFile(scratch)).split(sep).join("/"),
+      ])
+      expect(deleteAfterTree["project"]!["notes.txt"]).toEqual(deleteBeforeTree["project"]!["notes.txt"])
+      expect(deleteAfterTree["state"]!["sibling/keeper.bin"]).toEqual(deleteBeforeTree["state"]!["sibling/keeper.bin"])
       const after = captureState(scratch)
       expect(after.timers).toEqual({})
       expectSiblingsUnchanged(before, after, "timers")
@@ -1254,6 +1389,17 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       expect(stepSlices(events).get("approve")!.filter((event) => event.kind === "spawn" || event.kind === "stdin").map((event) => event.kind)).toEqual(["spawn", "stdin"])
       assertNoCommands(events, ["bad_plan", "plan", "deny", "malformed_after", "replay_deny", "replay_approve", "plan_second", "duplicate"], "speech_synthesize")
       assertStepsLeaveTreesUnchanged(events, ["bad_plan", "plan", "deny", "malformed_after", "replay_deny", "replay_approve", "plan_second", "duplicate"], "speech_synthesize")
+      const speechBeforeTree = treeAt(events, "deny")
+      const speechAfterTree = treeAt(events, "approve")
+      assertTreeRootsEqual(speechAfterTree, speechBeforeTree, ["state", "cache", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "speech_synthesize approve")
+      expect(changedTreeKeys(speechBeforeTree["project"]!, speechAfterTree["project"]!), "speech_synthesize complete project tree transition").toEqual([
+        SYNTHETIC_SPEECH_PATH,
+      ])
+      expect(Object.keys(speechBeforeTree["project"]!).sort()).toEqual([".", "fixture-input.wav", "notes.txt"])
+      expect(Object.keys(speechAfterTree["project"]!).sort()).toEqual([".", "fixture-input.wav", SYNTHETIC_SPEECH_PATH, "notes.txt"])
+      expect(speechAfterTree["project"]!["notes.txt"]).toEqual(speechBeforeTree["project"]!["notes.txt"])
+      expect(speechAfterTree["project"]!["fixture-input.wav"]).toEqual(speechBeforeTree["project"]!["fixture-input.wav"])
+      expect(speechAfterTree["state"]!["sibling/keeper.bin"]).toEqual(speechBeforeTree["state"]!["sibling/keeper.bin"])
       const after = captureState(scratch)
       expect(readFileSync(join(scratch.project, "notes.txt"), "utf8")).toBe("synthetic project note\n")
       expect(Object.keys(after.speechFiles)).toEqual(["fixture-input.wav", SYNTHETIC_SPEECH_PATH])
@@ -1512,7 +1658,26 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         const restartEvents = readTrace(scratch.tracePath).slice(restartOffset)
         assertExactRequests(restartEvents, restartSteps, {}, "crash timer_set restart")
         expect(permissionSummaries(restartEvents)).toEqual([])
-        assertLostResponse(scratch, planId, "timer_set", { spawns: 2, fetches: 0 }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "timer_set lost response")
+        const timeKeep = join(scratch.cacheRoot, "native", SYNTHETIC_TAG, "time-keep", SYNTHETIC_TARGET, "time-keep")
+        const storeDirectory = join(timerStoreFile(scratch), "..")
+        const timerArgs = (cwd: string, tail: readonly string[]) => [
+          "--output=json",
+          `--config=${join(cwd, "empty.toml")}`,
+          `--data-dir=${storeDirectory}`,
+          ...tail,
+        ]
+        assertLostResponse(scratch, planId, "timer_set", {
+          spawns: 2,
+          fetches: 0,
+          orderedKinds: ["request", "permission", "spawn", "stdin", "spawn", "stdin"],
+          verify: (events) => {
+            assertCrashSpawns(events, scratch, "time-keep", timeKeep, [
+              (cwd) => timerArgs(cwd, ["timer", "list"]),
+              (cwd) => timerArgs(cwd, ["timer", "set", "--description=Fixture timer", "--tag=fixture", "--", SYNTHETIC_TIMER_NAME, "2027-01-01T00:00:00Z"]),
+            ], ["", ""], "crash timer_set")
+            assertCrashFetches(events, [], "crash timer_set")
+          },
+        }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "timer_set lost response")
         expect(canonical(captureFullTrees(scratch))).toBe(canonical(crashTrees))
       } finally {
         rmSync(scratch.root, { recursive: true, force: true })
@@ -1541,7 +1706,25 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         const restartEvents = readTrace(scratch.tracePath).slice(restartOffset)
         assertExactRequests(restartEvents, restartSteps, {}, "crash timer_delete restart")
         expect(permissionSummaries(restartEvents)).toEqual([])
-        assertLostResponse(scratch, planId, "timer_delete", { spawns: 1, fetches: 0 }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "timer_delete lost response")
+        const timeKeep = join(scratch.cacheRoot, "native", SYNTHETIC_TAG, "time-keep", SYNTHETIC_TARGET, "time-keep")
+        const storeDirectory = join(timerStoreFile(scratch), "..")
+        const timerArgs = (cwd: string, tail: readonly string[]) => [
+          "--output=json",
+          `--config=${join(cwd, "empty.toml")}`,
+          `--data-dir=${storeDirectory}`,
+          ...tail,
+        ]
+        assertLostResponse(scratch, planId, "timer_delete", {
+          spawns: 1,
+          fetches: 0,
+          orderedKinds: ["request", "permission", "spawn", "stdin"],
+          verify: (events) => {
+            assertCrashSpawns(events, scratch, "time-keep", timeKeep, [
+              (cwd) => timerArgs(cwd, ["timer", "delete", "--", SYNTHETIC_EXISTING_TIMER_NAME]),
+            ], [""], "crash timer_delete")
+            assertCrashFetches(events, [], "crash timer_delete")
+          },
+        }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "timer_delete lost response")
         expect(canonical(captureFullTrees(scratch))).toBe(canonical(crashTrees))
       } finally {
         rmSync(scratch.root, { recursive: true, force: true })
@@ -1573,7 +1756,19 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         const restartEvents = readTrace(scratch.tracePath).slice(restartOffset)
         assertExactRequests(restartEvents, restartSteps, {}, "crash speech_synthesize restart")
         expect(permissionSummaries(restartEvents)).toEqual([])
-        assertLostResponse(scratch, planId, "speech_synthesize", { spawns: 1, fetches: 0 }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "speech_synthesize lost response")
+        const engine = syntheticSpeechAssets().find((asset) => asset.role === "engine")!
+        const engineCommand = join(scratch.cacheRoot, engine.sha256, engine.name)
+        assertLostResponse(scratch, planId, "speech_synthesize", {
+          spawns: 1,
+          fetches: 0,
+          orderedKinds: ["request", "permission", "spawn", "stdin"],
+          verify: (events) => {
+            assertCrashSpawns(events, scratch, engine.name, engineCommand, [() => []], [
+              (data, cwd) => assertSpeechStdinPayload(data, scratch, cwd),
+            ], "crash speech_synthesize")
+            assertCrashFetches(events, [], "crash speech_synthesize")
+          },
+        }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "speech_synthesize lost response")
         expect(canonical(captureFullTrees(scratch))).toBe(canonical(crashTrees))
         expect(Buffer.compare(readFileSync(outputPath), bytes)).toBe(0)
       } finally {
@@ -1609,7 +1804,19 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         const restartEvents = readTrace(scratch.tracePath).slice(restartOffset)
         assertExactRequests(restartEvents, restartSteps, {}, "crash native_install restart")
         expect(permissionSummaries(restartEvents)).toEqual([])
-        assertLostResponse(scratch, planId, "native_install", { spawns: 0, fetches: 3 }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "native_install lost response")
+        assertLostResponse(scratch, planId, "native_install", {
+          spawns: 0,
+          fetches: 3,
+          orderedKinds: ["request", "permission", "fetch", "fetch", "fetch"],
+          verify: (events) => {
+            expect(events.filter((event) => event.kind === "spawn" || event.kind === "stdin")).toEqual([])
+            assertCrashFetches(events, [
+              SYNTHETIC_RELEASE_URLS.nativeManifest,
+              SYNTHETIC_RELEASE_URLS.nativeFiles["time-keep"],
+              SYNTHETIC_RELEASE_URLS.nativeFiles["weather-signal"],
+            ], "crash native_install")
+          },
+        }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "native_install lost response")
         expect(canonical(captureFullTrees(scratch))).toBe(canonical(crashTrees))
       } finally {
         rmSync(scratch.root, { recursive: true, force: true })
@@ -1645,7 +1852,15 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         const restartEvents = readTrace(scratch.tracePath).slice(restartOffset)
         assertExactRequests(restartEvents, restartSteps, {}, "crash speech_install restart")
         expect(permissionSummaries(restartEvents)).toEqual([])
-        assertLostResponse(scratch, planId, "speech_install", { spawns: 0, fetches: 5 }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "speech_install lost response")
+        assertLostResponse(scratch, planId, "speech_install", {
+          spawns: 0,
+          fetches: 5,
+          orderedKinds: ["request", "permission", "fetch", "fetch", "fetch", "fetch", "fetch"],
+          verify: (events) => {
+            expect(events.filter((event) => event.kind === "spawn" || event.kind === "stdin")).toEqual([])
+            assertCrashFetches(events, assets.map((asset) => asset.url), "crash speech_install")
+          },
+        }, crashEvents, restart.results["replay"]!, restartEvents, "replay", "speech_install lost response")
         expect(canonical(captureFullTrees(scratch))).toBe(canonical(crashTrees))
       } finally {
         rmSync(scratch.root, { recursive: true, force: true })
@@ -1768,6 +1983,15 @@ describe("timers, sessions and weather real callback coverage", () => {
       const input = clone(FIXTURE_REFERENCE.inputs["sessions"]!) as Json
       const from = Date.parse("2026-12-06T00:00:00Z")
       const to = Date.parse("2026-12-07T00:00:00Z")
+      const owner = `${SYNTHETIC_PROJECT_ID}:${scratch.project}`
+      const cursorAt = (offset: number, cursorOwner = owner) => Buffer.from(JSON.stringify({ v: 1, owner: cursorOwner, offset })).toString("base64url")
+      const sessionRequest = (cursor?: string) => ({
+        limit: 100,
+        order: "desc",
+        directory: scratch.project,
+        project: SYNTHETIC_PROJECT_ID,
+        ...(cursor === undefined ? {} : { cursor }),
+      })
       const expectedSessions = {
         window: { from, to },
         totals: {
@@ -1959,11 +2183,18 @@ describe("timers, sessions and weather real callback coverage", () => {
       assertNoCommands(emptyEvents, ["empty_after_final"], "sessions empty restart")
       assertStepsLeaveTreesUnchanged(emptyEvents, ["empty_after_final"], "sessions empty restart")
       const emptySourceCalls = emptyEvents.filter((event) => event.kind === "sourceList")
-      expect(emptySourceCalls).toHaveLength(2)
-      expect(emptySourceCalls.map((event) => (event["input"] as Json)["cursor"])).toEqual([undefined, expect.any(String)])
+      expect(emptySourceCalls.map((event) => ({
+        step: event["step"],
+        input: event["input"],
+        resumedCursor: event["resumedCursor"],
+        effectiveCursor: event["effectiveCursor"],
+      }))).toEqual([
+        { step: "empty_after_final", input: sessionRequest(), resumedCursor: cursorAt(2), effectiveCursor: cursorAt(2) },
+        { step: "empty_after_final", input: sessionRequest(cursorAt(3)), resumedCursor: null, effectiveCursor: cursorAt(3) },
+      ])
       const finalAfterEmpty = readFileSync(finalCursorFile, "utf8").trim()
       expect(finalAfterEmpty).not.toBe(tokens[1])
-      expect(JSON.parse(Buffer.from(finalAfterEmpty, "base64url").toString("utf8"))).toEqual({ v: 1, owner: `${SYNTHETIC_PROJECT_ID}:${scratch.project}`, offset: 3 })
+      expect(JSON.parse(Buffer.from(finalAfterEmpty, "base64url").toString("utf8"))).toEqual({ v: 1, owner, offset: 3 })
 
       const added = {
         id: "ses_fixture_3",
@@ -1988,23 +2219,57 @@ describe("timers, sessions and weather real callback coverage", () => {
         owner: { project: SYNTHETIC_PROJECT_ID, directory: scratch.project },
       })
       const continuedValue = expectSuccess(continued.results["added_after_final"], "newly added row continuation")
-      expect(continuedValue.rows.map((row: Json) => row.id)).toEqual(["ses_fixture_3"])
-      expect(continuedValue.rows.some((row: Json) => row.id === "ses_outside_window")).toBe(false)
-      expect(continuedValue.totals.sessions).toBe(1)
-      expect(continuedValue.window).toEqual({ from, to })
+      expect(canonical(continuedValue)).toBe(canonical({
+        window: { from, to },
+        totals: {
+          sessions: 1,
+          subagents: 0,
+          cost: 0.01,
+          unknownCost: 0,
+          unknownTokens: 0,
+          tokens: { input: 10, output: 5, reasoning: 1, cache: { read: 2, write: 1 } },
+        },
+        rows: [
+          {
+            id: "ses_fixture_3",
+            title: "Fixture session three",
+            project: SYNTHETIC_PROJECT_ID,
+            agent: "build",
+            model: "synthetic/fixture-model",
+            outcome: "succeeded",
+            cost: 0.01,
+            tokens: { input: 10, output: 5, reasoning: 1, cache: { read: 2, write: 1 } },
+            created: SYNTHETIC_NOW_MS - 30_000,
+            updated: SYNTHETIC_NOW_MS - 10_000,
+            directory: scratch.project,
+          },
+        ],
+        more: false,
+        trust: "untrusted",
+      }))
       const addedEvents = readTrace(scratch.tracePath).slice(offset2)
       assertExactRequests(addedEvents, addedSteps, {}, "sessions added restart")
       assertFreshPermissions(addedEvents, addedSteps, { added_after_final: "allow" }, "sessions added restart")
       assertAttemptBoundary(addedEvents, {}, "sessions added restart")
       assertNoCommands(addedEvents, ["added_after_final"], "sessions added restart")
       assertStepsLeaveTreesUnchanged(addedEvents, ["added_after_final"], "sessions added restart")
-      expect(addedEvents.filter((event) => event.kind === "sourceList")).toHaveLength(2)
+      const addedSourceCalls = addedEvents.filter((event) => event.kind === "sourceList")
+      expect(addedSourceCalls.map((event) => ({
+        step: event["step"],
+        input: event["input"],
+        resumedCursor: event["resumedCursor"],
+        effectiveCursor: event["effectiveCursor"],
+      }))).toEqual([
+        { step: "added_after_final", input: sessionRequest(), resumedCursor: cursorAt(3), effectiveCursor: cursorAt(3) },
+        { step: "added_after_final", input: sessionRequest(cursorAt(4)), resumedCursor: null, effectiveCursor: cursorAt(4) },
+      ])
       const newToken = readFileSync(finalCursorFile, "utf8").trim()
       expect(newToken).not.toBe(finalAfterEmpty)
-      expect(JSON.parse(Buffer.from(newToken, "base64url").toString("utf8"))).toEqual({ v: 1, owner: `${SYNTHETIC_PROJECT_ID}:${scratch.project}`, offset: 4 })
+      expect(JSON.parse(Buffer.from(newToken, "base64url").toString("utf8"))).toEqual({ v: 1, owner, offset: 4 })
 
       const wrongOwnerFile = join(scratch.root, "wrong-owner-cursor.txt")
-      writeFileSync(wrongOwnerFile, `${Buffer.from(JSON.stringify({ v: 1, owner: `${SYNTHETIC_PROJECT_ID}:/wrong`, offset: 2 })).toString("base64url")}\n`)
+      const wrongOwnerToken = cursorAt(2, `${SYNTHETIC_PROJECT_ID}:/wrong`)
+      writeFileSync(wrongOwnerFile, `${wrongOwnerToken}\n`)
       const wrongSteps: Step[] = [{ id: "wrong_owner_cursor", door: "rpc", method: "sessions", input: {} }]
       const offset3 = readTrace(scratch.tracePath).length
       const wrong = runChild(scratch, "sessions-wrong-owner", wrongSteps, {
@@ -2045,6 +2310,45 @@ describe("timers, sessions and weather real callback coverage", () => {
       assertNoCommands(foreignEvents, ["foreign_row"], "sessions foreign row")
       assertStepsLeaveTreesUnchanged(foreignEvents, ["foreign_row"], "sessions foreign row")
       expect(foreignEvents.filter((event) => event.kind === "sourceList")).toHaveLength(1)
+
+      const allEvents = readTrace(scratch.tracePath)
+      const allSourceEvents = allEvents.filter((event) => event.kind === "sourceList")
+      const expectedSourceCalls = [
+        ...Array.from({ length: 2 }, () => [
+          { step: "sessions", input: sessionRequest(), resumedCursor: null, effectiveCursor: null },
+          { step: "sessions", input: sessionRequest(cursorAt(1)), resumedCursor: null, effectiveCursor: cursorAt(1) },
+          { step: "sessions", input: sessionRequest(cursorAt(2)), resumedCursor: null, effectiveCursor: cursorAt(2) },
+        ]).flat().map((entry, index) => ({ ...entry, step: index < 3 ? "sessions" : "snapshot" })),
+        { step: "empty_after_final", input: sessionRequest(), resumedCursor: cursorAt(2), effectiveCursor: cursorAt(2) },
+        { step: "empty_after_final", input: sessionRequest(cursorAt(3)), resumedCursor: null, effectiveCursor: cursorAt(3) },
+        { step: "added_after_final", input: sessionRequest(), resumedCursor: cursorAt(3), effectiveCursor: cursorAt(3) },
+        { step: "added_after_final", input: sessionRequest(cursorAt(4)), resumedCursor: null, effectiveCursor: cursorAt(4) },
+        { step: "wrong_owner_cursor", input: sessionRequest(), resumedCursor: wrongOwnerToken, effectiveCursor: wrongOwnerToken },
+        { step: "foreign_row", input: sessionRequest(), resumedCursor: null, effectiveCursor: null },
+      ]
+      expect(allSourceEvents).toHaveLength(12)
+      expect(allSourceEvents.map((event) => ({
+        step: event["step"],
+        input: event["input"],
+        resumedCursor: event["resumedCursor"],
+        effectiveCursor: event["effectiveCursor"],
+      }))).toEqual(expectedSourceCalls)
+      for (const event of allSourceEvents) {
+        const index = allEvents.indexOf(event)
+        const before = allEvents.slice(0, index)
+        const requestIndex = before.findLastIndex((candidate) => candidate.kind === "request" && candidate["step"] === event["step"])
+        const approvalIndex = before.findLastIndex(
+          (candidate) => candidate.kind === "permission" && candidate["step"] === event["step"] && (candidate["decision"] === "allow" || candidate["decision"] === "approve"),
+        )
+        expect(requestIndex, `${String(event["step"])} source request precedes source call`).toBeGreaterThanOrEqual(0)
+        expect(approvalIndex, `${String(event["step"])} source permission precedes source call`).toBeGreaterThan(requestIndex)
+        expect(approvalIndex, `${String(event["step"])} approval index precedes source call`).toBeLessThan(index)
+      }
+      const firstSourceIndex = allEvents.findIndex((event) => event.kind === "sourceList")
+      expect(firstSourceIndex).toBeGreaterThanOrEqual(0)
+      const firstApprovalIndex = allEvents.findIndex((event) => event.kind === "permission" && event["step"] === "sessions" && event["decision"] === "allow")
+      expect(firstApprovalIndex).toBeGreaterThanOrEqual(0)
+      expect(firstApprovalIndex).toBeLessThan(firstSourceIndex)
     } finally {
       rmSync(scratch.root, { recursive: true, force: true })
     }

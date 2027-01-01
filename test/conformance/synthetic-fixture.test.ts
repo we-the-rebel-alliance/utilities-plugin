@@ -95,7 +95,7 @@ function freezeValue(value: unknown): unknown {
 
 function manualFixture(
   overrides: Record<string, unknown> = {},
-  mode: { readonly writable?: boolean; readonly mutableState?: boolean; readonly hidden?: boolean; readonly symbol?: boolean; readonly extra?: boolean } = {},
+  mode: { readonly writable?: boolean; readonly extensibleRoot?: boolean; readonly mutableState?: boolean; readonly hidden?: boolean; readonly symbol?: boolean; readonly extra?: boolean } = {},
 ) {
   const fixture: Record<string, unknown> = {
     kind: "synthetic-provider-fixture",
@@ -104,7 +104,7 @@ function manualFixture(
     state: clone(FIXTURE_REFERENCE.state),
     inputs: clone(FIXTURE_REFERENCE.inputs),
     expectedEffects: clone(FIXTURE_REFERENCE.expectedEffects),
-    ...clone(overrides),
+    ...overrides,
   }
   for (const [key, value] of Object.entries(fixture)) {
     if (key === "state" && mode.mutableState === true) continue
@@ -114,6 +114,12 @@ function manualFixture(
   if (mode.hidden === true) Object.defineProperty(fixture, "hidden", { value: "hidden", enumerable: false, writable: false, configurable: false })
   if (mode.symbol === true) Object.defineProperty(fixture, Symbol("hidden"), { value: "hidden", enumerable: false, writable: false, configurable: false })
   if (mode.extra === true) fixture["extra"] = "unexpected"
+  if (mode.extensibleRoot === true) {
+    const descriptors = Object.fromEntries(
+      Object.entries(fixture).map(([key, value]) => [key, { value, enumerable: true, writable: false, configurable: false }]),
+    )
+    return Object.defineProperties({}, descriptors)
+  }
   return Object.freeze(fixture)
 }
 
@@ -393,8 +399,12 @@ describe("programmatic Utilities synthetic fixture identity", () => {
     }
 
     const baseline = exposedReference()
-    const fakeTrusted = createFixture((() => manualFixture()) as never)
+    const fakeTrusted = createFixture((() => manualFixture() as never) as never)
     expect(isTrustedSyntheticFixture(fakeTrusted)).toBe(false)
+    const stateWithUndefined = clone(FIXTURE_REFERENCE.state) as Json
+    stateWithUndefined["timers"]["fixture-existing"]["extra"] = undefined
+    const inputsWithUndefined = clone(FIXTURE_REFERENCE.inputs) as Json
+    inputsWithUndefined["plan_timer_set"]["extra"] = undefined
     const wrongManual: readonly { readonly label: string; readonly fixture: unknown; readonly controls?: unknown }[] = [
       { label: "null accounts", fixture: manualFixture({ accounts: null }) },
       { label: "wrong plugin", fixture: manualFixture({ plugin: "other" }) },
@@ -410,6 +420,9 @@ describe("programmatic Utilities synthetic fixture identity", () => {
           },
         }),
       },
+      { label: "nested undefined state field", fixture: manualFixture({ state: stateWithUndefined }) },
+      { label: "nested undefined input field", fixture: manualFixture({ inputs: inputsWithUndefined }) },
+      { label: "extensible fixture root", fixture: manualFixture({}, { extensibleRoot: true }) },
       { label: "extra public field", fixture: manualFixture({}, { extra: true }) },
       { label: "hidden non-enumerable field", fixture: manualFixture({}, { hidden: true }) },
       { label: "hidden symbol field", fixture: manualFixture({}, { symbol: true }) },

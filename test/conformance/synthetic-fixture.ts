@@ -964,6 +964,36 @@ function checkDataDescriptors(value: object, where: string): void {
   }
 }
 
+function assertExactValue(actual: unknown, expected: unknown, where: string): void {
+  if (actual === undefined || expected === undefined) {
+    if (!Object.is(actual, expected)) invalid(`${where} changed`)
+    return
+  }
+  if (actual === null || expected === null || typeof actual !== "object" || typeof expected !== "object") {
+    if (!Object.is(actual, expected)) invalid(`${where} changed`)
+    return
+  }
+  if (Array.isArray(actual) || Array.isArray(expected)) {
+    if (!Array.isArray(actual) || !Array.isArray(expected) || actual.length !== expected.length) invalid(`${where} changed`)
+    for (let index = 0; index < (expected as readonly unknown[]).length; index += 1) {
+      assertExactValue((actual as readonly unknown[])[index], (expected as readonly unknown[])[index], `${where}[${index}]`)
+    }
+    return
+  }
+  const actualKeys = Object.getOwnPropertyNames(actual).sort()
+  const expectedKeys = Object.getOwnPropertyNames(expected).sort()
+  if (actualKeys.length !== expectedKeys.length || actualKeys.some((key, index) => key !== expectedKeys[index])) {
+    invalid(`${where} has a different own field set`)
+  }
+  for (const key of expectedKeys) {
+    assertExactValue(
+      (actual as Record<string, unknown>)[key],
+      (expected as Record<string, unknown>)[key],
+      `${where}.${key}`,
+    )
+  }
+}
+
 function checkSpecIntact(
   spec: Record<string, unknown>,
   reference: Readonly<Record<string, unknown>>,
@@ -984,14 +1014,10 @@ function checkSpecIntact(
   if (spec["answerAsk"] !== utilitiesAnswerAsk) invalid("the factory replaced the supplied answerAsk callback")
   if (spec["fetch"] !== utilitiesFixtureFetch) invalid("the factory replaced the supplied fetch callback")
   for (const field of ["plugin", "accounts", "state", "inputs", "expectedEffects"] as const) {
-    if (canonical(spec[field]) !== canonical(reference[field])) invalid(`the factory mutated the supplied spec ${field}`)
+    assertExactValue(spec[field], reference[field], `supplied spec ${field}`)
   }
-  if (controls.options !== undefined && canonical(spec["options"]) !== canonical(controls.options)) {
-    invalid("the factory mutated the supplied spec options")
-  }
-  if (controls.mcpStatus !== undefined && canonical(spec["mcpStatus"]) !== canonical(controls.mcpStatus)) {
-    invalid("the factory mutated the supplied spec mcpStatus")
-  }
+  if (controls.options !== undefined) assertExactValue(spec["options"], controls.options, "supplied spec options")
+  if (controls.mcpStatus !== undefined) assertExactValue(spec["mcpStatus"], controls.mcpStatus, "supplied spec mcpStatus")
 }
 
 function checkFactoryResult(
@@ -1010,6 +1036,7 @@ function checkFactoryResult(
   const unknown = ownNames.filter((name) => !allowed.has(name))
   if (unknown.length > 0) invalid(`the factory returned an unexpected own field ${unknown.join(", ")}`)
   for (const name of baseKeys) if (!Object.hasOwn(record, name)) invalid(`the factory omitted the own field ${name}`)
+  if (!Object.isFrozen(record)) invalid("the fixture root is not frozen")
   const prototype = Object.getPrototypeOf(record)
   if (prototype !== Object.prototype && prototype !== null) invalid("the fixture is not a plain object")
   checkDataDescriptors(record, "fixture")
@@ -1019,22 +1046,12 @@ function checkFactoryResult(
     invalid(`the factory returned plugin ${JSON.stringify(record["plugin"])} instead of ${JSON.stringify(reference["plugin"])}`)
   }
   for (const field of ["accounts", "state", "inputs", "expectedEffects"] as const) {
-    if (canonical(record[field]) !== canonical(reference[field])) invalid(`the factory changed the fixture ${field}`)
+    assertExactValue(record[field], reference[field], `fixture ${field}`)
   }
   const expectedOptions = controls.options === undefined ? {} : controls.options
   const expectedMcpStatus = controls.mcpStatus === undefined ? {} : controls.mcpStatus
-  if (Object.hasOwn(record, "options") && canonical(record["options"]) !== canonical(expectedOptions)) {
-    invalid("the supplied factory changed the opt-in options")
-  }
-  if (Object.hasOwn(record, "mcpStatus") && canonical(record["mcpStatus"]) !== canonical(expectedMcpStatus)) {
-    invalid("the supplied factory changed the opt-in mcpStatus")
-  }
-  if (controls.options === undefined && Object.hasOwn(record, "options") && canonical(record["options"]) !== "{}") {
-    invalid("the supplied factory added unexpected options")
-  }
-  if (controls.mcpStatus === undefined && Object.hasOwn(record, "mcpStatus") && canonical(record["mcpStatus"]) !== "{}") {
-    invalid("the supplied factory added unexpected mcpStatus")
-  }
+  if (Object.hasOwn(record, "options")) assertExactValue(record["options"], expectedOptions, "fixture options")
+  if (Object.hasOwn(record, "mcpStatus")) assertExactValue(record["mcpStatus"], expectedMcpStatus, "fixture mcpStatus")
 }
 
 /**
