@@ -50,6 +50,50 @@ that run appended: every line is in the contract's catalogue, a refused RPC call
 session id or call input is captured. `test/unit/parity-host.test.ts` pins the `v0.0.7`
 tool set and checks that every tool that release declared is still present, so a rebuild cannot silently drop one.
 
+## The synthetic fixture
+
+`test/conformance/synthetic-fixture.ts` builds the trusted programmatic Utilities fixture through
+`createFixture(factory = syntheticProviderFixture)`. An injected matching factory keeps that factory's own trust
+identity for a separate conformance run, and a separately loaded public factory is exercised without cross-checkout
+imports or fake trust markers. `FIXTURE_REFERENCE` is frozen before any factory runs and holds the plugin identity,
+the empty account list, the complete synthetic local state, exact positive inputs for every read and planning method,
+the five explicit local mutation expectations and the complete static weather and plan answers. Newer-kit `options`
+and `mcpStatus` controls are passed through only when the caller supplies them; authority and execution options are
+refused.
+
+Utilities declares no accounts, so the fixture has `accounts: []` and no synthetic alias profiles. Positive and
+negative account routing, sibling alias isolation and owned event cursors do not apply; malformed requests that add an
+`account` field, a foreign action, a foreign server name or extra arguments are refused. The session cursor in
+`utilities_sessions` is owned and supplied by the OpenCode host, and Utilities forwards it opaquely.
+
+`FIXTURE_REFERENCE.expectedEffects` names one exact operation, account, target and before and after state for each
+local commit: `timer_set`, `timer_delete`, `speech_synthesize`, `native_install` and `speech_install`. The pinned
+plugin-contract v0.8.3 synthetic provider adapter has no local filesystem or child-process transport, and its
+string-only fetch response cannot carry verified binary gzip release bytes without corrupting them. The fixture fetch
+adapter therefore validates every field, serves only the exact text native release manifest and refuses binary release
+assets with `UNAVAILABLE`, changing no state and recording no effect. It never fabricates an install success.
+
+`test/conformance/synthetic-fixture.test.ts` proves the frozen reference, factory identity, separately loaded
+factory, opt-in controls, rejected authority options, exact action resources in permission asks, strict fetch
+validation and zero state or effect changes on refusal. `test/conformance/utilities-236.test.ts` with
+`test/support/utilities-236-host.mjs` packs this repository, byte-checks the packed `dist/index.js` against the
+committed bundle, loads that entry through the public registration callback with a persistent SQLite journal and
+drives only disposable synthetic programs, synthetic local release files and a synthetic session source. It proves
+fresh permission decisions and no dispatch before approval, exact ordered requests including refused and malformed
+calls, actual declined and approved commits, plan replay with zero second attempts within and across a restart,
+independent timer store, WAV bytes and cache file hashes and modes compared with the fixture reference, timer reads and
+snapshot, every weather method and snapshot, two nonempty distinguishable session pages with the explicit time window
+preserved, cursor continuation after a restart for an empty result and a newly added row, wrong owner, directory,
+project and foreign row refusals, and negative controls that fail on a wrong result, account, permission, cursor,
+state, rejection or attempt count.
+
+Local transport limitations remain. Pinned plugin-contract v0.8.3 has no local filesystem or child-process effect
+transport and its string-only fetch response cannot carry binary release assets, so the generic conformance checks
+`T1.effect-plan`, `T1.effect-approved`, `T1.effect-replay`, `T1.effect-refusal`, `T1.effect-uncertain`,
+`T1.rpc-confirmation`, `T1.replay-safe` and `T1.synthetic-fixture` for these local writes still require shared host
+support. The direct local proofs above do not claim those generic checks pass. No real session, real timer, system
+timer, device, model, install, speech, service call or release qualification is used or claimed.
+
 ## Skips
 
 A checkout without the native toolchain skips the tests that need the real programs, with the reason
