@@ -89,24 +89,33 @@ assets with `UNAVAILABLE`, changing no state and recording no effect. It never f
 `test/conformance/utilities-236.test.ts` with `test/support/utilities-236-host.mjs` packs this repository,
 byte-checks the packed `dist/index.js` against the committed bundle, loads that entry through the public registration
 callback with a persistent SQLite journal and drives only disposable synthetic programs, synthetic local release
-files and a synthetic session source. It proves fresh permission decisions and no dispatch before approval; complete
-ordered requests recorded before validation; complete spawn arguments, environment, destinations and exact speech
-stdin payloads, with no spawn, fetch or stdin on refusals; complete fetch requests and destinations for both installs;
-and full trees of the state, project, cache, home, temporary and XDG directories, apart from the plugin telemetry
-spool, captured after every step, including raw duplicate timer names, non-WAV project files and sibling state
-directories, unchanged on every refusal and replay, and complete tree transitions after approved timer and speech
-writes while undeclared project files and sibling state stay identical. It proves actual declined and approved
-commits, plan replay with zero second attempts within and across a restart, independent timer store, WAV bytes and
-cache file hashes and modes compared with the fixture reference, timer reads and snapshot, every weather method and
-snapshot, two nonempty distinguishable session pages with the explicit time window preserved on both restarts, an
-out-of-window control, complete filtered and newly added row answers, every session source call counted in
-chronology after its request and permission approval, cursor continuation after a restart for an empty result and a
-newly added row with explicit resumed requests, wrong owner, directory, project and foreign row refusals, and
-negative controls that fail on a wrong result, account, permission, cursor, state, rejection, duplicate timer,
-non-WAV file, state directory or attempt count. It also interrupts each of the five writes after its applied effect
-and before confirmation, checks the exact persisted local effects, exact permission resource, approval chronology and
-command or fetch payloads, restarts, and proves replay refuses with `PLAN_USED` as uncertain with one recorded
-dispatch and zero repeated dispatch.
+files, a synthetic session source and a synthetic read-only session database. Under Node the host resolves the bundle's
+`bun:sqlite` import to the same read-only interface over `node:sqlite` so the packed `sessions_grep` callback runs.
+Every child proves all 37 declared tools and RPC methods register with the exact RPC registration and namespace, and
+the suite exercises every declared method callback, including the remaining 14 status, diagnose, sessions search, time
+and transcribe callbacks with complete answers. Each trace is one full ordered operation sequence, including trees and
+exactly one request, permission, each effect and result per step; permission records are complete and equal, including
+every action, resource, session, agent, save, source, verdict, decision and the full metadata input summary; complete
+spawn arguments, environment, destination and stdin payload, with exact empty stdin on successful and failed timer
+commands and no spawn, fetch or stdin on refusals; complete fetch requests and destinations for both installs. Full
+trees of the state, project, whole XDG cache with its sibling files, home, temporary, XDG config, XDG state and whole
+XDG data directory including OpenCode database and sibling files are captured after every step, excluding only the
+pinned plugin-contract telemetry spool subtree `opencode/plugin-data`. The trees include raw duplicate timer names,
+non-WAV project files and sibling state, cache and data directories, stay unchanged on every refusal and replay, and
+assert exact workspace keys and exact cache install transitions with every added directory mode and file bytes, hash
+and mode. It proves actual declined and approved commits, plan replay with zero second attempts within and across a
+restart, independent timer store, WAV bytes and cache file hashes and modes compared with the fixture reference, timer
+reads and snapshot, every weather method and snapshot, two nonempty distinguishable session pages with the explicit
+time window preserved on both restarts, an out-of-window control, complete filtered and newly added row answers, every
+session source call counted in chronology after its request and permission approval, cursor continuation after a
+restart for an empty result and a newly added row with explicit resumed requests, wrong owner, directory, project and
+foreign row refusals, and negative controls that mutate actual captured proof at the same event count and fail on a
+changed permission metadata input, premature spawn or source order, unexpected successful or failed timer stdin,
+permission decision or resource, duplicate, empty or wrong owner cursor tokens, lost row id, result, account, state,
+rejection, duplicate timer, non-WAV file, state directory or attempt count. It also interrupts each of the five writes
+after its applied effect and before confirmation, checks the exact persisted local effects, complete permission record,
+approval chronology and command or fetch payloads, restarts, and proves replay refuses with `PLAN_USED` as uncertain
+with one recorded dispatch and zero repeated dispatch.
 
 Local transport limitations remain. Pinned plugin-contract v0.8.3 has no local filesystem or child-process effect
 transport and its string-only fetch response cannot carry binary release assets, so the generic conformance checks

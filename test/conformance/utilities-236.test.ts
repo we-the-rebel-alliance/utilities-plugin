@@ -12,7 +12,7 @@ import { join, relative, sep } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { fileURLToPath } from "node:url"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
-import { manifest } from "../../src/manifest.js"
+import { manifest, version } from "../../src/manifest.js"
 import { wav } from "../fixtures.js"
 import {
   FIXTURE_REFERENCE,
@@ -75,6 +75,8 @@ interface Step {
   readonly ask?: "approve" | "deny"
   readonly rules?: readonly unknown[] | null
   readonly skipPermission?: boolean
+  /** Whether the commit's plan still contributes its changes to the permission metadata input. */
+  readonly planActive?: boolean
 }
 interface Scratch {
   readonly root: string
@@ -133,6 +135,12 @@ function createScratch(): Scratch {
   mkdirSync(join(state, "sibling"), { recursive: true, mode: 0o700 })
   mkdirSync(join(state, "jobs"), { recursive: true, mode: 0o700 })
   writeFileSync(join(state, "sibling", "keeper.bin"), Buffer.from("synthetic state sibling\n"), { mode: 0o600 })
+  mkdirSync(join(root, "xdg-cache", "sibling"), { recursive: true, mode: 0o700 })
+  writeFileSync(join(root, "xdg-cache", "sibling", "keeper.bin"), Buffer.from("synthetic cache sibling\n"), { mode: 0o600 })
+  mkdirSync(join(root, "xdg-data", "opencode"), { recursive: true, mode: 0o700 })
+  writeFileSync(join(root, "xdg-data", "opencode", "keeper.bin"), Buffer.from("synthetic opencode data sibling\n"), { mode: 0o600 })
+  mkdirSync(join(root, "xdg-data", "sibling"), { recursive: true, mode: 0o700 })
+  writeFileSync(join(root, "xdg-data", "sibling", "keeper.bin"), Buffer.from("synthetic data sibling\n"), { mode: 0o600 })
   writeFileSync(join(root, "project", "notes.txt"), "synthetic project note\n")
   const tracePath = join(root, "trace.jsonl")
   writeFileSync(tracePath, "")
@@ -179,14 +187,15 @@ function stateTreeConfig(scratch: Scratch) {
     stateTrees: {
       state: scratch.state,
       project: scratch.project,
-      cache: scratch.cacheRoot,
+      cache: join(scratch.root, "xdg-cache"),
       home: join(scratch.root, "home"),
       tmp: join(scratch.root, "tmp"),
       xdgConfig: join(scratch.root, "xdg-config"),
       xdgState: join(scratch.root, "xdg-state"),
       xdgData: scratch.xdgData,
     },
-    stateTreeSkip: { xdgData: ["opencode"] },
+    // Only the pinned plugin-contract telemetry spool subtree is excluded; every other OpenCode data file is checked.
+    stateTreeSkip: { xdgData: ["opencode/plugin-data"] },
   }
 }
 
@@ -241,7 +250,24 @@ function runChild(scratch: Scratch, label: string, steps: readonly Step[], sessi
   const output = JSON.parse(readFileSync(outputPath, "utf8")) as ChildOutput
   expect(output.ok, `${label} setup failure ${String(output.failure)}`).toBe(true)
   expect(output.failure, `${label} setup failure`).toBeNull()
+  assertCompleteRegistrations(output, label)
   return output
+}
+
+const DECLARED_METHODS = Object.keys(manifest.methods).sort()
+function assertCompleteRegistrations(output: ChildOutput, label: string): void {
+  expect(output.tools, `${label} every declared tool registered`).toEqual(DECLARED_METHODS)
+  expect(output.rpcMethods, `${label} every declared RPC method registered`).toEqual(DECLARED_METHODS)
+  expect(output.rpcRegistrations.map((entry) => ({
+    id: entry.id,
+    methods: [...entry.methods].sort(),
+    events: [...entry.events].sort(),
+  })), `${label} complete RPC registration set`).toEqual([
+    { id: "utilities", methods: DECLARED_METHODS, events: ["changed"] },
+  ])
+  expect(output.namespaces, `${label} namespace registration`).toEqual([
+    { name: "utilities", description: manifest.plugin.summary },
+  ])
 }
 
 function runChildCrash(scratch: Scratch, label: string, steps: readonly Step[], crash: Json, sessions?: SessionConfig): void {
@@ -450,6 +476,43 @@ function changedTreeKeys(before: Record<string, unknown>, after: Record<string, 
     .sort()
 }
 
+function assertExactProjectKeys(tree: Record<string, unknown>, expectedKeys: readonly string[], label: string): void {
+  expect(Object.keys(tree).sort(), `${label} exact workspace tree keys`).toEqual([".", ...expectedKeys].sort())
+}
+
+function assertCacheInstallTransition(
+  scratch: Scratch,
+  beforeTree: Record<string, unknown>,
+  afterTree: Record<string, unknown>,
+  expectedAfter: Json,
+  label: string,
+): void {
+  const prefix = relative(scratch.xdgCache, scratch.cacheRoot).split(sep).join("/")
+  const files = Object.entries(expectedAfter).map(([rel, entry]) => ({ key: `${prefix}/${rel}`, entry: entry as Json }))
+  const directories = new Set<string>()
+  for (const { key } of files) {
+    const parts = key.split("/")
+    for (let index = 1; index < parts.length; index += 1) directories.add(parts.slice(0, index).join("/"))
+  }
+  expect(changedTreeKeys(beforeTree, afterTree), `${label} exact cache tree added keys`).toEqual(
+    [...files.map((file) => file.key), ...directories].sort(),
+  )
+  for (const key of Object.keys(beforeTree)) {
+    expect(canonical(afterTree[key]), `${label} existing cache entry ${key} unchanged`).toBe(canonical(beforeTree[key]))
+  }
+  for (const directory of directories) {
+    expect(afterTree[directory], `${label} cache directory ${directory}`).toEqual({ type: "d", mode: 0o700 })
+  }
+  for (const { key, entry } of files) {
+    expect(afterTree[key], `${label} cache file ${key}`).toMatchObject({
+      type: "f",
+      mode: entry["mode"],
+      bytes: entry["bytes"],
+      sha256: entry["sha256"],
+    })
+  }
+}
+
 function journalRow(scratch: Scratch, planId: string) {
   const database = new DatabaseSync(scratch.journalPath, { readOnly: true })
   try {
@@ -495,35 +558,17 @@ function assertLostResponse(
   const permissions = crashEvents.filter((event) => event.kind === "permission")
   expect(permissions).toHaveLength(1)
   const permission = permissions[0]!
-  expect({
-    step: permission["step"],
-    action: permission["action"],
-    resources: permission["resources"],
-    sessionID: permission["sessionID"],
-    agent: permission["agent"],
-    verdict: permission["verdict"],
-    decision: permission["decision"],
-    save: permission["save"],
-    sourceType: (permission["source"] as Json | undefined)?.["type"],
-    metadataRequired: (permission["metadata"] as Json | undefined)?.["required"],
-  }, `${label} exact permission record`).toEqual({
-    step: "commit",
-    action: `utilities.${method}`,
-    resources: [...expectedResources(method)],
-    sessionID: "ses_fixture_1",
-    agent: "build",
-    verdict: "ask",
-    decision: "approve",
-    save: null,
-    sourceType: "tool",
-    metadataRequired: true,
-  })
+  const permissionStep: Step = { id: "commit", door: "rpc", method, input: { planId }, ask: "approve", planActive: true }
+  expect(permission, `${label} exact complete permission record and input`).toEqual(
+    expectedPermissionEvent(permissionStep, {}, { commit: "approve" }),
+  )
   const requestIndex = crashEvents.indexOf(requests[0]!)
   const permissionIndex = crashEvents.indexOf(permission)
   const firstEffectIndex = crashEvents.findIndex((event) => event.kind === "spawn" || event.kind === "fetch")
   expect(permissionIndex, `${label} permission follows request`).toBeGreaterThan(requestIndex)
   expect(firstEffectIndex, `${label} first dispatch follows approval`).toBeGreaterThan(permissionIndex)
-  expect(crashEvents.filter((event) => event.kind !== "tree").map((event) => event.kind), `${label} ordered crash events`).toEqual(expected.orderedKinds)
+  expect(crashEvents.map((event) => event.kind), `${label} full ordered crash event kinds`).toEqual(["tree", ...expected.orderedKinds])
+  expect(crashEvents[0], `${label} initial tree before request`).toMatchObject({ kind: "tree", step: null })
   expect(crashEvents.filter((event) => event.kind === "spawn")).toHaveLength(expected.spawns)
   expect(crashEvents.filter((event) => event.kind === "fetch")).toHaveLength(expected.fetches)
   expected.verify(crashEvents)
@@ -531,6 +576,12 @@ function assertLostResponse(
   expect(refusal.message).toMatch(/uncertain|already in flight or failed after starting|dispatch outcome/iu)
   assertAttemptBoundary(restartEvents, { [restartStepId]: 0 }, `${label} restart`)
   assertNoCommands(restartEvents, [restartStepId], `${label} restart`)
+  assertOrderedTrace(
+    restartEvents,
+    [{ id: restartStepId, door: "rpc", method, input: { planId }, ask: "approve", skipPermission: true }],
+    {},
+    `${label} restart`,
+  )
   assertStepsLeaveTreesUnchanged(restartEvents, [restartStepId], `${label} restart`)
   const recovered = journalRow(scratch, planId)
   expect(recovered?.state, `${label} journal after recovery`).toBe("uncertain")
@@ -594,6 +645,10 @@ function expectedResources(method: string): readonly string[] {
   return operations.length === 0 ? ["default:*"] : operations.map((operation) => `default:${operation}`)
 }
 
+function expectedRequestInput(step: Step, planIds: Readonly<Record<string, string>> = {}): Json {
+  return step.planFrom === undefined ? clone(step.input ?? {}) : { planId: planIds[step.planFrom]!, ...clone(step.inputExtra ?? {}) }
+}
+
 function expectedRequests(steps: readonly Step[], planIds: Readonly<Record<string, string>> = {}): Json[] {
   return steps.map((step) => ({
     kind: "request",
@@ -601,7 +656,7 @@ function expectedRequests(steps: readonly Step[], planIds: Readonly<Record<strin
     door: step.door === "rpc" ? "rpc" : step.codemode === true ? "codemode" : "tool",
     method: step.method,
     sessionID: step.sessionID ?? "ses_fixture_1",
-    input: step.planFrom === undefined ? clone(step.input ?? {}) : { planId: planIds[step.planFrom]!, ...clone(step.inputExtra ?? {}) },
+    input: expectedRequestInput(step, planIds),
     planFrom: step.planFrom ?? null,
     codemode: step.door === "rpc" ? null : step.codemode === true,
     ask: step.ask ?? null,
@@ -613,15 +668,160 @@ function assertExactRequests(events: readonly TraceEvent[], steps: readonly Step
   expect(canonical(events.filter((event) => event.kind === "request")), `${label} full ordered requests`).toBe(canonical(expectedRequests(steps, planIds)))
 }
 
+const PERMISSION_SENSITIVE = /secret|token|password|credential/iu
+const PERMISSION_INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/gu
+const PERMISSION_PROTOTYPE = new Set(["__proto__", "constructor", "prototype"])
+const PERMISSION_DESTINATION = new Set([
+  "to", "cc", "bcc", "recipient", "recipients", "email", "emails", "address", "phone", "user", "users",
+  "attendees", "guests", "audience", "people", "channel", "chat", "conversation", "thread", "team", "space",
+  "workspace", "project", "owner", "org", "organization", "repo", "repository", "branch", "ref", "url", "urls",
+  "uri", "link", "permalink", "host", "domain", "domains", "site", "endpoint", "machine", "path", "paths", "file",
+  "files", "filename", "folder", "dir", "directory", "dest", "destination", "target", "account", "id", "ids",
+])
+const PLAN_FOR_COMMIT: Readonly<Record<string, string>> = {
+  timer_set: "plan_timer_set",
+  timer_delete: "plan_timer_delete",
+  speech_synthesize: "plan_speech_synthesize",
+  native_install: "plan_native_install",
+  speech_install: "plan_speech_install",
+}
+function replacePermissionControls(value: string): string {
+  let out = ""
+  for (const character of value) {
+    const code = character.codePointAt(0)!
+    out += code <= 0x1f || code === 0x7f ? " " : character
+  }
+  return out
+}
+function safePermissionKey(key: string): string {
+  return replacePermissionControls(key.replace(PERMISSION_INVISIBLE, "")).slice(0, 64)
+}
+function permissionDestinationKey(cleanKey: string): boolean {
+  const words = cleanKey.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2").toLowerCase().split(/[^a-z0-9]+/u).filter(Boolean)
+  const last = words[words.length - 1]
+  if (last === undefined) return false
+  if (PERMISSION_DESTINATION.has(last)) return true
+  if ((last === "name" || last === "names") && words.length >= 2) {
+    const previous = words[words.length - 2]
+    return previous !== undefined && PERMISSION_DESTINATION.has(previous)
+  }
+  return false
+}
+function permissionOrderEntries(entries: readonly [string, unknown][]): { raw: string; clean: string; value: unknown }[] {
+  const accounts: { raw: string; clean: string; value: unknown }[] = []
+  const primary: { raw: string; clean: string; value: unknown }[] = []
+  const secondary: { raw: string; clean: string; value: unknown }[] = []
+  for (const [raw, value] of entries) {
+    if (PERMISSION_PROTOTYPE.has(raw) || value === undefined) continue
+    const clean = safePermissionKey(raw)
+    if (PERMISSION_PROTOTYPE.has(clean)) continue
+    const entry = { raw, clean, value }
+    if (clean === "account") accounts.push(entry)
+    else if (clean !== "" && permissionDestinationKey(clean)) primary.push(entry)
+    else secondary.push(entry)
+  }
+  return [...accounts, ...primary, ...secondary]
+}
+function freePermissionSlot(target: Json, base: string): string {
+  if (!Object.hasOwn(target, base)) return base
+  let index = 2
+  while (Object.hasOwn(target, `${base} (${index})`)) index += 1
+  return `${base} (${index})`
+}
+function permissionText(value: string): string {
+  return replacePermissionControls(value.replace(PERMISSION_INVISIBLE, "")).replace(/\s+/gu, " ").trim()
+}
+function sanitizePermissionNested(value: unknown, depth = 0): unknown {
+  if (typeof value === "string") return permissionText(value)
+  if (typeof value === "number") return Number.isFinite(value) ? value : "[redacted]"
+  if (typeof value === "boolean" || value === null) return value
+  if (depth >= 3) return "[bounded]"
+  if (Array.isArray(value)) {
+    const kept = value.slice(0, 4).map((item) => sanitizePermissionNested(item, depth + 1))
+    if (value.length > 4) kept.push(`\u2026 and ${value.length - 4} more`)
+    return kept
+  }
+  if (typeof value === "object" && value !== null) {
+    const out: Json = {}
+    let count = 0
+    let omitted = 0
+    for (const { clean, value: held } of permissionOrderEntries(Object.entries(value as Json))) {
+      if (clean === "") continue
+      if (count >= 6) {
+        omitted += 1
+        continue
+      }
+      const slot = freePermissionSlot(out, clean)
+      out[slot] = PERMISSION_SENSITIVE.test(clean) ? "[redacted]" : sanitizePermissionNested(held, depth + 1)
+      count += 1
+    }
+    if (omitted > 0) out["more"] = `and ${omitted} more`
+    return out
+  }
+  return "[unbounded]"
+}
+function permissionValueSummary(value: unknown): unknown {
+  const safe = sanitizePermissionNested(value)
+  if (typeof safe === "string" || typeof safe === "number" || typeof safe === "boolean" || safe === null) return safe
+  return JSON.stringify(safe)
+}
+function expectedPermissionMetadata(step: Step, input: Json): Json {
+  const summary: Json = { account: "default" }
+  for (const { clean, value } of permissionOrderEntries(Object.entries(input).filter(([key]) => key !== "account"))) {
+    const key = clean === "" ? "field" : clean
+    const slot = freePermissionSlot(summary, key)
+    summary[slot] = clean === "" || PERMISSION_SENSITIVE.test(clean) ? "[redacted]" : permissionValueSummary(value)
+  }
+  const planSummary = step.planFrom !== undefined || step.planActive === true
+  if (planSummary && step.planActive !== false) {
+    const planMethod = PLAN_FOR_COMMIT[step.method]
+    if (planMethod === undefined) throw new Error(`no plan method for ${step.method}`)
+    const plan = (FIXTURE_REFERENCE.answers["plans"] as Json)[planMethod] as Json
+    const changes = plan["changes"]
+    if (Array.isArray(changes) && changes.length > 0) {
+      summary["changes"] = JSON.stringify(changes.map((change) => permissionText(String(change))))
+    } else if (plan["output"] !== undefined) {
+      summary["output"] = permissionValueSummary(plan["output"])
+    }
+  }
+  return manifest.methods[step.method as keyof typeof manifest.methods]!.class === "read"
+    ? { input: summary }
+    : { required: true, input: summary }
+}
+function expectedPermissionEvent(step: Step, planIds: Readonly<Record<string, string>>, decisions: Readonly<Record<string, string>>): Json {
+  const input = expectedRequestInput(step, planIds)
+  const mutating = manifest.methods[step.method as keyof typeof manifest.methods]!.class !== "read"
+  const source = step.door === "rpc"
+    ? { type: "tool", messageID: "msg_utilities_236_rpc", id: expect.stringMatching(/^rpc:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u) }
+    : { type: "tool", messageID: `msg_${step.id}`, id: `call_${step.id}` }
+  return {
+    kind: "permission",
+    step: step.id,
+    action: `utilities.${step.method}`,
+    resources: [...expectedResources(step.method)],
+    sessionID: step.sessionID ?? "ses_fixture_1",
+    agent: "build",
+    save: step.door !== "rpc" && !mutating ? ["default:*"] : null,
+    source,
+    metadata: expectedPermissionMetadata(step, input),
+    verdict: mutating ? "ask" : "allow",
+    decision: decisions[step.id] ?? step.ask ?? "allow",
+  }
+}
 function permissionSummaries(events: readonly TraceEvent[]) {
   return events
     .filter((event) => event.kind === "permission")
     .map((event) => ({
+      kind: event.kind,
       step: event["step"],
       action: event["action"],
       resources: event["resources"],
       sessionID: event["sessionID"],
       agent: event["agent"],
+      save: event["save"],
+      source: event["source"],
+      metadata: event["metadata"],
+      verdict: event["verdict"],
       decision: event["decision"],
     }))
 }
@@ -631,18 +831,42 @@ function assertFreshPermissions(
   steps: readonly Step[],
   decisions: Readonly<Record<string, string>>,
   label = "trace",
+  planIds: Readonly<Record<string, string>> = {},
 ): void {
-  const expected = steps
-    .filter((step) => step.skipPermission !== true)
-    .map((step) => ({
-      step: step.id,
-      action: `utilities.${step.method}`,
-      resources: [...expectedResources(step.method)],
-      sessionID: step.sessionID ?? "ses_fixture_1",
-      agent: "build",
-      decision: decisions[step.id] ?? (step.ask ?? "allow"),
-    }))
-  expect(permissionSummaries(events), `${label} fresh permission decisions`).toEqual(expected)
+  const expected = steps.filter((step) => step.skipPermission !== true).map((step) => expectedPermissionEvent(step, planIds, decisions))
+  expect(permissionSummaries(events), `${label} fresh complete permission records and inputs`).toEqual(expected)
+}
+
+function assertOrderedTrace(
+  events: readonly TraceEvent[],
+  steps: readonly Step[],
+  effects: Readonly<Record<string, readonly string[]>>,
+  label = "trace",
+): void {
+  const expected: { kind: string; step: string | null }[] = [{ kind: "tree", step: null }]
+  for (const step of steps) {
+    expected.push({ kind: "request", step: step.id })
+    if (step.skipPermission !== true) expected.push({ kind: "permission", step: step.id })
+    for (const kind of effects[step.id] ?? []) expected.push({ kind, step: step.id })
+    expected.push({ kind: "result", step: step.id }, { kind: "tree", step: step.id })
+  }
+  let active: string | null = null
+  const actual = events.map((event) => {
+    if (event.kind === "request") {
+      active = String(event["step"])
+      return { kind: event.kind, step: active }
+    }
+    if (event.kind === "result") {
+      const step = String(event["step"])
+      active = null
+      return { kind: event.kind, step }
+    }
+    if (event.kind === "permission" || event.kind === "tree" || event.kind === "sourceList") {
+      return { kind: event.kind, step: event["step"] as string | null }
+    }
+    return { kind: event.kind, step: active }
+  })
+  expect(actual, `${label} complete ordered operation trace including trees`).toEqual(expected)
 }
 
 function stepSlices(events: readonly TraceEvent[]): Map<string, TraceEvent[]> {
@@ -907,11 +1131,14 @@ function assertCommandTrace(
   expectedArgs: (cwd: string) => readonly string[],
   stateRoot: string,
   envFor?: (cwd: string) => Record<string, string>,
+  expectedStdin: string | ((data: string, cwd: string) => void) = "",
+  expectedCommand?: string,
 ) {
   const spawns = stepSpawns(events, stepId)
   expect(spawns, `${stepId} spawn count`).toHaveLength(1)
   const spawn = spawns[0]!
   expect(spawn["program"]).toBe(program)
+  if (expectedCommand !== undefined) expect(spawn["command"], `${stepId} command path`).toBe(expectedCommand)
   const cwd = String(spawn["cwd"])
   expect(cwd.startsWith(`${stateRoot}/jobs/job-`)).toBe(true)
   expect(cwd).toMatch(/\/jobs\/job-[^/]+$/u)
@@ -920,7 +1147,39 @@ function assertCommandTrace(
   const stdin = stepStdin(events, stepId)
   expect(stdin, `${stepId} stdin count`).toHaveLength(1)
   expect(stdin[0]!["program"]).toBe(program)
+  if (typeof expectedStdin === "string") expect(stdin[0]!["data"], `${stepId} exact stdin payload`).toBe(expectedStdin)
+  else expectedStdin(String(stdin[0]!["data"]), cwd)
+  expect(stepSlices(events).get(stepId)!.filter((event) => event.kind === "spawn" || event.kind === "stdin").map((event) => event.kind)).toEqual(["spawn", "stdin"])
   return { spawn, stdin: stdin[0]! }
+}
+
+function assertTimeKeepSpawns(
+  events: readonly TraceEvent[],
+  stepId: string,
+  scratch: Scratch,
+  timeKeep: string,
+  expectedArgs: readonly ((cwd: string) => readonly string[])[],
+  label: string,
+): void {
+  const spawns = stepSpawns(events, stepId)
+  const stdins = stepStdin(events, stepId)
+  expect(spawns, `${label} spawn count`).toHaveLength(expectedArgs.length)
+  expect(stdins, `${label} stdin events`).toEqual(expectedArgs.map(() => ({ kind: "stdin", program: "time-keep", data: "" })))
+  for (let index = 0; index < spawns.length; index += 1) {
+    const spawn = spawns[index]!
+    const cwd = String(spawn["cwd"])
+    expect(Object.keys(spawn).sort(), `${label} spawn ${index} fields`).toEqual(["args", "command", "cwd", "env", "kind", "program"])
+    expect(spawn["kind"]).toBe("spawn")
+    expect(spawn["command"], `${label} spawn ${index} command`).toBe(timeKeep)
+    expect(spawn["program"], `${label} spawn ${index} program`).toBe("time-keep")
+    expect(cwd.startsWith(`${scratch.state}/jobs/job-`), `${label} spawn ${index} job destination`).toBe(true)
+    expect(cwd).toMatch(/\/jobs\/job-[^/]+$/u)
+    expect(spawn["args"], `${label} spawn ${index} args`).toEqual(expectedArgs[index]!(cwd))
+    expect(spawn["env"], `${label} spawn ${index} env`).toEqual(expectedScrubEnv(cwd))
+  }
+  expect(stepSlices(events).get(stepId)!.filter((event) => event.kind === "spawn" || event.kind === "stdin").map((event) => event.kind)).toEqual(
+    expectedArgs.flatMap(() => ["spawn", "stdin"]),
+  )
 }
 
 function assertSpeechStdinPayload(data: string, scratch: Scratch, cwd: string): void {
@@ -939,6 +1198,21 @@ function assertSpeechStdinPayload(data: string, scratch: Scratch, cwd: string): 
     voicesPath: join(scratch.cacheRoot, byRole["kitten-voices"]!.sha256, byRole["kitten-voices"]!.name),
     configPath: join(scratch.cacheRoot, byRole["kitten-config"]!.sha256, byRole["kitten-config"]!.name),
     voice: "Luna",
+  })
+}
+
+function assertTranscribeStdinPayload(data: string, scratch: Scratch, cwd: string): void {
+  const tiny = syntheticSpeechAssets().find((asset) => asset.role === "tiny-q5_1")!
+  const payload = JSON.parse(data) as Json
+  expect(payload["requestId"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u)
+  expect(Object.keys(payload).sort()).toEqual(["cacheRoot", "operation", "payload", "protocolVersion", "requestId"])
+  expect(payload["protocolVersion"]).toBe(1)
+  expect(payload["operation"]).toBe("transcribe")
+  expect(payload["cacheRoot"]).toBe(join(cwd, "speech-cache"))
+  expect(payload["payload"]).toEqual({
+    inputPath: join(cwd, "input.wav"),
+    modelPath: join(scratch.cacheRoot, tiny.sha256, tiny.name),
+    language: "en",
   })
 }
 
@@ -983,6 +1257,64 @@ function assertNoCommands(events: readonly TraceEvent[], stepIds: readonly strin
     if (slice === undefined) throw new Error(`${label} has no step ${stepId}`)
     expect(slice.filter((event) => event.kind === "spawn" || event.kind === "fetch" || event.kind === "stdin"), `${label} step ${stepId} has no dispatch`).toEqual([])
   }
+}
+
+function assertSourceChronology(
+  events: readonly TraceEvent[],
+  expectedSourceCalls: ReadonlyArray<{ step: string; input: Json; resumedCursor: string | null; effectiveCursor: string | null }>,
+  label: string,
+): void {
+  const sourceEvents = events.filter((event) => event.kind === "sourceList")
+  expect(sourceEvents, `${label} source call count`).toHaveLength(expectedSourceCalls.length)
+  expect(sourceEvents.map((event) => ({
+    step: event["step"],
+    input: event["input"],
+    resumedCursor: event["resumedCursor"],
+    effectiveCursor: event["effectiveCursor"],
+  })), `${label} complete ordered source calls`).toEqual(expectedSourceCalls)
+  for (const event of sourceEvents) {
+    const index = events.indexOf(event)
+    const before = events.slice(0, index)
+    const requestIndex = before.findLastIndex((candidate) => candidate.kind === "request" && candidate["step"] === event["step"])
+    const approvalIndex = before.findLastIndex(
+      (candidate) => candidate.kind === "permission" && candidate["step"] === event["step"] && (candidate["decision"] === "allow" || candidate["decision"] === "approve"),
+    )
+    expect(requestIndex, `${label} ${String(event["step"])} source request precedes source call`).toBeGreaterThanOrEqual(0)
+    expect(approvalIndex, `${label} ${String(event["step"])} source permission precedes source call`).toBeGreaterThan(requestIndex)
+    expect(approvalIndex, `${label} ${String(event["step"])} approval index precedes source call`).toBeLessThan(index)
+  }
+  const firstSourceIndex = events.findIndex((event) => event.kind === "sourceList")
+  expect(firstSourceIndex, `${label} has a source call`).toBeGreaterThanOrEqual(0)
+  const firstStep = expectedSourceCalls[0]!.step
+  const firstApprovalIndex = events.findIndex((event) => event.kind === "permission" && event["step"] === firstStep && (event["decision"] === "allow" || event["decision"] === "approve"))
+  expect(firstApprovalIndex, `${label} first approval exists`).toBeGreaterThanOrEqual(0)
+  expect(firstApprovalIndex, `${label} first approval precedes first source call`).toBeLessThan(firstSourceIndex)
+}
+
+function assertSessionCursorProof(
+  result: ChildResult | undefined,
+  sourceCalls: readonly TraceEvent[],
+  expectedIds: readonly string[],
+  baseRequest: Json,
+  owner: string,
+  label: string,
+): string[] {
+  const value = expectSuccess(result, label)
+  const rows = Array.isArray(value.rows) ? value.rows : value.data.rows
+  expect(rows.map((row: Json) => row.id), `${label} complete page ids`).toEqual([...expectedIds])
+  expect(sourceCalls, `${label} source page count`).toHaveLength(expectedIds.length + 1)
+  const inputs = sourceCalls.map((event) => event["input"] as Json)
+  expect(inputs[0], `${label} first request`).toEqual(baseRequest)
+  const tokens = inputs.slice(1).map((input) => input["cursor"])
+  expect(tokens.every((token) => typeof token === "string" && token.trim() !== ""), `${label} nonempty cursor tokens`).toBe(true)
+  expect(new Set(tokens).size, `${label} distinguishable cursor tokens`).toBe(expectedIds.length)
+  expect(tokens.map((token) => JSON.parse(Buffer.from(String(token), "base64url").toString("utf8"))), `${label} decoded cursors`).toEqual(
+    expectedIds.map((_, index) => ({ v: 1, owner, offset: index + 1 })),
+  )
+  for (let index = 1; index < inputs.length; index += 1) {
+    expect(inputs[index], `${label} page ${index} input`).toEqual({ ...baseRequest, cursor: tokens[index - 1] })
+  }
+  return tokens as string[]
 }
 
 beforeAll(() => {
@@ -1039,8 +1371,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         { id: "deny", door: "rpc", method: "timer_set", planFrom: "plan", ask: "deny" },
         { id: "approve", door: "rpc", method: "timer_set", planFrom: "plan", ask: "approve" },
         { id: "malformed_after", door: "rpc", method: "timer_set", planFrom: "plan", inputExtra: { account: null, extra: null }, skipPermission: true },
-        { id: "replay_deny", door: "rpc", method: "timer_set", planFrom: "plan", ask: "deny" },
-        { id: "replay_tool", door: "tool", codemode: true, method: "timer_set", planFrom: "plan", ask: "approve" },
+        { id: "replay_deny", door: "rpc", method: "timer_set", planFrom: "plan", ask: "deny", planActive: false },
+        { id: "replay_tool", door: "tool", codemode: true, method: "timer_set", planFrom: "plan", ask: "approve", planActive: false },
         { id: "query_get", door: "rpc", method: "timer_get", input: { name: SYNTHETIC_TIMER_NAME } },
         { id: "query_list", door: "rpc", method: "timer_list", input: clone(FIXTURE_REFERENCE.inputs["timer_list"]!) },
         { id: "query_check", door: "rpc", method: "timer_check", input: clone(FIXTURE_REFERENCE.inputs["timer_check"]!) },
@@ -1049,10 +1381,7 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       ]
       const before = captureState(scratch)
       const output = runChild(scratch, "timer-set", steps)
-      expect(output.tools).toEqual(expect.arrayContaining(["timer_set", "plan_timer_set", "timer_get", "timers_snapshot"]))
-      expect(output.rpcMethods).toEqual(expect.arrayContaining(["timer_set", "plan_timer_set", "timer_get", "timers_snapshot"]))
-      expect(output.rpcRegistrations.some((entry) => entry.id === "utilities" && entry.events.includes("changed"))).toBe(true)
-      expect(output.namespaces).toEqual([{ name: "utilities", description: manifest.plugin.summary }])
+      assertCompleteRegistrations(output, "timer-set")
       expectFailure(output.results["bad_plan"], "INPUT_INVALID", "malformed plan with explicit null account")
       const planId = expectPlan(output.results["plan"], "plan_timer_set")
       expectFailure(output.results["malformed_before"], "PLAN_INVALID", "malformed commit before write")
@@ -1104,6 +1433,13 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         query_list: "allow",
         query_check: "allow",
         query_snapshot: "allow",
+      }, "timer_set", { plan: planId })
+      assertOrderedTrace(events, steps, {
+        approve: ["spawn", "stdin", "spawn", "stdin"],
+        query_get: ["spawn", "stdin"],
+        query_list: ["spawn", "stdin"],
+        query_check: ["spawn", "stdin"],
+        query_snapshot: ["spawn", "stdin"],
       }, "timer_set")
       assertAttemptBoundary(events, {
         plan: 0,
@@ -1123,48 +1459,28 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         `--data-dir=${storeDirectory}`,
         ...tail,
       ]
-      const approveSpawns = stepSpawns(events, "approve")
-      expect(approveSpawns).toHaveLength(2)
-      for (const spawn of approveSpawns) {
-        expect(spawn["command"]).toBe(timeKeep)
-        expect(spawn["program"]).toBe("time-keep")
-        const cwd = String(spawn["cwd"])
-        expect(cwd.startsWith(`${scratch.state}/jobs/job-`)).toBe(true)
-        expect(spawn["env"]).toEqual(expectedScrubEnv(cwd))
-      }
-      expect(approveSpawns[0]!["args"]).toEqual(timerArgs(String(approveSpawns[0]!["cwd"]), ["timer", "list"]))
-      expect(approveSpawns[1]!["args"]).toEqual(timerArgs(String(approveSpawns[1]!["cwd"]), [
-        "timer",
-        "set",
-        "--description=Fixture timer",
-        "--tag=fixture",
-        "--",
-        SYNTHETIC_TIMER_NAME,
-        "2027-01-01T00:00:00Z",
-      ]))
-      expect(stepStdin(events, "approve")).toEqual([
-        { kind: "stdin", program: "time-keep", data: "" },
-        { kind: "stdin", program: "time-keep", data: "" },
-      ])
-      expect(stepSlices(events).get("approve")!.filter((event) => event.kind === "spawn" || event.kind === "stdin").map((event) => event.kind)).toEqual(["spawn", "stdin", "spawn", "stdin"])
-      assertCommandTrace(events, "query_get", "time-keep", (cwd) => timerArgs(cwd, ["timer", "get", "--", SYNTHETIC_TIMER_NAME]), scratch.state)
-      assertCommandTrace(events, "query_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list", "--tag=fixture"]), scratch.state)
-      assertCommandTrace(events, "query_check", "time-keep", (cwd) => timerArgs(cwd, ["timer", "check"]), scratch.state)
-      assertCommandTrace(events, "query_snapshot", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state)
-      expect(stepStdin(events, "query_get")[0]!["data"]).toBe("")
-      expect(stepStdin(events, "query_list")[0]!["data"]).toBe("")
-      expect(stepStdin(events, "query_check")[0]!["data"]).toBe("")
-      expect(stepStdin(events, "query_snapshot")[0]!["data"]).toBe("")
+      assertTimeKeepSpawns(events, "approve", scratch, timeKeep, [
+        (cwd) => timerArgs(cwd, ["timer", "list"]),
+        (cwd) => timerArgs(cwd, ["timer", "set", "--description=Fixture timer", "--tag=fixture", "--", SYNTHETIC_TIMER_NAME, "2027-01-01T00:00:00Z"]),
+      ], "timer_set approve")
+      assertCommandTrace(events, "query_get", "time-keep", (cwd) => timerArgs(cwd, ["timer", "get", "--", SYNTHETIC_TIMER_NAME]), scratch.state, undefined, "", timeKeep)
+      assertCommandTrace(events, "query_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list", "--tag=fixture"]), scratch.state, undefined, "", timeKeep)
+      assertCommandTrace(events, "query_check", "time-keep", (cwd) => timerArgs(cwd, ["timer", "check"]), scratch.state, undefined, "", timeKeep)
+      assertCommandTrace(events, "query_snapshot", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state, undefined, "", timeKeep)
       assertNoCommands(events, ["bad_plan", "plan", "malformed_before", "deny", "malformed_after", "replay_deny", "replay_tool", "malformed_get"], "timer_set")
       assertStepsLeaveTreesUnchanged(events, ["bad_plan", "plan", "malformed_before", "deny", "malformed_after", "replay_deny", "replay_tool", "malformed_get"], "timer_set")
       const timerBeforeTree = treeAt(events, "deny")
       const timerAfterTree = treeAt(events, "approve")
       assertTreeRootsEqual(timerAfterTree, timerBeforeTree, ["project", "cache", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "timer_set approve")
+      assertExactProjectKeys(timerBeforeTree["project"]!, ["notes.txt"], "timer_set before")
+      assertExactProjectKeys(timerAfterTree["project"]!, ["notes.txt"], "timer_set after")
       expect(changedTreeKeys(timerBeforeTree["state"]!, timerAfterTree["state"]!), "timer_set complete state tree transition").toEqual([
         relative(scratch.state, timerStoreFile(scratch)).split(sep).join("/"),
       ])
       expect(timerAfterTree["project"]!["notes.txt"]).toEqual(timerBeforeTree["project"]!["notes.txt"])
       expect(timerAfterTree["state"]!["sibling/keeper.bin"]).toEqual(timerBeforeTree["state"]!["sibling/keeper.bin"])
+      expect(timerAfterTree["cache"]!["sibling/keeper.bin"]).toEqual(timerBeforeTree["cache"]!["sibling/keeper.bin"])
+      expect(timerAfterTree["xdgData"]!["opencode/keeper.bin"]).toEqual(timerBeforeTree["xdgData"]!["opencode/keeper.bin"])
       const after = captureState(scratch)
       expectSiblingsUnchanged(before, after, "timers")
       expect(canonical(after.timers)).toBe(canonical({
@@ -1174,12 +1490,48 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const observed = observeEffect(events, "approve", before, after)
       assertEffectMatchesFixture(observed, "timer_set")
       expect(canonical({ ...observed, account: "other" })).not.toBe(canonical(observed))
+      const timerEffects = {
+        approve: ["spawn", "stdin", "spawn", "stdin"],
+        query_get: ["spawn", "stdin"],
+        query_list: ["spawn", "stdin"],
+        query_check: ["spawn", "stdin"],
+        query_snapshot: ["spawn", "stdin"],
+      }
+      const timerDecisions = {
+        plan: "allow",
+        deny: "deny",
+        approve: "approve",
+        replay_deny: "deny",
+        replay_tool: "approve",
+        query_get: "allow",
+        query_list: "allow",
+        query_check: "allow",
+        query_snapshot: "allow",
+      }
+      const changedPermission = structuredClone(events)
+      const changedApprove = changedPermission.find((event) => event.kind === "permission" && event["step"] === "approve")!
+      ;(changedApprove["metadata"] as Json)["input"]["description"] = "changed metadata"
+      expect(() => assertFreshPermissions(changedPermission, steps, timerDecisions, "timer_set changed permission metadata", { plan: planId })).toThrow()
+      const prematureDispatch = structuredClone(events)
+      const permissionIndex = prematureDispatch.findIndex((event) => event.kind === "permission" && event["step"] === "approve")
+      const spawnIndex = prematureDispatch.findIndex((event, index) => index > permissionIndex && event.kind === "spawn")
+      const [prematureSpawn] = prematureDispatch.splice(spawnIndex, 1)
+      prematureDispatch.splice(permissionIndex, 0, prematureSpawn!)
+      expect(prematureDispatch.filter((event) => event.kind === "spawn")).toHaveLength(stepSpawns(events, "approve").length + stepSpawns(events, "query_get").length + stepSpawns(events, "query_list").length + stepSpawns(events, "query_check").length + stepSpawns(events, "query_snapshot").length)
+      expect(() => assertOrderedTrace(prematureDispatch, steps, timerEffects, "timer_set premature dispatch")).toThrow()
+      expect(() => assertAttemptBoundary(prematureDispatch, { approve: 2, query_get: 1, query_list: 1, query_check: 1, query_snapshot: 1 }, "timer_set premature dispatch")).toThrow()
+      const unexpectedSuccessStdin = structuredClone(events)
+      stepStdin(unexpectedSuccessStdin, "approve")[0]!["data"] = "unexpected stdin"
+      expect(() => assertTimeKeepSpawns(unexpectedSuccessStdin, "approve", scratch, timeKeep, [
+        (cwd) => timerArgs(cwd, ["timer", "list"]),
+        (cwd) => timerArgs(cwd, ["timer", "set", "--description=Fixture timer", "--tag=fixture", "--", SYNTHETIC_TIMER_NAME, "2027-01-01T00:00:00Z"]),
+      ], "timer_set changed stdin")).toThrow()
       // Refusals and malformed calls leave the complete sandbox unchanged: capture the timer store bytes before replay.
       const storeBytes = readFileSync(timerStoreFile(scratch), "utf8")
 
       const restartSteps: Step[] = [
         { id: "restart_replay", door: "rpc", method: "timer_set", input: { planId }, ask: "approve" },
-        { id: "restart_list", door: "rpc", method: "timer_list", input: {} },
+        { id: "restart_list", door: "rpc", method: "timer_list", input: { offset: 0, limit: 20 } },
       ]
       const traceBeforeRestart = readTrace(scratch.tracePath).length
       const restart = runChild(scratch, "timer-set-restart", restartSteps)
@@ -1194,10 +1546,11 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const restartedEvents = readTrace(scratch.tracePath).slice(traceBeforeRestart)
       assertExactRequests(restartedEvents, restartSteps, {}, "timer_set restart")
       assertFreshPermissions(restartedEvents, restartSteps, { restart_replay: "approve", restart_list: "allow" }, "timer_set restart")
+      assertOrderedTrace(restartedEvents, restartSteps, { restart_list: ["spawn", "stdin"] }, "timer_set restart")
       assertAttemptBoundary(restartedEvents, { restart_replay: 0, restart_list: 1 }, "timer_set restart")
       assertNoCommands(restartedEvents, ["restart_replay"], "timer_set restart")
       assertStepsLeaveTreesUnchanged(restartedEvents, ["restart_replay"], "timer_set restart")
-      assertCommandTrace(restartedEvents, "restart_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state)
+      assertCommandTrace(restartedEvents, "restart_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state, undefined, "", timeKeep)
       expect(readFileSync(timerStoreFile(scratch), "utf8")).toBe(storeBytes)
       expectSiblingsUnchanged(before, captureState(scratch), "timers")
     } finally {
@@ -1216,10 +1569,10 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         { id: "deny", door: "rpc", method: "timer_delete", planFrom: "plan", ask: "deny" },
         { id: "approve", door: "rpc", method: "timer_delete", planFrom: "plan", ask: "approve" },
         { id: "malformed_after", door: "rpc", method: "timer_delete", planFrom: "plan", inputExtra: { account: null, extra: null }, skipPermission: true },
-        { id: "replay_deny", door: "rpc", method: "timer_delete", planFrom: "plan", ask: "deny" },
-        { id: "replay_approve", door: "rpc", method: "timer_delete", planFrom: "plan", ask: "approve" },
+        { id: "replay_deny", door: "rpc", method: "timer_delete", planFrom: "plan", ask: "deny", planActive: false },
+        { id: "replay_approve", door: "rpc", method: "timer_delete", planFrom: "plan", ask: "approve", planActive: false },
         { id: "query_missing", door: "rpc", method: "timer_get", input: { name: SYNTHETIC_EXISTING_TIMER_NAME } },
-        { id: "query_list", door: "rpc", method: "timer_list", input: {} },
+        { id: "query_list", door: "rpc", method: "timer_list", input: { offset: 0, limit: 20 } },
       ]
       const before = captureState(scratch)
       const output = runChild(scratch, "timer-delete", steps)
@@ -1248,7 +1601,13 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         replay_approve: "approve",
         query_missing: "allow",
         query_list: "allow",
-      }, "timer_delete")
+      }, "timer_delete", { plan: planId })
+      const deleteEffects = {
+        approve: ["spawn", "stdin"],
+        query_missing: ["spawn", "stdin"],
+        query_list: ["spawn", "stdin"],
+      }
+      assertOrderedTrace(events, steps, deleteEffects, "timer_delete")
       assertAttemptBoundary(events, {
         plan: 0,
         deny: 0,
@@ -1265,30 +1624,44 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         `--data-dir=${storeDirectory}`,
         ...tail,
       ]
-      const approve = assertCommandTrace(events, "approve", "time-keep", (cwd) => timerArgs(cwd, ["timer", "delete", "--", SYNTHETIC_EXISTING_TIMER_NAME]), scratch.state)
+      const approve = assertCommandTrace(events, "approve", "time-keep", (cwd) => timerArgs(cwd, ["timer", "delete", "--", SYNTHETIC_EXISTING_TIMER_NAME]), scratch.state, undefined, "", timeKeep)
       expect(approve.spawn["command"]).toBe(timeKeep)
       expect(approve.stdin["data"]).toBe("")
-      assertCommandTrace(events, "query_missing", "time-keep", (cwd) => timerArgs(cwd, ["timer", "get", "--", SYNTHETIC_EXISTING_TIMER_NAME]), scratch.state)
-      assertCommandTrace(events, "query_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state)
+      assertCommandTrace(events, "query_missing", "time-keep", (cwd) => timerArgs(cwd, ["timer", "get", "--", SYNTHETIC_EXISTING_TIMER_NAME]), scratch.state, undefined, "", timeKeep)
+      assertCommandTrace(events, "query_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state, undefined, "", timeKeep)
       assertNoCommands(events, ["plan", "deny", "malformed_after", "replay_deny", "replay_approve"], "timer_delete")
       assertStepsLeaveTreesUnchanged(events, ["plan", "deny", "malformed_after", "replay_deny", "replay_approve", "query_missing", "query_list"], "timer_delete")
       const deleteBeforeTree = treeAt(events, "deny")
       const deleteAfterTree = treeAt(events, "approve")
       assertTreeRootsEqual(deleteAfterTree, deleteBeforeTree, ["project", "cache", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "timer_delete approve")
+      assertExactProjectKeys(deleteBeforeTree["project"]!, ["notes.txt"], "timer_delete before")
+      assertExactProjectKeys(deleteAfterTree["project"]!, ["notes.txt"], "timer_delete after")
       expect(changedTreeKeys(deleteBeforeTree["state"]!, deleteAfterTree["state"]!), "timer_delete complete state tree transition").toEqual([
         relative(scratch.state, timerStoreFile(scratch)).split(sep).join("/"),
       ])
       expect(deleteAfterTree["project"]!["notes.txt"]).toEqual(deleteBeforeTree["project"]!["notes.txt"])
       expect(deleteAfterTree["state"]!["sibling/keeper.bin"]).toEqual(deleteBeforeTree["state"]!["sibling/keeper.bin"])
+      expect(deleteAfterTree["cache"]!["sibling/keeper.bin"]).toEqual(deleteBeforeTree["cache"]!["sibling/keeper.bin"])
+      expect(deleteAfterTree["xdgData"]!["opencode/keeper.bin"]).toEqual(deleteBeforeTree["xdgData"]!["opencode/keeper.bin"])
       const after = captureState(scratch)
       expect(after.timers).toEqual({})
       expectSiblingsUnchanged(before, after, "timers")
       assertEffectMatchesFixture(observeEffect(events, "approve", before, after), "timer_delete")
+      const failedTimerStdin = structuredClone(events)
+      stepStdin(failedTimerStdin, "query_missing")[0]!["data"] = "unexpected failed stdin"
+      expect(() => assertCommandTrace(failedTimerStdin, "query_missing", "time-keep", (cwd) => timerArgs(cwd, ["timer", "get", "--", SYNTHETIC_EXISTING_TIMER_NAME]), scratch.state, undefined, "", timeKeep)).toThrow()
+      const successfulDeleteStdin = structuredClone(events)
+      stepStdin(successfulDeleteStdin, "approve")[0]!["data"] = "unexpected success stdin"
+      expect(() => assertCommandTrace(successfulDeleteStdin, "approve", "time-keep", (cwd) => timerArgs(cwd, ["timer", "delete", "--", SYNTHETIC_EXISTING_TIMER_NAME]), scratch.state, undefined, "", timeKeep)).toThrow()
+      const changedDeletePermission = structuredClone(events)
+      const changedDeleteApprove = changedDeletePermission.find((event) => event.kind === "permission" && event["step"] === "approve")!
+      ;(changedDeleteApprove["metadata"] as Json)["input"]["changes"] = "[\"changed\"]"
+      expect(() => assertFreshPermissions(changedDeletePermission, steps, { plan: "allow", deny: "deny", approve: "approve", replay_deny: "deny", replay_approve: "approve", query_missing: "allow", query_list: "allow" }, "timer_delete changed permission metadata", { plan: planId })).toThrow()
       const storeBytes = readFileSync(timerStoreFile(scratch), "utf8")
 
       const restartSteps: Step[] = [
         { id: "restart_replay", door: "rpc", method: "timer_delete", input: { planId }, ask: "approve" },
-        { id: "restart_list", door: "rpc", method: "timer_list", input: {} },
+        { id: "restart_list", door: "rpc", method: "timer_list", input: { offset: 0, limit: 20 } },
       ]
       const offset = readTrace(scratch.tracePath).length
       const restart = runChild(scratch, "timer-delete-restart", restartSteps)
@@ -1302,9 +1675,11 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const restartedEvents = readTrace(scratch.tracePath).slice(offset)
       assertExactRequests(restartedEvents, restartSteps, {}, "timer_delete restart")
       assertFreshPermissions(restartedEvents, restartSteps, { restart_replay: "approve", restart_list: "allow" }, "timer_delete restart")
+      assertOrderedTrace(restartedEvents, restartSteps, { restart_list: ["spawn", "stdin"] }, "timer_delete restart")
       assertAttemptBoundary(restartedEvents, { restart_replay: 0, restart_list: 1 }, "timer_delete restart")
       assertNoCommands(restartedEvents, ["restart_replay"], "timer_delete restart")
       assertStepsLeaveTreesUnchanged(restartedEvents, ["restart_replay", "restart_list"], "timer_delete restart")
+      assertCommandTrace(restartedEvents, "restart_list", "time-keep", (cwd) => timerArgs(cwd, ["timer", "list"]), scratch.state, undefined, "", timeKeep)
       expect(readFileSync(timerStoreFile(scratch), "utf8")).toBe(storeBytes)
     } finally {
       rmSync(scratch.root, { recursive: true, force: true })
@@ -1325,8 +1700,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         { id: "deny", door: "rpc", method: "speech_synthesize", planFrom: "plan", ask: "deny" },
         { id: "approve", door: "rpc", method: "speech_synthesize", planFrom: "plan", ask: "approve" },
         { id: "malformed_after", door: "rpc", method: "speech_synthesize", planFrom: "plan", inputExtra: { account: null, extra: null }, skipPermission: true },
-        { id: "replay_deny", door: "rpc", method: "speech_synthesize", planFrom: "plan", ask: "deny" },
-        { id: "replay_approve", door: "rpc", method: "speech_synthesize", planFrom: "plan", ask: "approve" },
+        { id: "replay_deny", door: "rpc", method: "speech_synthesize", planFrom: "plan", ask: "deny", planActive: false },
+        { id: "replay_approve", door: "rpc", method: "speech_synthesize", planFrom: "plan", ask: "approve", planActive: false },
         { id: "plan_second", door: "rpc", method: "plan_speech_synthesize", input: planInput },
         { id: "duplicate", door: "rpc", method: "speech_synthesize", planFrom: "plan_second", ask: "approve" },
       ]
@@ -1345,10 +1720,11 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       expectFailure(output.results["replay_deny"], "PERMISSION_DENIED", "declined synthesize replay")
       expect(canonical(expectSuccess(output.results["replay_approve"], "approved synthesize replay"))).toBe(canonical(approved))
       expectPlan(output.results["plan_second"], "plan_speech_synthesize")
+      const secondPlanId = (output.results["plan_second"]!.value as Json).planId as string
       const duplicate = expectFailure(output.results["duplicate"], "INPUT_INVALID", "duplicate output refusal")
       expect(duplicate.message).toContain("OUTPUT_EXISTS")
       const events = readTrace(scratch.tracePath)
-      assertExactRequests(events, steps, { plan: planId, plan_second: (output.results["plan_second"]!.value as Json).planId as string }, "speech_synthesize")
+      assertExactRequests(events, steps, { plan: planId, plan_second: secondPlanId }, "speech_synthesize")
       assertFreshPermissions(events, steps, {
         plan: "allow",
         deny: "deny",
@@ -1357,7 +1733,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         replay_approve: "approve",
         plan_second: "allow",
         duplicate: "approve",
-      }, "speech_synthesize")
+      }, "speech_synthesize", { plan: planId, plan_second: secondPlanId })
+      assertOrderedTrace(events, steps, { approve: ["spawn", "stdin"] }, "speech_synthesize")
       assertAttemptBoundary(events, {
         plan: 0,
         deny: 0,
@@ -1369,24 +1746,9 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const speechAssets = syntheticSpeechAssets()
       const speechByRole = Object.fromEntries(speechAssets.map((asset) => [asset.role, asset]))
       const engine = speechByRole["engine"]!
-      const command = assertCommandTrace(events, "approve", engine.name, () => [], scratch.state)
-      expect(command.spawn["command"]).toBe(join(scratch.cacheRoot, engine.sha256, engine.name))
-      const engineCwd = String(command.spawn["cwd"])
-      const payload = JSON.parse(String(command.stdin["data"])) as Json
-      expect(payload["requestId"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u)
-      expect(Object.keys(payload).sort()).toEqual(["cacheRoot", "operation", "payload", "protocolVersion", "requestId"])
-      expect(payload["protocolVersion"]).toBe(1)
-      expect(payload["operation"]).toBe("synthesize")
-      expect(payload["cacheRoot"]).toBe(join(engineCwd, "speech-cache"))
-      expect(payload["payload"]).toEqual({
-        text: "Fixture speech.",
-        outputPath: join(engineCwd, "output.wav"),
-        modelPath: join(scratch.cacheRoot, speechByRole["kitten-model"]!.sha256, speechByRole["kitten-model"]!.name),
-        voicesPath: join(scratch.cacheRoot, speechByRole["kitten-voices"]!.sha256, speechByRole["kitten-voices"]!.name),
-        configPath: join(scratch.cacheRoot, speechByRole["kitten-config"]!.sha256, speechByRole["kitten-config"]!.name),
-        voice: "Luna",
-      })
-      expect(stepSlices(events).get("approve")!.filter((event) => event.kind === "spawn" || event.kind === "stdin").map((event) => event.kind)).toEqual(["spawn", "stdin"])
+      const engineCommand = join(scratch.cacheRoot, engine.sha256, engine.name)
+      const command = assertCommandTrace(events, "approve", engine.name, () => [], scratch.state, undefined, (data, cwd) => assertSpeechStdinPayload(data, scratch, cwd), engineCommand)
+      expect(command.spawn["command"]).toBe(engineCommand)
       assertNoCommands(events, ["bad_plan", "plan", "deny", "malformed_after", "replay_deny", "replay_approve", "plan_second", "duplicate"], "speech_synthesize")
       assertStepsLeaveTreesUnchanged(events, ["bad_plan", "plan", "deny", "malformed_after", "replay_deny", "replay_approve", "plan_second", "duplicate"], "speech_synthesize")
       const speechBeforeTree = treeAt(events, "deny")
@@ -1400,6 +1762,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       expect(speechAfterTree["project"]!["notes.txt"]).toEqual(speechBeforeTree["project"]!["notes.txt"])
       expect(speechAfterTree["project"]!["fixture-input.wav"]).toEqual(speechBeforeTree["project"]!["fixture-input.wav"])
       expect(speechAfterTree["state"]!["sibling/keeper.bin"]).toEqual(speechBeforeTree["state"]!["sibling/keeper.bin"])
+      expect(speechAfterTree["cache"]!["sibling/keeper.bin"]).toEqual(speechBeforeTree["cache"]!["sibling/keeper.bin"])
+      expect(speechAfterTree["xdgData"]!["opencode/keeper.bin"]).toEqual(speechBeforeTree["xdgData"]!["opencode/keeper.bin"])
       const after = captureState(scratch)
       expect(readFileSync(join(scratch.project, "notes.txt"), "utf8")).toBe("synthetic project note\n")
       expect(Object.keys(after.speechFiles)).toEqual(["fixture-input.wav", SYNTHETIC_SPEECH_PATH])
@@ -1420,6 +1784,7 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const restartedEvents = readTrace(scratch.tracePath).slice(offset)
       assertExactRequests(restartedEvents, restartSteps, {}, "speech_synthesize restart")
       assertFreshPermissions(restartedEvents, restartSteps, { restart_replay: "approve" }, "speech_synthesize restart")
+      assertOrderedTrace(restartedEvents, restartSteps, {}, "speech_synthesize restart")
       assertAttemptBoundary(restartedEvents, { restart_replay: 0 }, "speech_synthesize restart")
       assertNoCommands(restartedEvents, ["restart_replay"], "speech_synthesize restart")
       assertStepsLeaveTreesUnchanged(restartedEvents, ["restart_replay"], "speech_synthesize restart")
@@ -1443,8 +1808,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         { id: "deny", door: "rpc", method: "native_install", planFrom: "plan", ask: "deny" },
         { id: "approve", door: "rpc", method: "native_install", planFrom: "plan", ask: "approve" },
         { id: "malformed_after", door: "rpc", method: "native_install", planFrom: "plan", inputExtra: { account: null, extra: null }, skipPermission: true },
-        { id: "replay_deny", door: "rpc", method: "native_install", planFrom: "plan", ask: "deny" },
-        { id: "replay_approve", door: "rpc", method: "native_install", planFrom: "plan", ask: "approve" },
+        { id: "replay_deny", door: "rpc", method: "native_install", planFrom: "plan", ask: "deny", planActive: false },
+        { id: "replay_approve", door: "rpc", method: "native_install", planFrom: "plan", ask: "approve", planActive: false },
       ]
       const before = captureState(scratch)
       const output = runChild(scratch, "native-install", steps)
@@ -1479,7 +1844,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         approve: "approve",
         replay_deny: "deny",
         replay_approve: "approve",
-      }, "native_install")
+      }, "native_install", { plan: planId })
+      assertOrderedTrace(events, steps, { approve: ["fetch", "fetch", "fetch"] }, "native_install")
       assertAttemptBoundary(events, { plan: 0, deny: 0, approve: 3, replay_approve: 0 }, "native_install")
       expect(stepFetches(events, "approve")).toEqual([
         expectedFetch(SYNTHETIC_RELEASE_URLS.nativeManifest),
@@ -1493,7 +1859,16 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const beforeApproveTree = treeAt(events, "deny")
       const afterApproveTree = treeAt(events, "approve")
       assertTreeRootsEqual(afterApproveTree, beforeApproveTree, ["state", "project", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "native_install")
-      expect(canonical(afterApproveTree["cache"])).not.toBe(canonical(beforeApproveTree["cache"]))
+      assertExactProjectKeys(beforeApproveTree["project"]!, ["notes.txt"], "native_install before")
+      assertExactProjectKeys(afterApproveTree["project"]!, ["notes.txt"], "native_install after")
+      expect(afterApproveTree["xdgData"]!["opencode/keeper.bin"]).toEqual(beforeApproveTree["xdgData"]!["opencode/keeper.bin"])
+      assertCacheInstallTransition(
+        scratch,
+        beforeApproveTree["cache"]!,
+        afterApproveTree["cache"]!,
+        ((FIXTURE_REFERENCE.expectedEffects["native_install"] as Json)["state"] as Json)["after"] as Json,
+        "native_install",
+      )
       const after = captureState(scratch)
       expect(after.timers).toEqual({})
       expect(after.speechFiles).toEqual({})
@@ -1509,19 +1884,20 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const offset = readTrace(scratch.tracePath).length
       const restart = runChild(scratch, "native-install-restart", restartSteps)
       expect(canonical(expectSuccess(restart.results["restart_replay"], "restart native replay"))).toBe(canonical(approved))
-      expectPlan(restart.results["fresh_plan"], "plan_native_install")
+      const freshPlanId = expectPlan(restart.results["fresh_plan"], "plan_native_install")
       expectSuccess(restart.results["fresh_commit"], "fresh native install")
       expect(restart.results["fresh_commit"]!.value).toEqual({
         output: { downloaded: [], bytes: 0, cacheDirectory: scratch.cacheRoot },
         trust: "untrusted",
       })
       const restartedEvents = readTrace(scratch.tracePath).slice(offset)
-      assertExactRequests(restartedEvents, restartSteps, { fresh_plan: (restart.results["fresh_plan"]!.value as Json).planId as string }, "native_install restart")
+      assertExactRequests(restartedEvents, restartSteps, { fresh_plan: freshPlanId }, "native_install restart")
       assertFreshPermissions(restartedEvents, restartSteps, {
         restart_replay: "approve",
         fresh_plan: "allow",
         fresh_commit: "approve",
-      }, "native_install restart")
+      }, "native_install restart", { fresh_plan: freshPlanId })
+      assertOrderedTrace(restartedEvents, restartSteps, {}, "native_install restart")
       assertAttemptBoundary(restartedEvents, { restart_replay: 0, fresh_plan: 0, fresh_commit: 0 }, "native_install restart")
       assertNoCommands(restartedEvents, ["restart_replay", "fresh_plan", "fresh_commit"], "native_install restart")
       assertStepsLeaveTreesUnchanged(restartedEvents, ["restart_replay", "fresh_plan", "fresh_commit"], "native_install restart")
@@ -1541,8 +1917,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         { id: "deny", door: "rpc", method: "speech_install", planFrom: "plan", ask: "deny" },
         { id: "approve", door: "rpc", method: "speech_install", planFrom: "plan", ask: "approve" },
         { id: "malformed_after", door: "rpc", method: "speech_install", planFrom: "plan", inputExtra: { account: null, extra: null }, skipPermission: true },
-        { id: "replay_deny", door: "rpc", method: "speech_install", planFrom: "plan", ask: "deny" },
-        { id: "replay_approve", door: "rpc", method: "speech_install", planFrom: "plan", ask: "approve" },
+        { id: "replay_deny", door: "rpc", method: "speech_install", planFrom: "plan", ask: "deny", planActive: false },
+        { id: "replay_approve", door: "rpc", method: "speech_install", planFrom: "plan", ask: "approve", planActive: false },
       ]
       const before = captureState(scratch)
       const output = runChild(scratch, "speech-install", steps)
@@ -1572,7 +1948,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         approve: "approve",
         replay_deny: "deny",
         replay_approve: "approve",
-      }, "speech_install")
+      }, "speech_install", { plan: planId })
+      assertOrderedTrace(events, steps, { approve: ["fetch", "fetch", "fetch", "fetch", "fetch"] }, "speech_install")
       assertAttemptBoundary(events, { plan: 0, deny: 0, approve: 5, replay_approve: 0 }, "speech_install")
       expect(stepFetches(events, "approve")).toEqual(assets.map((asset) => expectedFetch(asset.url)))
       expect(stepSpawns(events, "approve")).toEqual([])
@@ -1582,7 +1959,16 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
       const beforeApproveTree = treeAt(events, "deny")
       const afterApproveTree = treeAt(events, "approve")
       assertTreeRootsEqual(afterApproveTree, beforeApproveTree, ["state", "project", "home", "tmp", "xdgConfig", "xdgState", "xdgData"], "speech_install")
-      expect(canonical(afterApproveTree["cache"])).not.toBe(canonical(beforeApproveTree["cache"]))
+      assertExactProjectKeys(beforeApproveTree["project"]!, ["notes.txt"], "speech_install before")
+      assertExactProjectKeys(afterApproveTree["project"]!, ["notes.txt"], "speech_install after")
+      expect(afterApproveTree["xdgData"]!["opencode/keeper.bin"]).toEqual(beforeApproveTree["xdgData"]!["opencode/keeper.bin"])
+      assertCacheInstallTransition(
+        scratch,
+        beforeApproveTree["cache"]!,
+        afterApproveTree["cache"]!,
+        ((FIXTURE_REFERENCE.expectedEffects["speech_install"] as Json)["state"] as Json)["after"] as Json,
+        "speech_install",
+      )
       const after = captureState(scratch)
       expect(after.timers).toEqual({})
       expect(after.speechFiles).toEqual({})
@@ -1615,7 +2001,8 @@ describe("scoped Utilities #236 historical replay-safe gaps", () => {
         restart_replay: "approve",
         fresh_plan: "allow",
         fresh_commit: "approve",
-      }, "speech_install restart")
+      }, "speech_install restart", { fresh_plan: freshPlanValue.planId as string })
+      assertOrderedTrace(restartedEvents, restartSteps, {}, "speech_install restart")
       assertAttemptBoundary(restartedEvents, { restart_replay: 0, fresh_plan: 0, fresh_commit: 0 }, "speech_install restart")
       assertNoCommands(restartedEvents, ["restart_replay", "fresh_plan", "fresh_commit"], "speech_install restart")
       assertStepsLeaveTreesUnchanged(restartedEvents, ["restart_replay", "fresh_plan", "fresh_commit"], "speech_install restart")
@@ -1953,6 +2340,10 @@ describe("timers, sessions and weather real callback coverage", () => {
         ...cases.map((entry) => [entry.id, "allow"]),
         ["snapshot", "allow"],
       ]), "weather")
+      assertOrderedTrace(events, steps, Object.fromEntries([
+        ...cases.map((entry) => [entry.id, ["spawn", "stdin"]]),
+        ["snapshot", ["spawn", "stdin"]],
+      ]), "weather")
       assertAttemptBoundary(events, Object.fromEntries([
         ...cases.map((entry) => [entry.id, 1]),
         ["snapshot", 1],
@@ -1960,16 +2351,310 @@ describe("timers, sessions and weather real callback coverage", () => {
       const weatherExecutable = join(scratch.cacheRoot, "native", SYNTHETIC_TAG, "weather-signal", SYNTHETIC_TARGET, "weather-signal")
       const weatherEnv = (cwd: string) => expectedScrubEnv(cwd, join(scratch.cacheRoot, "weather"))
       for (const entry of cases) {
-        const command = assertCommandTrace(events, entry.id, "weather-signal", (cwd) => expectedWeatherArgs(entry.op, entry.input, join(cwd, "empty.toml")), scratch.state, weatherEnv)
+        const command = assertCommandTrace(events, entry.id, "weather-signal", (cwd) => expectedWeatherArgs(entry.op, entry.input, join(cwd, "empty.toml")), scratch.state, weatherEnv, "", weatherExecutable)
         expect(command.spawn["command"]).toBe(weatherExecutable)
         expect(command.stdin["data"]).toBe("")
       }
-      const snapshotCommand = assertCommandTrace(events, "snapshot", "weather-signal", (cwd) => expectedWeatherArgs("current", clone(inputs["weather_snapshot"]!) as Json, join(cwd, "empty.toml")), scratch.state, weatherEnv)
+      const snapshotCommand = assertCommandTrace(events, "snapshot", "weather-signal", (cwd) => expectedWeatherArgs("current", clone(inputs["weather_snapshot"]!) as Json, join(cwd, "empty.toml")), scratch.state, weatherEnv, "", weatherExecutable)
       expect(snapshotCommand.spawn["command"]).toBe(weatherExecutable)
       expect(snapshotCommand.stdin["data"]).toBe("")
       assertNoCommands(events, ["bad_current", "bad_days", "bad_snapshot"], "weather")
       assertStepsLeaveTreesUnchanged(events, ["bad_current", "bad_days", "bad_snapshot"], "weather")
+      const weatherTree = treeAt(events, "snapshot")
+      assertExactProjectKeys(weatherTree["project"]!, ["notes.txt"], "weather")
+      expect(weatherTree["state"]!["sibling/keeper.bin"]).toBeDefined()
+      expect(weatherTree["cache"]!["sibling/keeper.bin"]).toBeDefined()
+      expect(weatherTree["xdgData"]!["opencode/keeper.bin"]).toBeDefined()
       expect(canonical(captureState(scratch))).toBe(canonical(before))
+    } finally {
+      rmSync(scratch.root, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  test("all declared tools and RPC methods register and the remaining packed callbacks answer", () => {
+    const scratch = createScratch()
+    try {
+      preloadNative(scratch)
+      preloadSpeech(scratch)
+      writeFileSync(join(scratch.project, "fixture-input.wav"), wav(0.1))
+      const databasePath = join(scratch.xdgData, "opencode", "opencode.db")
+      const schema = readFileSync(fileURLToPath(new URL("../fixtures/opencode-session-schema.sql", import.meta.url)), "utf8")
+      const database = new DatabaseSync(databasePath, { enableForeignKeyConstraints: false })
+      const now = Date.parse("2026-12-06T12:00:00Z")
+      const insert = (table: string, row: Json) => {
+        const keys = Object.keys(row)
+        database.prepare(`insert into "${table}" (${keys.map((key) => `"${key}"`).join(", ")}) values (${keys.map(() => "?").join(", ")})`).run(...keys.map((key) => row[key] as string | number | null))
+      }
+      try {
+        database.exec(schema)
+        insert("project", { id: SYNTHETIC_PROJECT_ID, worktree: scratch.project, time_created: now, time_updated: now, sandboxes: "[]" })
+        insert("session_v2", {
+          id: "ses_fixture_1", project_id: SYNTHETIC_PROJECT_ID, parent_id: null, slug: "fixture", title: "Fixture session",
+          cost: 0, tokens_input: 0, tokens_output: 0, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0,
+          time_created: now, time_updated: now + 1_000, time_busy: null, time_idle: null, time_archived: null,
+          directory: scratch.project, version: "2.6.7", agent: "build", model: "{}",
+        })
+        insert("session_message", {
+          id: "msg_fixture", session_id: "ses_fixture_1", type: "user", seq: 1, time_created: now, time_updated: now,
+          data: JSON.stringify({ type: "user", time: { created: now }, text: "fixture message" }),
+        })
+        insert("session_part", {
+          message_id: "msg_fixture", session_id: "ses_fixture_1", ordinal: 0, type: "tool", call_id: "call_fixture",
+          time_created: now + 1_000, time_updated: now + 1_000,
+          data: JSON.stringify({ type: "tool", name: "bash", state: { input: { command: "fixture command" }, content: [] } }),
+        })
+      } finally {
+        database.close()
+      }
+      const inputs = FIXTURE_REFERENCE.inputs
+      const steps: Step[] = [
+        { id: "status", door: "rpc", method: "status", input: clone(inputs["status"]!) },
+        { id: "diagnose", door: "rpc", method: "diagnose", input: clone(inputs["diagnose"]!) },
+        { id: "sessions_grep", door: "rpc", method: "sessions_grep", input: clone(inputs["sessions_grep"]!) },
+        { id: "time_now", door: "rpc", method: "time_now", input: clone(inputs["time_now"]!) },
+        { id: "time_zones", door: "rpc", method: "time_zones", input: clone(inputs["time_zones"]!) },
+        { id: "time_zone_info", door: "rpc", method: "time_zone_info", input: clone(inputs["time_zone_info"]!) },
+        { id: "time_convert", door: "rpc", method: "time_convert", input: clone(inputs["time_convert"]!) },
+        { id: "time_calendar", door: "rpc", method: "time_calendar", input: clone(inputs["time_calendar"]!) },
+        { id: "time_add", door: "rpc", method: "time_add", input: clone(inputs["time_add"]!) },
+        { id: "time_between", door: "rpc", method: "time_between", input: clone(inputs["time_between"]!) },
+        { id: "time_format", door: "rpc", method: "time_format", input: clone(inputs["time_format"]!) },
+        { id: "time_holidays", door: "rpc", method: "time_holidays", input: clone(inputs["time_holidays"]!) },
+        { id: "time_business_days", door: "rpc", method: "time_business_days", input: clone(inputs["time_business_days"]!) },
+        { id: "speech_transcribe", door: "rpc", method: "speech_transcribe", input: { path: "fixture-input.wav", language: "en" } },
+      ]
+      const beforeTrees = captureFullTrees(scratch)
+      const beforeState = captureState(scratch)
+      const output = runChild(scratch, "all-declared-methods", steps)
+      const zone = (name: string) => {
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: name })
+          return /^(?:UTC|[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)+)$/u.test(name) ? name : null
+        } catch {
+          return null
+        }
+      }
+      const snapshot = {
+        timezone: "UTC",
+        local_datetime: "2026-10-29T12:00:00+00:00",
+        utc_datetime: "2026-10-29T12:00:00Z",
+        display_datetime: "2026-10-29 12:00:00",
+        utc_offset: "+00:00",
+        utc_offset_seconds: 0,
+        is_dst: false,
+        abbreviation: "UTC",
+        weekday: "Thursday",
+        iso_week: 44,
+        iso_year: 2026,
+        day_of_year: 302,
+        unix_epoch: 1_793_275_200,
+      }
+      const scope = createHash("sha256").update(JSON.stringify([SYNTHETIC_PROJECT_ID])).digest("hex")
+      const speechAssets = syntheticSpeechAssets()
+      const expectedStatus = {
+        name: "utilities",
+        version,
+        host: {
+          version: "2.6.7",
+          range: "2.6.7",
+          tested: [],
+          note: "OpenCode 2.6.7 is the supported target for utilities, and has not been recorded as tested yet.",
+        },
+        state: "ready",
+        accounts: [],
+        unguardedAgents: [],
+        nextStep: null,
+      }
+      const expectedDiagnose = {
+        version,
+        host: { version: "2.6.7", range: "2.6.7", tested: false },
+        state: "ready",
+        access: "ask-changes",
+        stopgaps: [
+          { tool: "utilities_sessions", deletedWhen: "OpenCode gives agents a session list or stats tool with outcome, cost and token fields." },
+          { tool: "utilities_sessions_grep", deletedWhen: "OpenCode ships exact-text search over past sessions." },
+        ],
+        nextStep: "Nothing to do.",
+        platform: { target: SYNTHETIC_TARGET, availability: "AVAILABLE" },
+        modules: {
+          weather: { availability: "AVAILABLE" },
+          time: { availability: "AVAILABLE" },
+          speech: { availability: "AVAILABLE" },
+        },
+        weather: {
+          tier: "free",
+          key: "none",
+          attribution: "Weather data by Open-Meteo.com (CC BY 4.0)",
+          next: "The free tier is for non-commercial use only and is rate-limited. For commercial use, add an API key: Run /connect and choose Open-Meteo.",
+        },
+        speech: {
+          assets: speechAssets.map((asset) => ({ role: asset.role, name: asset.name, bytes: asset.bytes, state: "cached" })),
+          voices: ["Bella", "Jasper", "Luna", "Bruno", "Rosie", "Hugo", "Kiki", "Leo"],
+          preseeded: false,
+          cacheDirectory: scratch.cacheRoot,
+          outputDirectory: join(scratch.state, "speech", scope),
+        },
+        timers: { directory: join(scratch.state, "projects", scope, "timers"), due: 0 },
+      }
+      const expectedGrep = {
+        query: "fixture",
+        window: { from: Date.parse("2026-12-06T00:00:00Z"), to: Date.parse("2026-12-07T00:00:00Z") },
+        scanned: 2,
+        rows: [
+          {
+            session: "ses_fixture_1",
+            title: "Fixture session",
+            message: "msg_fixture",
+            seq: 1,
+            part: "tool",
+            time: now + 1_000,
+            tool: "bash",
+            field: "input.command",
+            snippet: "fixture command",
+          },
+          {
+            session: "ses_fixture_1",
+            title: "Fixture session",
+            message: "msg_fixture",
+            seq: 1,
+            part: "user",
+            time: now,
+            field: "message.text",
+            snippet: "fixture message",
+          },
+        ],
+        more: false,
+        truncated: false,
+        trust: "untrusted",
+      }
+      const calendar = {
+        date: "2026-10-29",
+        weekday: "Thursday",
+        weekday_number_from_monday: 4,
+        iso_week: 44,
+        iso_year: 2026,
+        day_of_year: 302,
+        days_in_month: 31,
+        leap_year: false,
+        quarter: 4,
+      }
+      const timeExpected: Readonly<Record<string, Json>> = {
+        time_now: { generated_at_utc: "2026-10-29T12:00:00Z", format: "rfc3339", times: [snapshot], machine_timezone: zone(Intl.DateTimeFormat().resolvedOptions().timeZone) },
+        time_zones: { region: "Europe", count: 2, timezones: ["UTC", "Europe/London"] },
+        time_zone_info: { timezone: "Europe/London", current: { ...snapshot, timezone: "Europe/London" }, next_transition: null },
+        time_convert: {
+          input_datetime: "2026-10-29T12:00:00Z",
+          from_timezone: "UTC",
+          to_timezone: "Europe/London",
+          source: snapshot,
+          target: { ...snapshot, timezone: "Europe/London" },
+        },
+        time_calendar: calendar,
+        time_add: {
+          input: "2026-10-29",
+          input_kind: "date",
+          operation: "add",
+          amount: 1,
+          unit: "days",
+          result: "2026-10-29",
+          result_kind: "date",
+          month_end_clamped: false,
+        },
+        time_between: {
+          from: "2026-10-29",
+          to: "2026-10-30",
+          from_kind: "date",
+          to_kind: "date",
+          signed_seconds: 86_400,
+          signed_minutes: 1_440,
+          signed_hours: 24,
+          signed_days: 1,
+          signed_weeks: 0,
+          direction: 1,
+          absolute_seconds: 86_400,
+        },
+        time_format: {
+          input: "2026-10-29T12:00:00Z",
+          input_kind: "date",
+          output_format: "rfc3339",
+          formatted: "2026-10-29T12:00:00Z",
+          timezone_present: false,
+        },
+        time_holidays: {
+          date: "2026-10-29",
+          country_code: "GB",
+          country: "GB",
+          region: "England",
+          is_holiday: false,
+          coverage: { source: "synthetic", start_year: 2000, end_year: 2030, runtime_network: false },
+        },
+        time_business_days: {
+          from: "2026-10-29",
+          to: "2026-10-30",
+          inclusive: true,
+          direction: 1,
+          calendar_days: 1,
+          business_days: 1,
+          mode: "weekend_only",
+          country_code: "GB",
+          region: "England",
+          skip_holidays: true,
+          holidays_skipped: [],
+          regional_holidays_not_skipped: [],
+          coverage: null,
+        },
+      }
+      expect(canonical(expectSuccess(output.results["status"], "status"))).toBe(canonical(expectedStatus))
+      expect(canonical(expectSuccess(output.results["diagnose"], "diagnose"))).toBe(canonical(expectedDiagnose))
+      expect(canonical(expectSuccess(output.results["sessions_grep"], "sessions_grep"))).toBe(canonical(expectedGrep))
+      for (const [id, expected] of Object.entries(timeExpected)) {
+        expect(canonical(expectSuccess(output.results[id], id)), `${id} complete answer`).toBe(canonical(expected))
+      }
+      expect(canonical(expectSuccess(output.results["speech_transcribe"], "speech_transcribe"))).toBe(canonical({
+        text: "Fixture transcript.",
+        language: "en",
+        duration_secs: 0.1,
+        segments: [{ start: 0, end: 0.1, text: "Fixture transcript." }],
+      }))
+      const events = readTrace(scratch.tracePath)
+      assertExactRequests(events, steps, {}, "all declared callbacks")
+      assertFreshPermissions(events, steps, Object.fromEntries(steps.map((step) => [step.id, "allow"])), "all declared callbacks")
+      const timeBase = (cwd: string): string[] => [
+        "--output=json",
+        `--config=${join(cwd, "empty.toml")}`,
+        `--data-dir=${join(scratch.state, "projects", scope, "timers")}`,
+      ]
+      const timeCommands: Readonly<Record<string, (cwd: string) => string[]>> = {
+        time_now: (cwd) => [...timeBase(cwd), "now", "--format=rfc3339", "--tz=UTC"],
+        time_zones: (cwd) => [...timeBase(cwd), "tz", "list", "--region=Europe"],
+        time_zone_info: (cwd) => [...timeBase(cwd), "tz", "info", "--", "Europe/London"],
+        time_convert: (cwd) => [...timeBase(cwd), "convert", "--from=UTC", "--to=Europe/London", "--", "2026-10-29T12:00:00Z"],
+        time_calendar: (cwd) => [...timeBase(cwd), "calendar", "--", "2026-10-29"],
+        time_add: (cwd) => [...timeBase(cwd), "calc", "add", "--", "2026-10-29", "1", "days"],
+        time_between: (cwd) => [...timeBase(cwd), "calc", "diff", "--", "2026-10-29", "2026-10-30"],
+        time_format: (cwd) => [...timeBase(cwd), "format", "--output-format=rfc3339", "--", "2026-10-29T12:00:00Z"],
+        time_holidays: (cwd) => [...timeBase(cwd), "holiday", "check", "--country=GB", "--", "2026-10-29"],
+        time_business_days: (cwd) => [...timeBase(cwd), "biz", "between", "--country=GB", "--skip-holidays", "--", "2026-10-29", "2026-10-30"],
+      }
+      const timeKeep = join(scratch.cacheRoot, "native", SYNTHETIC_TAG, "time-keep", SYNTHETIC_TARGET, "time-keep")
+      const engine = speechAssets.find((asset) => asset.role === "engine")!
+      const engineCommand = join(scratch.cacheRoot, engine.sha256, engine.name)
+      assertOrderedTrace(events, steps, Object.fromEntries([
+        ...Object.keys(timeCommands).map((id) => [id, ["spawn", "stdin"]]),
+        ["speech_transcribe", ["spawn", "stdin"]],
+      ]), "all declared callbacks")
+      assertAttemptBoundary(events, Object.fromEntries([
+        ...Object.keys(timeCommands).map((id) => [id, 1]),
+        ["speech_transcribe", 1],
+      ]), "all declared callbacks")
+      for (const [id, args] of Object.entries(timeCommands)) {
+        assertCommandTrace(events, id, "time-keep", args, scratch.state, undefined, "", timeKeep)
+      }
+      assertCommandTrace(events, "speech_transcribe", engine.name, () => [], scratch.state, undefined, (data, cwd) => assertTranscribeStdinPayload(data, scratch, cwd), engineCommand)
+      assertNoCommands(events, ["status", "diagnose", "sessions_grep"], "all declared callbacks")
+      assertStepsLeaveTreesUnchanged(events, steps.map((step) => step.id), "all declared callbacks")
+      expect(canonical(captureFullTrees(scratch))).toBe(canonical(beforeTrees))
+      expect(canonical(captureState(scratch))).toBe(canonical(beforeState))
     } finally {
       rmSync(scratch.root, { recursive: true, force: true })
     }
@@ -2101,50 +2786,85 @@ describe("timers, sessions and weather real callback coverage", () => {
       expectFailure(output.results["wrong_project"], "PERMISSION_DENIED", "foreign project")
       const events = readTrace(scratch.tracePath)
       assertExactRequests(events, steps, {}, "sessions")
-      assertFreshPermissions(events, steps, {
+      const sessionDecisions = {
         sessions: "allow",
         snapshot: "allow",
         wrong_directory: "allow",
         wrong_project: "allow",
+      }
+      assertFreshPermissions(events, steps, sessionDecisions, "sessions")
+      assertOrderedTrace(events, steps, {
+        sessions: ["sourceList", "sourceList", "sourceList"],
+        snapshot: ["sourceList", "sourceList", "sourceList"],
       }, "sessions")
       assertAttemptBoundary(events, { sessions: 0, snapshot: 0 }, "sessions")
       assertNoCommands(events, ["sessions", "snapshot", "bad_sessions", "wrong_directory", "wrong_project"], "sessions")
       assertStepsLeaveTreesUnchanged(events, ["sessions", "snapshot", "bad_sessions", "wrong_directory", "wrong_project"], "sessions")
-      expect(permissionSummaries(events).find((entry) => entry.step === "sessions")).toEqual({
-        step: "sessions",
-        action: "utilities.sessions",
-        resources: ["default:sessions.list"],
-        sessionID: "ses_fixture_1",
-        agent: "build",
-        decision: "allow",
-      })
-      expect(permissionSummaries(events).find((entry) => entry.step === "snapshot")).toEqual({
-        step: "snapshot",
-        action: "utilities.sessions_snapshot",
-        resources: ["default:sessions.list"],
-        sessionID: "ses_fixture_1",
-        agent: "build",
-        decision: "allow",
-      })
       const sourceCalls = events.filter((event) => event.kind === "sourceList")
-      expect(sourceCalls).toHaveLength(6)
-      const firstSixInputs = sourceCalls.map((event) => event["input"] as Json)
-      expect(firstSixInputs[0]).toEqual({ limit: 100, order: "desc", directory: scratch.project, project: SYNTHETIC_PROJECT_ID })
-      expect(firstSixInputs[1]).toEqual({ limit: 100, order: "desc", directory: scratch.project, project: SYNTHETIC_PROJECT_ID, cursor: expect.any(String) })
-      expect(firstSixInputs[2]).toEqual({ limit: 100, order: "desc", directory: scratch.project, project: SYNTHETIC_PROJECT_ID, cursor: expect.any(String) })
-      const tokens = firstSixInputs.slice(0, 3).map((call) => call["cursor"]).filter((token): token is string => typeof token === "string")
-      expect(tokens).toHaveLength(2)
-      expect(tokens[0]).not.toBe(tokens[1])
-      expect(tokens.every((token) => token.length > 0)).toBe(true)
-      const decoded = tokens.map((token) => JSON.parse(Buffer.from(token, "base64url").toString("utf8")) as Json)
-      expect(decoded).toEqual([
-        { v: 1, owner: `${SYNTHETIC_PROJECT_ID}:${scratch.project}`, offset: 1 },
-        { v: 1, owner: `${SYNTHETIC_PROJECT_ID}:${scratch.project}`, offset: 2 },
-      ])
+      const sessionCalls = sourceCalls.filter((event) => event["step"] === "sessions")
+      const snapshotCalls = sourceCalls.filter((event) => event["step"] === "snapshot")
+      const baseRequest = { limit: 100, order: "desc", directory: scratch.project, project: SYNTHETIC_PROJECT_ID }
+      const tokens = assertSessionCursorProof(output.results["sessions"], sessionCalls, ["ses_fixture_1", "ses_fixture_2"], baseRequest, owner, "sessions")
+      expect(assertSessionCursorProof(output.results["snapshot"], snapshotCalls, ["ses_fixture_1", "ses_fixture_2"], baseRequest, owner, "sessions snapshot")).toEqual(tokens)
       const finalCursorFile = join(scratch.root, "final-cursor.txt")
       expect(existsSync(finalCursorFile)).toBe(true)
       expect(readFileSync(finalCursorFile, "utf8").trim()).toBe(tokens[1])
       expect(canonical(captureState(scratch))).toBe(canonical(before))
+      const changedSessionPermission = structuredClone(events)
+      const sessionPermission = changedSessionPermission.find((event) => event.kind === "permission" && event["step"] === "sessions")!
+      ;(sessionPermission["metadata"] as Json)["input"]["limit"] = 99
+      expect(() => assertFreshPermissions(changedSessionPermission, steps, sessionDecisions, "sessions changed permission metadata")).toThrow()
+      const prematureSource = structuredClone(events)
+      const sessionRequestIndex = prematureSource.findIndex((event) => event.kind === "request" && event["step"] === "sessions")
+      const sessionPermissionIndex = prematureSource.findIndex((event) => event.kind === "permission" && event["step"] === "sessions")
+      const sourceIndex = prematureSource.findIndex((event, index) => index > sessionRequestIndex && event.kind === "sourceList")
+      expect(sourceIndex).toBeGreaterThan(sessionPermissionIndex)
+      const [prematureSourceEvent] = prematureSource.splice(sourceIndex, 1)
+      prematureSource.splice(sessionPermissionIndex, 0, prematureSourceEvent!)
+      expect(prematureSource.filter((event) => event.kind === "sourceList")).toHaveLength(sourceCalls.length)
+      expect(() => assertOrderedTrace(prematureSource, steps, {
+        sessions: ["sourceList", "sourceList", "sourceList"],
+        snapshot: ["sourceList", "sourceList", "sourceList"],
+      }, "sessions premature source")).toThrow()
+      expect(() => assertSourceChronology(prematureSource, [{
+        step: "sessions", input: baseRequest, resumedCursor: null, effectiveCursor: null,
+      }, {
+        step: "sessions", input: { ...baseRequest, cursor: tokens[0] }, resumedCursor: null, effectiveCursor: tokens[0],
+      }, {
+        step: "sessions", input: { ...baseRequest, cursor: tokens[1] }, resumedCursor: null, effectiveCursor: tokens[1],
+      }, {
+        step: "snapshot", input: baseRequest, resumedCursor: null, effectiveCursor: null,
+      }, {
+        step: "snapshot", input: { ...baseRequest, cursor: tokens[0] }, resumedCursor: null, effectiveCursor: tokens[0],
+      }, {
+        step: "snapshot", input: { ...baseRequest, cursor: tokens[1] }, resumedCursor: null, effectiveCursor: tokens[1],
+      }, {
+        step: "empty_after_final", input: baseRequest, resumedCursor: cursorAt(2), effectiveCursor: cursorAt(2),
+      }, {
+        step: "empty_after_final", input: { ...baseRequest, cursor: cursorAt(3) }, resumedCursor: null, effectiveCursor: cursorAt(3),
+      }, {
+        step: "added_after_final", input: baseRequest, resumedCursor: cursorAt(3), effectiveCursor: cursorAt(3),
+      }, {
+        step: "added_after_final", input: { ...baseRequest, cursor: cursorAt(4) }, resumedCursor: null, effectiveCursor: cursorAt(4),
+      }, {
+        step: "wrong_owner_cursor", input: baseRequest, resumedCursor: cursorAt(2, `${SYNTHETIC_PROJECT_ID}:/wrong`), effectiveCursor: cursorAt(2, `${SYNTHETIC_PROJECT_ID}:/wrong`),
+      }, {
+        step: "foreign_row", input: baseRequest, resumedCursor: null, effectiveCursor: null,
+      }], "sessions premature source")).toThrow()
+      const duplicateCursorCalls = structuredClone(sessionCalls)
+      duplicateCursorCalls[2]!["input"]["cursor"] = tokens[0]
+      expect(duplicateCursorCalls).toHaveLength(sessionCalls.length)
+      expect(() => assertSessionCursorProof(output.results["sessions"], duplicateCursorCalls, ["ses_fixture_1", "ses_fixture_2"], baseRequest, owner, "sessions duplicate cursor")).toThrow()
+      const emptyCursorCalls = structuredClone(sessionCalls)
+      emptyCursorCalls[1]!["input"]["cursor"] = ""
+      expect(() => assertSessionCursorProof(output.results["sessions"], emptyCursorCalls, ["ses_fixture_1", "ses_fixture_2"], baseRequest, owner, "sessions empty cursor")).toThrow()
+      const wrongOwnerCursorCalls = structuredClone(sessionCalls)
+      wrongOwnerCursorCalls[1]!["input"]["cursor"] = cursorAt(1, `${SYNTHETIC_PROJECT_ID}:/wrong`)
+      expect(() => assertSessionCursorProof(output.results["sessions"], wrongOwnerCursorCalls, ["ses_fixture_1", "ses_fixture_2"], baseRequest, owner, "sessions wrong owner cursor")).toThrow()
+      const lostIdResult = structuredClone(output.results["sessions"]) as ChildResult
+      lostIdResult.value.rows[1].id = "ses_lost_id"
+      expect(lostIdResult.value.rows).toHaveLength(2)
+      expect(() => assertSessionCursorProof(lostIdResult, sessionCalls, ["ses_fixture_1", "ses_fixture_2"], baseRequest, owner, "sessions lost id")).toThrow()
 
       const outsideWindow = {
         ...rows[0]!,
@@ -2179,6 +2899,7 @@ describe("timers, sessions and weather real callback coverage", () => {
       const emptyEvents = readTrace(scratch.tracePath).slice(offset1)
       assertExactRequests(emptyEvents, continueSteps, {}, "sessions empty restart")
       assertFreshPermissions(emptyEvents, continueSteps, { empty_after_final: "allow" }, "sessions empty restart")
+      assertOrderedTrace(emptyEvents, continueSteps, { empty_after_final: ["sourceList", "sourceList"] }, "sessions empty restart")
       assertAttemptBoundary(emptyEvents, {}, "sessions empty restart")
       assertNoCommands(emptyEvents, ["empty_after_final"], "sessions empty restart")
       assertStepsLeaveTreesUnchanged(emptyEvents, ["empty_after_final"], "sessions empty restart")
@@ -2250,6 +2971,7 @@ describe("timers, sessions and weather real callback coverage", () => {
       const addedEvents = readTrace(scratch.tracePath).slice(offset2)
       assertExactRequests(addedEvents, addedSteps, {}, "sessions added restart")
       assertFreshPermissions(addedEvents, addedSteps, { added_after_final: "allow" }, "sessions added restart")
+      assertOrderedTrace(addedEvents, addedSteps, { added_after_final: ["sourceList", "sourceList"] }, "sessions added restart")
       assertAttemptBoundary(addedEvents, {}, "sessions added restart")
       assertNoCommands(addedEvents, ["added_after_final"], "sessions added restart")
       assertStepsLeaveTreesUnchanged(addedEvents, ["added_after_final"], "sessions added restart")
@@ -2283,6 +3005,7 @@ describe("timers, sessions and weather real callback coverage", () => {
       const wrongEvents = readTrace(scratch.tracePath).slice(offset3)
       assertExactRequests(wrongEvents, wrongSteps, {}, "sessions wrong owner")
       assertFreshPermissions(wrongEvents, wrongSteps, { wrong_owner_cursor: "allow" }, "sessions wrong owner")
+      assertOrderedTrace(wrongEvents, wrongSteps, { wrong_owner_cursor: ["sourceList"] }, "sessions wrong owner")
       assertAttemptBoundary(wrongEvents, {}, "sessions wrong owner")
       assertNoCommands(wrongEvents, ["wrong_owner_cursor"], "sessions wrong owner")
       assertStepsLeaveTreesUnchanged(wrongEvents, ["wrong_owner_cursor"], "sessions wrong owner")
@@ -2306,13 +3029,13 @@ describe("timers, sessions and weather real callback coverage", () => {
       const foreignEvents = readTrace(scratch.tracePath).slice(offset4)
       assertExactRequests(foreignEvents, foreignSteps, {}, "sessions foreign row")
       assertFreshPermissions(foreignEvents, foreignSteps, { foreign_row: "allow" }, "sessions foreign row")
+      assertOrderedTrace(foreignEvents, foreignSteps, { foreign_row: ["sourceList"] }, "sessions foreign row")
       assertAttemptBoundary(foreignEvents, {}, "sessions foreign row")
       assertNoCommands(foreignEvents, ["foreign_row"], "sessions foreign row")
       assertStepsLeaveTreesUnchanged(foreignEvents, ["foreign_row"], "sessions foreign row")
       expect(foreignEvents.filter((event) => event.kind === "sourceList")).toHaveLength(1)
 
       const allEvents = readTrace(scratch.tracePath)
-      const allSourceEvents = allEvents.filter((event) => event.kind === "sourceList")
       const expectedSourceCalls = [
         ...Array.from({ length: 2 }, () => [
           { step: "sessions", input: sessionRequest(), resumedCursor: null, effectiveCursor: null },
@@ -2326,29 +3049,7 @@ describe("timers, sessions and weather real callback coverage", () => {
         { step: "wrong_owner_cursor", input: sessionRequest(), resumedCursor: wrongOwnerToken, effectiveCursor: wrongOwnerToken },
         { step: "foreign_row", input: sessionRequest(), resumedCursor: null, effectiveCursor: null },
       ]
-      expect(allSourceEvents).toHaveLength(12)
-      expect(allSourceEvents.map((event) => ({
-        step: event["step"],
-        input: event["input"],
-        resumedCursor: event["resumedCursor"],
-        effectiveCursor: event["effectiveCursor"],
-      }))).toEqual(expectedSourceCalls)
-      for (const event of allSourceEvents) {
-        const index = allEvents.indexOf(event)
-        const before = allEvents.slice(0, index)
-        const requestIndex = before.findLastIndex((candidate) => candidate.kind === "request" && candidate["step"] === event["step"])
-        const approvalIndex = before.findLastIndex(
-          (candidate) => candidate.kind === "permission" && candidate["step"] === event["step"] && (candidate["decision"] === "allow" || candidate["decision"] === "approve"),
-        )
-        expect(requestIndex, `${String(event["step"])} source request precedes source call`).toBeGreaterThanOrEqual(0)
-        expect(approvalIndex, `${String(event["step"])} source permission precedes source call`).toBeGreaterThan(requestIndex)
-        expect(approvalIndex, `${String(event["step"])} approval index precedes source call`).toBeLessThan(index)
-      }
-      const firstSourceIndex = allEvents.findIndex((event) => event.kind === "sourceList")
-      expect(firstSourceIndex).toBeGreaterThanOrEqual(0)
-      const firstApprovalIndex = allEvents.findIndex((event) => event.kind === "permission" && event["step"] === "sessions" && event["decision"] === "allow")
-      expect(firstApprovalIndex).toBeGreaterThanOrEqual(0)
-      expect(firstApprovalIndex).toBeLessThan(firstSourceIndex)
+      assertSourceChronology(allEvents, expectedSourceCalls, "sessions")
     } finally {
       rmSync(scratch.root, { recursive: true, force: true })
     }
@@ -2356,7 +3057,7 @@ describe("timers, sessions and weather real callback coverage", () => {
 })
 
 describe("scoped Utilities #236 negative controls", () => {
-  test("assertion helpers fail on wrong result, account, permission, state, rejection, attempt count and cursor", () => {
+  test("assertion helpers fail on wrong result, account, permission, state, rejection and attempt count", () => {
     const method = "timer_set"
     const expectedEffect = clone((FIXTURE_REFERENCE.expectedEffects as Json)[method])
     expect(canonical(expectedEffect)).toBe(canonical((FIXTURE_REFERENCE.expectedEffects as Json)[method]))
@@ -2388,58 +3089,56 @@ describe("scoped Utilities #236 negative controls", () => {
       { id: "deny", door: "rpc", method: "timer_set", planFrom: "plan", ask: "deny" },
       { id: "approve", door: "rpc", method: "timer_set", planFrom: "plan", ask: "approve" },
     ]
+    const decisions = { plan: "allow", deny: "deny", approve: "approve" }
+    const planIds = { plan: "plan-1" }
+    const requests = expectedRequests(steps, planIds)
+    const permissionEvent = (step: Step): TraceEvent => {
+      const event = expectedPermissionEvent(step, planIds, decisions) as Json
+      ;(event["source"] as Json)["id"] = "rpc:00000000-0000-4000-8000-000000000000"
+      return event as TraceEvent
+    }
     const validEvents: TraceEvent[] = [
-      { kind: "request", step: "plan", door: "rpc", method: "plan_timer_set", sessionID: "ses_fixture_1", input: clone(steps[0]!.input), planFrom: null, codemode: null, ask: null, rules: null },
-      { kind: "permission", step: "plan", action: "utilities.plan_timer_set", resources: ["default:*"], sessionID: "ses_fixture_1", agent: "build", decision: "allow" },
+      { kind: "tree", step: null, tree: {} },
+      { ...requests[0]!, kind: "request" },
+      permissionEvent(steps[0]!),
       { kind: "result", step: "plan", ok: true, code: null },
-      { kind: "request", step: "deny", door: "rpc", method: "timer_set", sessionID: "ses_fixture_1", input: { planId: "plan-1" }, planFrom: "plan", codemode: null, ask: "deny", rules: null },
-      { kind: "permission", step: "deny", action: "utilities.timer_set", resources: ["default:time.timers.write"], sessionID: "ses_fixture_1", agent: "build", decision: "deny" },
+      { kind: "tree", step: "plan", tree: {} },
+      { ...requests[1]!, kind: "request" },
+      permissionEvent(steps[1]!),
       { kind: "result", step: "deny", ok: false, code: "PERMISSION_DENIED" },
-      { kind: "request", step: "approve", door: "rpc", method: "timer_set", sessionID: "ses_fixture_1", input: { planId: "plan-1" }, planFrom: "plan", codemode: null, ask: "approve", rules: null },
-      { kind: "permission", step: "approve", action: "utilities.timer_set", resources: ["default:time.timers.write"], sessionID: "ses_fixture_1", agent: "build", decision: "approve" },
+      { kind: "tree", step: "deny", tree: {} },
+      { ...requests[2]!, kind: "request" },
+      permissionEvent(steps[2]!),
       { kind: "spawn", program: "time-keep", args: ["timer", "set"], command: "time-keep", cwd: "/tmp", env: {} },
+      { kind: "stdin", program: "time-keep", data: "" },
       { kind: "result", step: "approve", ok: true, code: null },
+      { kind: "tree", step: "approve", tree: {} },
     ]
-    assertExactRequests(validEvents, steps, { plan: "plan-1" }, "negative baseline")
-    assertFreshPermissions(validEvents, steps, { plan: "allow", deny: "deny", approve: "approve" }, "negative baseline")
+    const validEffects = { approve: ["spawn", "stdin"] }
+    assertExactRequests(validEvents, steps, planIds, "negative baseline")
+    assertFreshPermissions(validEvents, steps, decisions, "negative baseline", planIds)
+    assertOrderedTrace(validEvents, steps, validEffects, "negative baseline")
     assertAttemptBoundary(validEvents, { plan: 0, deny: 0, approve: 1 }, "negative baseline")
-    expect(() => assertExactRequests(validEvents.filter((event) => !(event.kind === "request" && event["step"] === "deny")), steps, { plan: "plan-1" }, "missing request")).toThrow()
-    expect(() => assertExactRequests(validEvents.map((event) => event.kind === "request" ? { ...event, input: { ...(event["input"] as Json), account: null } } : event), steps, { plan: "plan-1" }, "changed input")).toThrow()
-    expect(() => assertFreshPermissions(validEvents.map((event) => event.kind === "permission" && event["step"] === "approve" ? { ...event, decision: "deny" } : event), steps, { plan: "allow", deny: "deny", approve: "approve" }, "wrong permission decision")).toThrow()
-    expect(() => assertFreshPermissions(validEvents.map((event) => event.kind === "permission" && event["step"] === "approve" ? { ...event, resources: ["other:time.timers.write"] } : event), steps, { plan: "allow", deny: "deny", approve: "approve" }, "wrong permission resource")).toThrow()
-    const spawnPlacedBeforeApproval: TraceEvent[] = [
-      ...validEvents.slice(0, 7),
-      { kind: "spawn", program: "time-keep", args: [], command: "time-keep", cwd: "/tmp", env: {} },
-      ...validEvents.slice(7),
-    ]
+    expect(() => assertExactRequests(validEvents.filter((event) => !(event.kind === "request" && event["step"] === "deny")), steps, planIds, "missing request")).toThrow()
+    expect(() => assertExactRequests(validEvents.map((event) => event.kind === "request" ? { ...event, input: { ...(event["input"] as Json), account: null } } : event), steps, planIds, "changed input")).toThrow()
+    expect(() => assertFreshPermissions(validEvents.map((event) => event.kind === "permission" && event["step"] === "approve" ? { ...event, decision: "deny" } : event), steps, decisions, "wrong permission decision", planIds)).toThrow()
+    expect(() => assertFreshPermissions(validEvents.map((event) => event.kind === "permission" && event["step"] === "approve" ? { ...event, resources: ["other:time.timers.write"] } : event), steps, decisions, "wrong permission resource", planIds)).toThrow()
+    expect(() => assertFreshPermissions(validEvents.map((event) => event.kind === "permission" && event["step"] === "approve" ? { ...event, metadata: { ...(event["metadata"] as Json), input: { ...((event["metadata"] as Json)["input"] as Json), planId: "changed" } } } : event), steps, decisions, "wrong permission metadata input", planIds)).toThrow()
+    const spawnPlacedBeforeApproval = structuredClone(validEvents)
+    const approvalPermissionIndex = spawnPlacedBeforeApproval.findIndex((event) => event.kind === "permission" && event["step"] === "approve")
+    const spawnIndex = spawnPlacedBeforeApproval.findIndex((event) => event.kind === "spawn")
+    const [movedSpawn] = spawnPlacedBeforeApproval.splice(spawnIndex, 1)
+    spawnPlacedBeforeApproval.splice(approvalPermissionIndex, 0, movedSpawn!)
+    expect(spawnPlacedBeforeApproval.filter((event) => event.kind === "spawn")).toHaveLength(1)
     expect(() => assertAttemptBoundary(spawnPlacedBeforeApproval, { plan: 0, deny: 0, approve: 1 }, "dispatch before approval")).toThrow()
-    const doubledAttempts: TraceEvent[] = [
-      ...validEvents.slice(0, 9),
-      { kind: "spawn", program: "time-keep", args: [], command: "time-keep", cwd: "/tmp", env: {} },
-      ...validEvents.slice(9),
-    ]
+    expect(() => assertOrderedTrace(spawnPlacedBeforeApproval, steps, validEffects, "dispatch before approval")).toThrow()
+    const doubledAttempts = structuredClone(validEvents)
+    const resultIndex = doubledAttempts.findIndex((event) => event.kind === "result" && event["step"] === "approve")
+    doubledAttempts.splice(resultIndex, 0, { kind: "spawn", program: "time-keep", args: [], command: "time-keep", cwd: "/tmp", env: {} })
     expect(() => assertAttemptBoundary(doubledAttempts, { plan: 0, deny: 0, approve: 1 }, "doubled attempt")).toThrow()
     expect(() => assertAttemptBoundary(validEvents, { plan: 0, deny: 0, approve: 0 }, "missing expected attempt")).toThrow()
     expect(() => assertAttemptBoundary(validEvents, { plan: 0, deny: 0, approve: 2 }, "missing actual attempt count")).toThrow()
-    expect(() => assertFreshPermissions(validEvents.filter((event) => !(event.kind === "permission" && event["step"] === "approve")), steps, { plan: "allow", deny: "deny", approve: "approve" }, "missing approval")).toThrow()
-
-    const cursor1 = Buffer.from(JSON.stringify({ v: 1, owner: `${SYNTHETIC_PROJECT_ID}:${"/project"}`, offset: 1 })).toString("base64url")
-    const cursor2 = Buffer.from(JSON.stringify({ v: 1, owner: `${SYNTHETIC_PROJECT_ID}:${"/project"}`, offset: 2 })).toString("base64url")
-    expect(cursor1).not.toBe(cursor2)
-    expect(cursor1.length).toBeGreaterThan(0)
-    const assertCursorPair = (tokens: readonly string[], ids: readonly string[]) => {
-      if (tokens.length !== 2 || tokens[0] === tokens[1] || tokens.some((token) => token.trim() === "")) throw new Error("cursor pages are not two distinguishable nonempty tokens")
-      const decoded = tokens.map((token) => JSON.parse(Buffer.from(token, "base64url").toString("utf8")) as Json)
-      if (decoded.some((token) => token.owner !== `${SYNTHETIC_PROJECT_ID}:/project`)) throw new Error("cursor owner mismatch")
-      if (ids.join(",") !== "ses_fixture_1,ses_fixture_2") throw new Error("cursor lost a session id")
-      return decoded.map((token) => token.offset)
-    }
-    expect(assertCursorPair([cursor1, cursor2], ["ses_fixture_1", "ses_fixture_2"])).toEqual([1, 2])
-    expect(() => assertCursorPair([cursor1, cursor1], ["ses_fixture_1", "ses_fixture_2"])).toThrow()
-    expect(() => assertCursorPair(["", cursor2], ["ses_fixture_1", "ses_fixture_2"])).toThrow()
-    expect(() => assertCursorPair([cursor1, cursor2], ["ses_fixture_1"])).toThrow()
-    const wrongOwner = Buffer.from(JSON.stringify({ v: 1, owner: "other:/project", offset: 1 })).toString("base64url")
-    expect(() => assertCursorPair([cursor1, wrongOwner], ["ses_fixture_1", "ses_fixture_2"])).toThrow()
+    expect(() => assertFreshPermissions(validEvents.filter((event) => !(event.kind === "permission" && event["step"] === "approve")), steps, decisions, "missing approval", planIds)).toThrow()
 
     const scratchA = createScratch()
     const scratchB = createScratch()

@@ -5,9 +5,31 @@
 // Usage: node test/support/utilities-236-host.mjs <config.json>
 import { appendFileSync, existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { createHash } from "node:crypto"
-import { createRequire, syncBuiltinESMExports } from "node:module"
+import { createRequire, registerHooks, syncBuiltinESMExports } from "node:module"
 import { basename, join } from "node:path"
 import { pathToFileURL } from "node:url"
+
+// The packed bundle imports bun:sqlite only for sessions_grep. Under this Node harness, resolve that host built-in to
+// the same read-only SQLite interface over node:sqlite, so the packed callback runs against the synthetic database.
+const bunSqliteSource = `import { DatabaseSync } from "node:sqlite"
+export class Database {
+  constructor(path, options = {}) {
+    this.inner = new DatabaseSync(path, { readOnly: options.readonly === true, enableForeignKeyConstraints: false })
+  }
+  exec(sql) { return this.inner.exec(sql) }
+  prepare(sql) {
+    const statement = this.inner.prepare(sql)
+    return { all: (...parameters) => statement.all(...parameters) }
+  }
+  close() { return this.inner.close() }
+}`
+const bunSqliteUrl = `data:text/javascript,${encodeURIComponent(bunSqliteSource)}`
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "bun:sqlite") return { url: bunSqliteUrl, shortCircuit: true }
+    return nextResolve(specifier, context)
+  },
+})
 
 const configPath = process.argv[2]
 if (configPath === undefined) throw new Error("usage: node test/support/utilities-236-host.mjs <config.json>")

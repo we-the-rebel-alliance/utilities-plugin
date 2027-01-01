@@ -103,6 +103,21 @@ export const SYNTHETIC_SPEECH_OUTPUT = {
   voice: "Luna",
 } as const
 
+const TIME_KEEP_SNAPSHOT = {
+  timezone: "UTC",
+  local_datetime: "2026-10-29T12:00:00+00:00",
+  utc_datetime: "2026-10-29T12:00:00Z",
+  display_datetime: "2026-10-29 12:00:00",
+  utc_offset: "+00:00",
+  utc_offset_seconds: 0,
+  is_dst: false,
+  abbreviation: "UTC",
+  weekday: "Thursday",
+  iso_week: 44,
+  iso_year: 2026,
+  day_of_year: 302,
+  unix_epoch: 1_793_275_200,
+} as const
 const TIME_KEEP_SCRIPT = `#!${process.execPath}
 const fs = require('node:fs'), path = require('node:path')
 const argv = process.argv.slice(2), cmd = argv.filter(x => !x.startsWith('--'))
@@ -114,6 +129,7 @@ const file = path.join(data, 'timers.json')
 const read = () => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []
 const write = list => fs.writeFileSync(file, JSON.stringify(list))
 const now = ${JSON.stringify(NOW_ISO)}
+const snap = tz => ({ ...${JSON.stringify(TIME_KEEP_SNAPSHOT)}, timezone: tz || 'UTC' })
 if (cmd[0] === 'timer') {
   const action = cmd[1], name = cmd[2], list = read()
   if (action === 'set') {
@@ -136,8 +152,31 @@ if (cmd[0] === 'timer') {
   } else if (action === 'check') {
     out({ generated_at_utc: now, count: 0, timers: [] })
   } else fail({ error: { error_code: 'INVALID_PARAMS', message: 'unknown timer action' } })
+} else if (cmd[0] === 'now') {
+  out({ generated_at_utc: '2026-10-29T12:00:00Z', format: flag('format') || 'rfc3339', times: argv.filter(x => x.startsWith('--tz=')).map(x => snap(x.slice(5))) })
+} else if (cmd[0] === 'tz' && cmd[1] === 'list') {
+  const list = ['UTC', 'Europe/London'], region = flag('region')
+  out({ ...(region ? { region } : {}), count: list.length, timezones: list })
+} else if (cmd[0] === 'tz' && cmd[1] === 'info') {
+  out({ timezone: cmd[2] || 'UTC', current: snap(cmd[2]), next_transition: null })
+} else if (cmd[0] === 'convert') {
+  out({ input_datetime: cmd[1], from_timezone: flag('from') || 'UTC', to_timezone: flag('to') || 'UTC', source: snap(flag('from') || 'UTC'), target: snap(flag('to') || 'UTC') })
 } else if (cmd[0] === 'calendar') {
   out({ date: cmd[2] || '2026-10-29', weekday: 'Thursday', weekday_number_from_monday: 4, iso_week: 44, iso_year: 2026, day_of_year: 302, days_in_month: 31, leap_year: false, quarter: 4 })
+} else if (cmd[0] === 'calc' && cmd[1] === 'diff') {
+  out({ from: cmd[2], to: cmd[3], from_kind: 'date', to_kind: 'date', signed_seconds: 86400, signed_minutes: 1440, signed_hours: 24, signed_days: 1, signed_weeks: 0, direction: 1, absolute_seconds: 86400 })
+} else if (cmd[0] === 'calc') {
+  out({ input: cmd[2], input_kind: 'date', operation: cmd[1], amount: Number(cmd[3]), unit: cmd[4], result: cmd[2], result_kind: 'date', month_end_clamped: false })
+} else if (cmd[0] === 'format') {
+  out({ input: cmd[1], input_kind: 'date', output_format: flag('output-format') || 'rfc3339', formatted: cmd[1], timezone_present: false })
+} else if (cmd[0] === 'holiday') {
+  const country = flag('country') || 'GB', coverage = { source: 'synthetic', start_year: 2000, end_year: 2030, runtime_network: false }
+  if (cmd[1] === 'check') out({ date: cmd[2], country_code: country, country, is_holiday: false, coverage })
+  else out({ year: Number(cmd[2]), country_code: country, country, count: 0, holidays: [], coverage })
+} else if (cmd[0] === 'biz' && cmd[1] === 'between') {
+  out({ from: cmd[2], to: cmd[3], inclusive: true, direction: 1, calendar_days: 1, business_days: 1, mode: 'weekend_only', country_code: flag('country') || null, skip_holidays: argv.includes('--skip-holidays'), holidays_skipped: [], coverage: null })
+} else if (cmd[0] === 'biz') {
+  out({ input_date: cmd[2], business_date: cmd[2], direction: cmd[1], strict: true, days_moved: 1, mode: 'weekend_only', country_code: flag('country') || null, coverage: null })
 } else fail({ error: { error_code: 'INVALID_PARAMS', message: 'unsupported synthetic command' } })
 `
 
