@@ -110,6 +110,10 @@ const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin
 const WORKFLOWS = "we-the-rebel-alliance/.github/.github/workflows/"
 /** A CI-class workflow: `master`, or a 40-character commit the repository reviewed. */
 const ciClass = (name: string) => new RegExp(`^${WORKFLOWS}${name}@(?:master|[a-f0-9]{40})$`, "u")
+/** Any reusable workflow at `master`, with version digits in its name. */
+const REUSABLE_AT_MASTER = /^we-the-rebel-alliance\/\.github\/\.github\/workflows\/reusable-[a-z0-9-]+\.yml@master$/u
+/** A release workflow at `master`, which is refused however its name is versioned. */
+const RELEASE_AT_MASTER = /^we-the-rebel-alliance\/\.github\/\.github\/workflows\/reusable-[a-z0-9-]*release[a-z0-9-]*\.yml@master$/u
 
 describe("the repository style", () => {
   test("the README is titled with the product's name, not a package", () => {
@@ -260,8 +264,15 @@ describe("the repository style", () => {
 
   test("CI calls the org's repository standards check, and the required check needs it", () => {
     const standards = workflow(".github/workflows/ci.yml").jobs?.["repo-check"]
-    expect(standards?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
-    expect(standards?.["with"]).toMatchObject({ runner: "boxd-public", kind: "plugin" })
+    const pin = "1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1"
+    expect(standards?.uses).toBe(`${WORKFLOWS}reusable-repository-check-v2.yml@${pin}`)
+    expect(standards?.["with"]).toMatchObject({
+      runner: "boxd-public",
+      kind: "plugin",
+      scripts_ref: pin,
+      check_site_assets: true,
+      check_llms: true,
+    })
     expect([workflow(".github/workflows/ci.yml").jobs?.["ci"]?.needs ?? []].flat()).toContain("repo-check")
   })
 
@@ -458,9 +469,17 @@ describe("the repository style", () => {
         if (!job.uses) continue
         const uses = job.uses
         if (uses === RELEASE) continue
-        expect(uses, `${path}: ${name}: ${uses}`).toMatch(/^we-the-rebel-alliance\/\.github\/\.github\/workflows\/reusable-[a-z-]+\.yml@(?:master|[a-f0-9]{40})$/u)
-        expect(uses, `${path}: ${name} calls a release workflow without a commit pin`).not.toMatch(/reusable-[a-z-]*release[a-z-]*\.yml@master$/u)
+        expect(uses, `${path}: ${name}: ${uses}`).toMatch(/^we-the-rebel-alliance\/\.github\/\.github\/workflows\/reusable-[a-z0-9-]+\.yml@(?:master|[a-f0-9]{40})$/u)
+        expect(uses, `${path}: ${name} calls a release workflow without a commit pin`).not.toMatch(RELEASE_AT_MASTER)
       }
     }
+  })
+
+  test("the workflow guard rejects a digit-bearing release workflow at master", () => {
+    const unpinned = `${WORKFLOWS}reusable-plugin-release-v2.yml@master`
+    const pinned = `${WORKFLOWS}reusable-plugin-release-v2.yml@${"a".repeat(40)}`
+    expect(unpinned).toMatch(REUSABLE_AT_MASTER)
+    expect(unpinned).toMatch(RELEASE_AT_MASTER)
+    expect(pinned).not.toMatch(RELEASE_AT_MASTER)
   })
 })

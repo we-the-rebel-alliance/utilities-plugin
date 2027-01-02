@@ -1,0 +1,43 @@
+# utilities-plugin
+
+> OpenCode plugin for local time, dates, holidays, working days, timers, Open-Meteo weather and on-device speech, plus read-only session status and search.
+
+## Start here
+
+- [Home](./): Overview, guarantees and requirements.
+- [Installation](getting-started/installation/): Supported platforms, native programs and the optional weather key.
+- [Quick start](getting-started/quickstart/): Ask about time, dates and weather, and set a timer.
+- [Configuration](configuration/): Every option, module switch and state root.
+
+## Guides
+
+- [Troubleshooting](guides/troubleshooting/): Diagnose missing tools, native files and speech assets.
+- [Accounts](accounts/): The optional Open-Meteo integration and why there are no accounts.
+- [Automations](automations/): The timer recipe and the `rpc.utilities.changed` bus event.
+
+## Reference
+
+- [Contract](reference/contract/): The plugin boundary, methods, sources, actions and host guarantees.
+- [Capabilities](capabilities/): Every method, snapshot source, action and bus event.
+- [Security](security/): What leaves the machine, the weather key, verified downloads and local state.
+
+## Development
+
+- [Architecture](architecture/): Layers, handlers, providers and skill loading.
+- [Testing](development/testing/): The suites, native build and skips.
+- [CI](development/ci/): The plugin, native, brand and repo-check jobs.
+- [Release](development/release/): How to prepare and cut a release.
+
+## Skills and repository files
+
+- [Utilities skill](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/skills/utilities/SKILL.md): Overview and routing for the other utilities skills.
+- [Time skill](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/skills/utilities-time/SKILL.md): Exact times, time zones, dates, holidays, working days and timers.
+- [Weather skill](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/skills/utilities-weather/SKILL.md): Open-Meteo weather reads, forecasts and attribution.
+- [Speech skill](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/skills/utilities-speech/SKILL.md): On-device WAV transcription and synthesis.
+- [Sessions skill](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/skills/utilities-sessions/SKILL.md): Read-only past session status and exact text.
+- [README](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/README.md): Repository overview and contract summary.
+- [Contributing](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/CONTRIBUTING.md): How to build, test and propose changes.
+- [Changelog](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/CHANGELOG.md): Release history.
+- [Licence](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/LICENSE): MIT licence text.
+- [Notice](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/NOTICE): Attribution notices.
+- [Agent instructions](https://github.com/we-the-rebel-alliance/utilities-plugin/blob/master/AGENTS.md): Repository rules for coding agents.
