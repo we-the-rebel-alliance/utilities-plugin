@@ -37498,13 +37498,20 @@ function sessionsSnapshot(provider, now = Date.now) {
     })
   };
 }
+var weatherSnapshotInput = weatherInputs.current.extend({
+  scope: strictObject2({ location: string4().min(1).max(256) }).optional()
+});
 function weatherSnapshot(provider, clock = Date.now) {
   return {
     description: TEXTS.weather_snapshot,
-    input: inputJson(weatherInputs.current),
+    input: inputJson(weatherSnapshotInput),
     output: outputJson(snapshotAnswer(recordData)),
     run: guard(async (input, call) => {
-      const weather = parse4(weatherOutputs.current, await provider.invoke("weather_current", input, call.signal), "CONTRACT_MISMATCH");
+      const { scope: scope2, ...request } = parse4(weatherSnapshotInput, input, "INPUT_INVALID");
+      if (scope2 !== void 0 && scope2.location !== request.location) {
+        fail2("PERMISSION_DENIED", { message: "The weather location differs from the selected place.", hint: "Read the location in scope.location." });
+      }
+      const weather = parse4(weatherOutputs.current, await provider.invoke("weather_current", request, call.signal), "CONTRACT_MISMATCH");
       const asOf = Number.isFinite(Date.parse(weather.fetched_at)) ? weather.fetched_at : new Date(clock()).toISOString();
       const current = weather.current;
       const reading = (key) => {

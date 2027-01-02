@@ -124,6 +124,21 @@ describe("snapshot source reads", () => {
     expect(accepted.ok, accepted.ok ? "" : accepted.failure.message).toBe(true)
   })
 
+  test("a weather snapshot accepts only the selected place and keeps scope out of the provider input", async () => {
+    const calls: unknown[] = []
+    const table = handlers({ invoke: async (_, input) => { calls.push(input); return weather } })
+    const method = table["weather_snapshot"]!
+    const scoped = { location: "Cape Town", scope: { location: "Cape Town" } }
+    const schema = z.fromJSONSchema(method.input as never)
+    expect(schema.safeParse(scoped).success).toBe(true)
+    await method.run(scoped, call())
+    await expect(method.run({ ...scoped, location: "London" }, call())).rejects.toMatchObject({ refusal: { code: "PERMISSION_DENIED" } })
+    for (const scope of [{}, { location: ["Cape Town"] }, { location: "Cape Town", other: true }]) {
+      expect(schema.safeParse({ ...scoped, scope }).success).toBe(false)
+    }
+    expect(calls).toEqual([{ location: "Cape Town" }])
+  })
+
   test("every snapshot handler publishes an output schema the register can read", () => {
     const h = handlers({})
     for (const method of ["timers_snapshot", "sessions_snapshot", "weather_snapshot"]) {
