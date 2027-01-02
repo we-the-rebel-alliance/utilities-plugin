@@ -1,6 +1,6 @@
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import * as z from "zod"
-import { parse } from "../domain/common.js"
+import { fail, parse } from "../domain/common.js"
 import type { Provider } from "../provider/index.js"
 import { timeOutputs } from "../provider/modules/time/contracts.js"
 import { weatherInputs, weatherOutputs } from "../provider/modules/weather/contracts.js"
@@ -197,14 +197,22 @@ export function sessionsSnapshot(provider: Provider, now: () => number = Date.no
   }
 }
 
+const weatherSnapshotInput = weatherInputs.current.extend({
+  scope: z.strictObject({ location: z.string().min(1).max(256) }).optional(),
+})
+
 /** `weather_snapshot`: the current weather for a place as a record snapshot, with the Open-Meteo attribution. */
 export function weatherSnapshot(provider: Provider, clock: () => number = Date.now): MethodHandler {
   return {
     description: TEXTS.weather_snapshot,
-    input: inputJson(weatherInputs.current),
+    input: inputJson(weatherSnapshotInput),
     output: outputJson(snapshotAnswer(recordData)),
     run: guard(async (input, call) => {
-      const weather = parse(weatherOutputs.current, await provider.invoke("weather_current", input, call.signal), "CONTRACT_MISMATCH")
+      const { scope, ...request } = parse(weatherSnapshotInput, input, "INPUT_INVALID")
+      if (scope !== undefined && scope.location !== request.location) {
+        fail("PERMISSION_DENIED", { message: "The weather location differs from the selected place.", hint: "Read the location in scope.location." })
+      }
+      const weather = parse(weatherOutputs.current, await provider.invoke("weather_current", request, call.signal), "CONTRACT_MISMATCH")
       const asOf = Number.isFinite(Date.parse(weather.fetched_at)) ? weather.fetched_at : new Date(clock()).toISOString()
       const current = weather.current as unknown as Readonly<Record<string, unknown>>
       const reading = (key: string): number | null => {
