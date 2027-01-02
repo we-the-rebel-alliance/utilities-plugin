@@ -264,7 +264,7 @@ describe("the repository style", () => {
 
   test("CI calls the org's repository standards check, and the required check needs it", () => {
     const standards = workflow(".github/workflows/ci.yml").jobs?.["repo-check"]
-    const pin = "1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1"
+    const pin = "9574e8f84a89706c8837fd6efa4919635d5bcb3a"
     expect(standards?.uses).toBe(`${WORKFLOWS}reusable-repository-check-v2.yml@${pin}`)
     expect(standards?.["with"]).toMatchObject({
       runner: "boxd-public",
